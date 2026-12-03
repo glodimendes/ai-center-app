@@ -1,0 +1,85 @@
+// The MCP tools: shared by the stdio server (which lists them) and the app (which runs them).
+
+export interface ToolDef {
+  name: string
+  description: string
+  /** Writes are kept for later when the app is closed; reads need it open. */
+  write?: boolean
+  inputSchema: { type: 'object'; properties: Record<string, unknown>; required?: string[] }
+}
+
+const str = (description: string) => ({ type: 'string', description })
+const int = (description: string) => ({ type: 'integer', description })
+const list = (description: string) => ({ type: 'array', items: { type: 'string' }, description })
+const source = str('Who is reporting: a short stable name of the agent, team or tool, e.g. "thesis-assistant".')
+
+export const TOOLS: ToolDef[] = [
+  {
+    name: 'get_context',
+    description: "Start here. Returns the vault's location, its entry point, the work protocol, current priorities, project notes and task headings.",
+    inputSchema: { type: 'object', properties: { project: str('Optional project name, to get its note.') } }
+  },
+  {
+    name: 'get_today',
+    description: "A day's calendar events and planned blocks, plus overdue and due tasks.",
+    inputSchema: { type: 'object', properties: { date: str('YYYY-MM-DD; default today.') } }
+  },
+  {
+    name: 'list_tasks',
+    description: 'Open tasks with their ids, headings, due dates and estimates.',
+    inputSchema: { type: 'object', properties: { query: str('Words the title or heading must contain.'), limit: int('Default 100.') } }
+  },
+  {
+    name: 'propose_task',
+    description: 'Propose a task. It waits in AI Center until the user accepts it; nothing is written to the todo file before that.',
+    write: true,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        text: str("The task as one line, in the user's language."),
+        source,
+        heading: str('Todo heading it belongs under (see get_context).'),
+        due: str('Deadline, YYYY-MM-DD.'),
+        estimate: str('Effort, e.g. "45m" or "2h".'),
+        note: str('One line on why.'),
+        link: str('A file path or URL with the background.')
+      },
+      required: ['text', 'source']
+    }
+  },
+  {
+    name: 'post_result',
+    description: 'Report a finished piece of work. It appears in the AI Center feed and is saved in the vault.',
+    write: true,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        source,
+        title: str('Short title of the outcome.'),
+        summary: str('Markdown: what was done, where it is, what is open.'),
+        kind: str('Optional type, e.g. "email", "research", "code".'),
+        files: list('Paths or URLs of what was produced.'),
+        suggested_tasks: list('Follow-up tasks, one line each. The user adds the ones they want.')
+      },
+      required: ['source', 'title', 'summary']
+    }
+  },
+  {
+    name: 'log_work',
+    description: 'Record time actually spent. It shows on the day and counts in the week. It never completes a task.',
+    write: true,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        source,
+        title: str('What was worked on.'),
+        minutes: int('Time spent, 1 to 720.'),
+        start: str('Local start, YYYY-MM-DDTHH:mm. Default: the work ended now.'),
+        task_id: str('Id from list_tasks, if it belongs to a task.'),
+        area: str('Area name, if there is no task.'),
+        note: str('One line.')
+      },
+      required: ['source', 'title', 'minutes']
+    }
+  }
+]

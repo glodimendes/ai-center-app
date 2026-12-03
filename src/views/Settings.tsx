@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { CalendarDays, Clock, Cpu, Database, ExternalLink, FolderOpen, LayoutGrid, Settings as SettingsIcon, Sun } from 'lucide-react'
+import { CalendarDays, Clock, Cpu, Database, Plug, ExternalLink, FolderOpen, LayoutGrid, Settings as SettingsIcon, Sun } from 'lucide-react'
 import { cx } from '@/lib/util'
 import type { Preferences, Weekday } from '@shared/types'
 import { BRIEFS_DIR, PREFERENCES_FILE, TODOS_FILE } from '@shared/paths'
@@ -13,11 +13,13 @@ import { DayRules } from './settings/DayRules'
 import { BriefPromptEditor } from './settings/BriefPrompt'
 import { EnginesSettings } from './settings/Engines'
 import { SourcesSettings } from './settings/Sources'
+import { ConnectSettings } from './settings/Connect'
 import { SetupStatus } from '@/components/SetupPanel'
 
 const PAGES = [
   { key: 'general', label: 'General', icon: SettingsIcon },
   { key: 'calendar', label: 'Calendar', icon: CalendarDays },
+  { key: 'connect', label: 'Connect AI tools', icon: Plug },
   { key: 'engines', label: 'Engines & accounts', icon: Cpu },
   { key: 'sources', label: 'Data sources', icon: Database },
   { key: 'brief', label: 'Daily brief', icon: Sun },
@@ -132,6 +134,7 @@ export function Settings() {
             </Card>
             </>
           )}
+          {page === 'connect' && <ConnectSettings />}
           {page === 'calendar' && (
             <>
             <Card title="Calendar" desc="Reads all your calendars to find free time and writes approved blocks into each area's calendar. Only events the planner created are ever changed, and edits you make in your calendar win.">

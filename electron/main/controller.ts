@@ -9,6 +9,10 @@ import { addDays, isoDate, isoWeek, localISO, startOfDay, weekStart } from '@sha
 import { nextOccurrence } from '@shared/repeat'
 import { AGENTS_DIR, briefFile } from '@shared/paths'
 import { VaultService } from './vault/service'
+import { FeedService } from './mcp/service'
+import { importQueue, startBridge } from './mcp/bridge'
+import { connectInfo, installSkill } from './mcp/connect'
+import type { ResultStatus } from '@shared/feed'
 import { GoogleCalendar } from './calendar/google'
 import { MacCalendar } from './calendar/macos'
 import type { CalendarProvider } from './calendar/provider'
@@ -47,6 +51,14 @@ export class Controller implements Api {
   private pulling: Promise<boolean> | null = null
   private lastPull = 0
   private context = new ContextSession(() => this.vault, () => this.settings.contextEngine, (line) => this.emit('context-progress', line))
+  private feed = new FeedService({
+    dataDir: app.getPath('userData'),
+    vault: () => this.vault,
+    state: () => this.getState(),
+    idle: async () => void (await this.context.running),
+    changed: () => this.push()
+  })
+  private mcp: ReturnType<typeof startBridge> | null = null
   private gmail = new GmailAuth(() => ({ id: this.settings.googleClientId, secret: this.settings.googleClientSecret }))
   private agents = new AgentHub({
     vaultRoot: () => this.vault.root,
@@ -93,6 +105,8 @@ export class Controller implements Api {
     this.loadPlanCache()
     this.loadSyncState()
     this.openVault()
+    this.mcp = startBridge(app.getPath('userData'), this.feed.call)
+    void importQueue(app.getPath('userData'), this.feed.call).catch((err) => console.error('[mcp]', err))
     this.refreshTimer = setInterval(() => void this.refreshCalendar().catch(() => {}), 10 * 60_000)
     this.triggerTimer = setInterval(() => this.agents.fire('tick'), 60_000)
   }
@@ -427,6 +441,7 @@ export class Controller implements Api {
       brief: { running: this.briefRunning, error: this.briefError },
       newTaskIds: this.newTaskIds(vault),
       agents: this.agents.state(),
+      feed: this.feed.feed(),
       setup: { check: { ...checkFramework(this.settings.vaultPath), added: this.setupAdded }, synced: Object.keys(this.synced).length > 0 }
     }
     // Speed of building the state that every change pushes; its size (an extra serialisation) is measured on every 20th build only.
@@ -587,6 +602,26 @@ export class Controller implements Api {
   }
   async removeInbox(itemId: string) {
     this.mutate(() => this.vault.removeInbox(itemId))
+  }
+
+  // --- feed & outside tools ------------------------------------------------
+  async feedAccept(id: string, text: string, section: string[]) {
+    await this.feed.accept(id, text, section)
+  }
+  async feedDismiss(id: string) {
+    this.feed.dismiss(id)
+  }
+  async feedResult(path: string, status: ResultStatus) {
+    await this.feed.setResult(path, status)
+  }
+  async feedAddSuggested(path: string, task: string, section: string[]) {
+    await this.feed.addSuggested(path, task, section)
+  }
+  async connectInfo() {
+    return connectInfo(process.execPath, join(app.getAppPath(), 'out/main/mcp-server.js'), app.getPath('userData'))
+  }
+  async installSkill(dir: string) {
+    installSkill(dir)
   }
 
   // --- plan ----------------------------------------------------------------
@@ -1026,6 +1061,7 @@ export class Controller implements Api {
   }
 
   async dispose() {
+    this.mcp?.close()
     if (this.refreshTimer) clearInterval(this.refreshTimer)
     if (this.triggerTimer) clearInterval(this.triggerTimer)
     // Unreviewed agent edits are never kept implicitly.

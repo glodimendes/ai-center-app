@@ -92,6 +92,10 @@ A task line can carry optional details: `~2h` estimate, `due:2026-12-01` or `by 
 - **Calendar safety.** Only events the app created (tagged) are changed or deleted. Calendars you mark as protected are never written. Sync shows every add, move and removal first.
 - **Usage limits.** Agents pause and ask before they would use more than a set share of an account's 5-hour or weekly window.
 
+## Outside AI tools
+
+Claude Code, Codex, AionUI and other MCP clients can read your plan, report finished work, log time and propose tasks (added only when you accept them). See [docs/mcp.md](docs/mcp.md).
+
 ## Develop
 
 ```bash

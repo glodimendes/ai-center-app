@@ -1,3 +1,4 @@
+import type { ConnectInfo, FeedState, ResultStatus } from './feed'
 import type { AccountProfile, Action, AgentDef, AgentsState, ChatModelOption, ChatOverride, FileHit, OrganizeChange, SourceDef } from './agents'
 import type {
   SetupCheck,
@@ -77,6 +78,7 @@ export interface AppState {
   /** Open tasks that appeared in the todo file from outside the app (an automation, Codex, Obsidian) and aren't reviewed yet. */
   newTaskIds: string[]
   agents: AgentsState
+  feed: FeedState
   /** Framework check of the vault (run at every start, so after every update) and what the Home checklist needs. */
   setup: { check: SetupCheck; synced: boolean }
 }
@@ -106,6 +108,17 @@ export interface Api {
   addInbox(text: string): Promise<void>
   inboxToTask(itemId: string, text: string, section: string[]): Promise<void>
   removeInbox(itemId: string): Promise<void>
+  // feed (what outside tools posted through the MCP server)
+  /** Writes a proposed task, as edited by the user, into the todo file. */
+  feedAccept(id: string, text: string, section: string[]): Promise<void>
+  feedDismiss(id: string): Promise<void>
+  feedResult(path: string, status: ResultStatus): Promise<void>
+  /** Adds one of the follow-up tasks a result suggests. */
+  feedAddSuggested(path: string, task: string, section: string[]): Promise<void>
+  /** How to point outside tools at the app's MCP server. */
+  connectInfo(): Promise<ConnectInfo>
+  /** Writes the work-protocol skill into a Claude Code profile folder. */
+  installSkill(dir: string): Promise<void>
   // plan
   replan(): Promise<void>
   /** A preview of a full re-plan under one strategy (seed = Shuffle). Nothing changes until applyPlanOption. */
@@ -250,7 +263,7 @@ export type ApiMethod = keyof Api
 
 /** The renderer may call these and nothing else on the controller. Typed so it can't drift from Api. */
 export const API_METHODS: Record<ApiMethod, true> = {
-  getState: true, checkSetup: true, applySetup: true, runAgent: true, capture: true, cancelRun: true, allowRun: true, saveProfiles: true, saveSources: true, addSampleAgent: true, connectGmail: true, chatSend: true, chatModels: true, chatSetModel: true, chatFiles: true, chooseFiles: true, saveAttachment: true, centralSend: true, startGoal: true, stopGoal: true, resumeGoal: true, chatReset: true, track: true, chatSetFolder: true, chatSetExtraFolders: true, chooseFolder: true, disconnectGmail: true, previewSource: true, testProfile: true, saveAgent: true, agentModels: true, deleteAgent: true, agentMemory: true, saveAgentMemory: true, setRoutinePaused: true, removeRoutine: true,undoRemember: true, organizeAgents: true, approveAction: true, rejectAction: true, patchTask: true, addTask: true, deleteTask: true, indentTask: true, addSubtask: true, reorderTask: true,
+  getState: true, feedAccept: true, feedDismiss: true, feedResult: true, feedAddSuggested: true, connectInfo: true, installSkill: true, checkSetup: true, applySetup: true, runAgent: true, capture: true, cancelRun: true, allowRun: true, saveProfiles: true, saveSources: true, addSampleAgent: true, connectGmail: true, chatSend: true, chatModels: true, chatSetModel: true, chatFiles: true, chooseFiles: true, saveAttachment: true, centralSend: true, startGoal: true, stopGoal: true, resumeGoal: true, chatReset: true, track: true, chatSetFolder: true, chatSetExtraFolders: true, chooseFolder: true, disconnectGmail: true, previewSource: true, testProfile: true, saveAgent: true, agentModels: true, deleteAgent: true, agentMemory: true, saveAgentMemory: true, setRoutinePaused: true, removeRoutine: true,undoRemember: true, organizeAgents: true, approveAction: true, rejectAction: true, patchTask: true, addTask: true, deleteTask: true, indentTask: true, addSubtask: true, reorderTask: true,
   completeTask: true, skipOccurrence: true, addInbox: true, inboxToTask: true, removeInbox: true, replan: true, planOption: true,
   applyPlanOption: true, pin: true, unpin: true, logBlock: true, unlog: true, getBrief: true, generateBrief: true, getBriefPrompt: true,
   saveBriefPrompt: true, setCalendarVisible: true, setCalendarBusy: true, setEventAvailability: true, editEvent: true, deleteEvent: true,

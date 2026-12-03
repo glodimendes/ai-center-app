@@ -1,6 +1,6 @@
 # AGENTS.md: context for AI assistants working on this repo
 
-Read this first, then `README.md` (what the app is, install, safety), `docs/planner.md` (screens, task syntax, planning rules), `docs/agents.md` (agents) and `ROADMAP.md` (open decisions, next steps, known limits). Codex reads this file directly; Claude Code reads it via `CLAUDE.md`.
+Read this first, then `README.md` (what the app is, install, safety), `docs/planner.md` (screens, task syntax, planning rules), `docs/mcp.md` (outside AI tools and the feed), `docs/agents.md` (agents) and `ROADMAP.md` (open decisions, next steps, known limits). Codex reads this file directly; Claude Code reads it via `CLAUDE.md`.
 
 ## What this is
 
@@ -11,7 +11,9 @@ AI Center (formerly AI Center Planner) is a macOS Electron app with two parts th
 
 The UI is in English. Task text is whatever language the user writes, and it must be kept verbatim.
 
-## State (2026-11-23)
+## State (2026-12-03)
+
+**New direction (ROADMAP "Direction (2026-12)"):** feed → day plan → log, with outside AI tools (AionUI, Claude Code, Codex) connected through an MCP server; the in-app agent hub is to be removed in a later phase, so don't extend it. **Phase 1 is built, committed and installed (2026-12-03), not pushed:** `electron/main/mcp/` (stdio `server.ts`, a second build entry with MCP spoken by hand and no SDK; `bridge.ts` socket and offline queue; `service.ts` tool handlers and feed; `tools.ts`; `protocol.ts`; `connect.ts` setup snippets and skill), `vault/results.ts`, `shared/feed.ts`, `components/Feed.tsx`, Settings → Connect AI tools, the `workflows/agent-work-protocol.md` template. Verified in the dev app: all six tools from a Claude Haiku session in an unrelated folder, the feed on screen, Accept writing the task, the server with the app closed. On the installed app: the packaged server lists its tools and reads tasks. Two tests in `tests/sync.test.ts` fail, also without this work (not investigated). Not verified: Codex, AionUI, the skill install, keyboard triage on screen, a week of real use. Next: the maintainer connects the tools (Settings → Connect AI tools) and uses it, then Phase 2.
 
 The planner and the agent hub are one app on `main`, pushed to the public repo `glodimendes/ai-center-app` (default branch `main`). History was rewritten once so every commit uses the GitHub noreply address, and force-pushed with the maintainer's OK; **any further force push needs their explicit OK again**. A local restore tag `pre-agent-hub-merge` marks `main` before the hub was merged. The README is written for a public audience; the planner reference lives in `docs/planner.md`. Personal sample data was replaced with neutral names in `tests/` and `docs/planner.md` (the old text is still in the public git history). License: MIT (`LICENSE`, 2026-11-22). Still open for going public: see ROADMAP "Open-source readiness".
 
@@ -120,6 +122,8 @@ The agent hub is a normal app where anyone defines the agents they need; it is *
 
 ## Where AI is used (and where it is not)
 
+- **Outside tools through MCP** (`docs/mcp.md`): results (`post_result`) and logged time (`log_work`) are written at once by the app; a proposed task (`propose_task`) waits in app data `proposals.json` until the user clicks Accept. The server process never writes the vault. No MCP tool completes a task or writes a calendar.
+
 - **Daily brief** (`electron/main/context/brief.ts`)
   - **When:** the first app open of each planning day (after 04:00), or the "Run daily brief" button.
   - **How:** runs `claude -p --model claude-haiku-5-5` inside the vault with **read-only** tools: Read/Glob/Grep on the vault, plus Gmail search/get through the user's claude.ai connectors. (Codex CLI has no Gmail access.)
@@ -153,6 +157,7 @@ electron/main/
                         a wish" prompt, validation, and writing it into week overrides; day rules live inside plan.ts
   calendar/             provider.ts (interface), macos.ts (→ native/calendar-helper, Swift/EventKit),
                         google.ts (OAuth loopback), sync.ts (pure diff), adopt.ts (pure: which calendar edits win)
+  mcp/                  outside AI tools: stdio server → socket → app (the only writer); feed proposals and results
   agent-hub.ts          app glue: runs agents through the supervisor, review via ContextSession, executes approved actions
   agents/               core, no Electron/UI imports: definition.ts (Markdown+frontmatter), registry.ts, permissions.ts, actions.ts
                         (ApprovalStore: only approve() runs an executor), supervisor.ts (queue, parallel up to MAX_PARALLEL, budget pause, runs/*.jsonl),
@@ -192,6 +197,7 @@ Data flow: the main process computes `AppState` (vault + calendar + plan + brief
 - `seen-tasks.json`: task ids the app created or the user reviewed; any other open task is "new in your todo list" (Inbox). Seeded with everything on first run.
 - `google-tokens.bin`: Keychain-encrypted.
 - `metrics/` (usage log), `workspaces/<agent>/` (default working folders).
+- MCP: `proposals.json`, `mcp.sock`, `mcp-inbox.jsonl` (writes made while the app was closed).
 - Agents: `agents-org.json` (per agents folder: accepted, ignored, groups, pins), `chats/` (transcripts), `runs/` (JSON-lines logs), `approvals.json`, `goals/`, `queue.json` (waiting turns), `limits.json`, `triggers.json`, `routines.json` (scheduled agent work), `memory/` (agent notes).
 
 ## Conventions

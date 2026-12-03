@@ -2,12 +2,14 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { watch, type FSWatcher } from 'chokidar'
+import type { ResultItem } from '@shared/feed'
 import type { BriefData, DocContent, DocInfo, LogEntry, Pin, Preferences, TaskPatch, VaultState, WeekData, WeekOverrides, Weekday } from '@shared/types'
 import { isoDate, isoWeek } from '@shared/time'
 import { parseInbox, parseTasks } from './parser'
 import { addInboxItem, addSubtask, deleteTask, indentTask, insertTask, patchTask, removeInboxItem, reorderTask, stampLastUpdated, takeDone } from './edits'
-import { BRIEF_PROMPT_FILE, CONTEXT_DIR, DECISIONS_DIR, INBOX_FILE, PREFERENCES_FILE, PROJECTS_DIR, PROMPTS_DIR, TASKS_DIR, TODOS_FILE, WEEKLY_DIR, WORKFLOWS_DIR, archiveFile, briefFile, weeklyFile } from '@shared/paths'
+import { AGENT_OUTPUT_DIR, BRIEF_PROMPT_FILE, CONTEXT_DIR, DECISIONS_DIR, INBOX_FILE, PREFERENCES_FILE, PROJECTS_DIR, PROMPTS_DIR, TASKS_DIR, TODOS_FILE, WEEKLY_DIR, WORKFLOWS_DIR, archiveFile, briefFile, weeklyFile } from '@shared/paths'
 import { DEFAULT_PREFERENCES, parsePreferences, serializePreferences } from './preferences'
+import { parseResult, patchResult, serializeResult } from './results'
 import { parseWeekly, serializeWeekly } from './weekly'
 import { VaultGit } from './git'
 
@@ -382,6 +384,37 @@ export class VaultService {
 
   writeBriefPrompt(text: string) {
     this.write(BRIEF_PROMPT_FILE, text.endsWith('\n') ? text : `${text}\n`, 'update daily brief prompt')
+  }
+
+  // --- results posted by outside tools --------------------------------------
+  /** Every result file, newest first. */
+  results(): ResultItem[] {
+    const root = this.abs(AGENT_OUTPUT_DIR)
+    if (!existsSync(root)) return []
+    const out: ResultItem[] = []
+    for (const d of readdirSync(root, { withFileTypes: true })) {
+      if (!d.isDirectory()) continue
+      for (const f of readdirSync(join(root, d.name))) {
+        if (!f.endsWith('.md')) continue
+        const rel = `${AGENT_OUTPUT_DIR}/${d.name}/${f}`
+        const r = parseResult(rel, readFileSync(join(root, d.name, f), 'utf8'))
+        if (r) out.push(r)
+      }
+    }
+    return out.sort((a, b) => b.created.localeCompare(a.created))
+  }
+
+  /** Writes a new result file; a taken name gets a number. Returns the path. */
+  addResult(folder: string, name: string, result: Omit<ResultItem, 'path'>): string {
+    let rel = `${AGENT_OUTPUT_DIR}/${folder}/${name}.md`
+    for (let n = 2; existsSync(this.abs(rel)); n++) rel = `${AGENT_OUTPUT_DIR}/${folder}/${name}-${n}.md`
+    this.write(rel, serializeResult(result), `result from ${result.source}: "${result.title}"`)
+    return rel
+  }
+
+  patchResult(rel: string, patch: Parameters<typeof patchResult>[1]) {
+    if (!rel.startsWith(`${AGENT_OUTPUT_DIR}/`)) throw new Error('Not a result file.')
+    this.update(rel, (t) => patchResult(t, patch), 'update result')
   }
 
   // --- docs ----------------------------------------------------------------

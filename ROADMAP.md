@@ -1,6 +1,26 @@
 # Roadmap
 
-Open decisions, next steps and known limits. Last revised 2026-11-22. For how the code is organised and the rules for working on it, see `AGENTS.md`.
+Open decisions, next steps and known limits. Last revised 2026-12-03. For how the code is organised and the rules for working on it, see `AGENTS.md`.
+
+## Direction (2026-12)
+
+AI Center becomes **feed → day plan → log**, plus **one MCP server** that every outside AI tool (AionUI, Claude Code, Codex) uses to read context and to post results, tasks and logs. AI work happens in those tools; the app shows the results, not every step. All AI-made writes go through the app's own line-local code. Where this section and an older one disagree (anything about the in-app agent hub), this one wins.
+
+| Reference | Taken | Left out |
+|---|---|---|
+| Macro | One ranked feed to triage; outside agents and CLIs connected through MCP; results linked to tasks | Mail client, chat, docs, CRM, team collaboration |
+| Woday | Mac-native and local; morning summary; quick launcher; MCP | Its own notes editor (Obsidian stays the main notes app) |
+| Motion | Structure suggested from priorities and deadlines | Auto-placement as the default |
+
+**Decided:** Home is feed first, then the day plan. Results and logs from MCP land directly; proposed tasks wait for a click. The daily brief moves to an outside scheduled task that writes it through MCP. Schedule changes by prompt work in the app and through MCP, both with a reviewed diff. Time can be logged by drawing a block afterwards, by a timer, by a free-text wrap-up (reviewed) and by agents. Email is triage only. The built-in agent hub is removed (after a restore tag) once MCP and the feed replace it. Audience: the maintainer first, code stays generic.
+
+**Order:**
+1. **MCP server and feed:** tools `get_context`, `get_today`, `list_tasks`, `propose_task`, `post_result`, `log_work`; feed on Home; a Settings page that connects the tools; a work protocol (`workflows/agent-work-protocol.md`, repeated in the server's instructions, plus a skill).
+2. **Modular feed and brief:** sections per source, laid out from the vault; `write_brief`; email needing action posted by an outside triage task.
+3. **Logging and planner:** blocks and logs without a task; timer; free-text wrap-up; schedule prompts as validated plan edits (extends `scheduler/wish.ts`); weekly structure suggestions; auto-placement as a setting (default decided when this phase starts).
+4. **Remove the hub:** keep `engines/` and profiles for the planner's own one-shot AI; delete the rest.
+
+**Later:** an embedded AionUI tab with "Ask an agent about this" on tasks, feed items and blocks; phone capture; a prep note linked to a calendar event.
 
 ## Open-source readiness: what is left
 

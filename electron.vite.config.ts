@@ -9,7 +9,8 @@ export default defineConfig({
   main: {
     plugins: [externalizeDepsPlugin()],
     resolve: { alias },
-    build: { rollupOptions: { input: resolve(import.meta.dirname, 'electron/main/index.ts') } }
+    // The MCP server is a second entry: outside tools launch it on its own.
+    build: { rollupOptions: { input: { index: resolve(import.meta.dirname, 'electron/main/index.ts'), 'mcp-server': resolve(import.meta.dirname, 'electron/main/mcp/server.ts') } } }
   },
   preload: {
     plugins: [externalizeDepsPlugin()],

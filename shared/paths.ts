@@ -17,6 +17,8 @@ export const REFERENCES_DIR = 'references'
 // Rules every assistant follows (read by Update context)
 export const RULES_FILE = `${WORKFLOWS_DIR}/assistant-file-update-rules.md`
 export const MAINTENANCE_FILE = `${WORKFLOWS_DIR}/context-maintenance.md`
+/** How outside AI tools work with the vault and report back through the MCP server. */
+export const PROTOCOL_FILE = `${WORKFLOWS_DIR}/agent-work-protocol.md`
 
 // Context
 export const ABOUT_ME_FILE = `${CONTEXT_DIR}/about-me.md`

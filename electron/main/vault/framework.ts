@@ -1,9 +1,10 @@
 import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import type { SetupCheck } from '@shared/types'
+import { PROTOCOL_FILE_TEXT } from '../mcp/protocol'
 import {
   ABOUT_ME_FILE, AGENTS_DIR, APP_OWNED_DIRS, CLAUDE_FILE, CONTEXT_DIR, INBOX_FILE, MAINTENANCE_FILE, PRIORITIES_FILE, PROJECTS_DIR,
-  PROMPTS_DIR, RULES_FILE, START_FILE, TASKS_DIR, TODOS_FILE, WORKFLOWS_DIR
+  PROMPTS_DIR, PROTOCOL_FILE, RULES_FILE, START_FILE, TASKS_DIR, TODOS_FILE, WORKFLOWS_DIR
 } from '@shared/paths'
 
 // The framework every vault works on: the entry point, the rules every AI follows, the context files the
@@ -83,6 +84,7 @@ Use when something changed or should be remembered. Follow \`${name(RULES_FILE)}
 | A task | one line in \`${TODOS_FILE}\` |
 | A raw idea | \`${INBOX_FILE}\` |
 `,
+  [PROTOCOL_FILE]: PROTOCOL_FILE_TEXT,
   [ABOUT_ME_FILE]: `# About me
 
 Last updated:
