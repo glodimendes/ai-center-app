@@ -15,6 +15,7 @@ import { EnginesSettings } from './settings/Engines'
 import { SourcesSettings } from './settings/Sources'
 import { ConnectSettings } from './settings/Connect'
 import { SetupStatus } from '@/components/SetupPanel'
+import { TimeZoneSettings } from './settings/TimeZone'
 
 const PAGES = [
   { key: 'general', label: 'General', icon: SettingsIcon },
@@ -112,6 +113,9 @@ export function Settings() {
                 <input type="checkbox" checked={s.settings.autoCommit} onChange={(e) => act(api.saveSettings({ autoCommit: e.target.checked }))} />
                 Commit each change to the vault's git history (authored by you) so everything can be undone
               </label>
+            </Card>
+            <Card title="Time zone" desc="Times are stored in UTC and shown in this computer's zone, daylight saving included. Change zone in macOS; past work, pins and calendar events keep the real moment, while working hours and day rules follow the local clock.">
+              <TimeZoneSettings />
             </Card>
             <Card title="Vault setup" desc="The framework AI Center works on: the entry point AI tools read first, the rules they follow, and your context and task files. Checked at every start, so after every update. Missing files can be added; existing files are never changed.">
               <SetupStatus />

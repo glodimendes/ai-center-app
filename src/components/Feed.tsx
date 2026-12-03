@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Check, ChevronDown, ChevronRight, FileText, Inbox, Plus, X } from 'lucide-react'
 import { defaultSection, type Proposal, type ResultItem } from '@shared/feed'
 import type { Task } from '@shared/types'
+import { isoDate } from '@shared/time'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
 import { Markdown } from '@/lib/markdown'
@@ -11,12 +12,12 @@ import { Button, Dot } from '@/components/ui'
 type Item = { key: string; primary: () => void; remove: () => void }
 
 /**
- * Home's triage list: tasks outside tools proposed, results they posted and tasks that appeared in the
- * todo file. j/k move, Enter takes the row's main action, x clears it.
+ * Home's triage list: tasks outside tools proposed, results they posted, deadlines that are here and tasks
+ * that appeared in the todo file. j/k move, Enter takes the row's main action, x clears it.
  */
-export function Feed() {
+export function Feed({ due }: { due: Task[] }) {
   const s = useStore((st) => st.state)!
-  const { openDoc } = useStore()
+  const { openDoc, go } = useStore()
   const { proposals, results } = s.feed
   const fresh = s.newTaskIds.map((id) => s.vault.tasks.find((t) => t.id === id)).filter((t): t is Task => Boolean(t))
   const sections = s.vault.sections.map((x) => x.path)
@@ -35,6 +36,8 @@ export function Feed() {
   const items: Item[] = [
     ...proposals.map((p) => ({ key: p.id, primary: () => accept(p), remove: () => void act(api.feedDismiss(p.id)) })),
     ...results.map((r) => ({ key: r.path, primary: () => toggle(r.path), remove: () => clear(r, 'dismissed') })),
+    // A deadline can't be cleared away with a key: Enter opens it in Tasks.
+    ...due.map((t) => ({ key: `due ${t.id}`, primary: () => go('tasks'), remove: () => {} })),
     ...fresh.map((t) => ({ key: t.id, primary: () => void act(api.acknowledgeTasks([t.id])), remove: () => void act(api.acknowledgeTasks([t.id])) }))
   ]
 
@@ -57,7 +60,6 @@ export function Feed() {
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  if (!items.length) return null
   const bySource = [...new Set(results.map((r) => r.source))].map((source) => ({ source, list: results.filter((r) => r.source === source) }))
 
   return (
@@ -66,8 +68,8 @@ export function Feed() {
         <span className="grid place-items-center w-7 h-7 rounded-lg bg-accent-soft text-accent">
           <Inbox size={14} />
         </span>
-        <h2 className="text-[14px] font-semibold flex-1">To triage · {items.length}</h2>
-        <span className="text-[10.5px] text-faint @max-2xl:hidden">j / k to move · Enter · x to clear</span>
+        <h2 className="text-[14px] font-semibold flex-1">{items.length ? `To triage · ${items.length}` : 'Nothing to triage'}</h2>
+        {items.length > 0 && <span className="text-[10.5px] text-faint @max-2xl:hidden">j / k to move · Enter · x to clear</span>}
       </div>
 
       {proposals.length > 0 && <Label>Proposed tasks</Label>}
@@ -102,7 +104,7 @@ export function Feed() {
                   {open.has(r.path) ? <ChevronDown size={13} className="shrink-0" /> : <ChevronRight size={13} className="shrink-0" />}
                   <span className="truncate">{r.title}</span>
                 </button>
-                <span className="text-[10.5px] text-faint whitespace-nowrap">{[r.kind, relDay(r.created.slice(0, 10))].filter(Boolean).join(' · ')}</span>
+                <span className="text-[10.5px] text-faint whitespace-nowrap">{[r.tasks.length && `${r.tasks.length} suggested`, r.kind, relDay(r.created.slice(0, 10))].filter(Boolean).join(' · ')}</span>
                 <Button kind="ghost" onClick={() => openDoc(r.path)} title="Open the file">
                   <FileText size={12} />
                 </Button>
@@ -121,7 +123,7 @@ export function Feed() {
                   ))}
                 </div>
               )}
-              {r.tasks.map((t) => {
+              {open.has(r.path) && r.tasks.map((t) => {
                 const key = `${r.path} ${t}`
                 const section = sectionOf(key)
                 return (
@@ -137,6 +139,20 @@ export function Feed() {
             </Row>
           ))}
         </div>
+      ))}
+
+      {due.length > 0 && <Label>Overdue and due today</Label>}
+      {due.map((t) => (
+        <Row key={t.id} on={cursor === `due ${t.id}`}>
+          <div className="flex items-center gap-2 text-[13px]">
+            <Dot color={categoryOf(s, t.category).color} />
+            <button onClick={() => go('tasks')} className="flex-1 min-w-0 truncate text-left" dangerouslySetInnerHTML={{ __html: inlineMd(t.title) }} />
+            <span className={cx('text-[10.5px] whitespace-nowrap', t.due! < isoDate(new Date()) ? 'text-danger' : 'text-faint')}>{relDay(t.due!)}</span>
+            <Button onClick={() => act(api.completeTask(t.id))}>
+              <Check size={12} /> Done
+            </Button>
+          </div>
+        </Row>
       ))}
 
       {fresh.length > 0 && <Label>New in your todo list</Label>}

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { addDays, fmtHM, localISO, minutesOfDay, parseDate } from '@shared/time'
+import { aheadOf, clockIn, currentZone, zoneColumns } from '@shared/zones'
+import { useStore } from '@/store/app'
 import { cx } from '@/lib/util'
 
 export interface GridItem {
@@ -38,6 +40,8 @@ interface Props {
 }
 
 const HOUR_PX = 52
+/** Width of one hour column when there are several zones. */
+const ZONE_PX = 48
 /** Below this, day columns stop shrinking and the week scrolls sideways. */
 const MIN_COL_PX = 88
 const SNAP = 15
@@ -84,6 +88,33 @@ export function TimeGrid({ days, items, allDay = [], startHour = 0, endHour = 24
   const [drawing, setDrawing] = useState<{ day: number; a: number; b: number } | null>(null)
   const [now, setNow] = useState(new Date())
   const hours = Array.from({ length: endHour - startHour }, (_, i) => startHour + i)
+  const saved = useStore((st) => st.state?.settings.zones)
+  const { own, extra } = zoneColumns(saved ?? [], currentZone())
+  const gutter = extra.length ? (extra.length + 1) * ZONE_PX : 56
+  // One hour column serves every day shown, so it follows today (else the first day); days whose
+  // difference isn't the same (a daylight-saving change in between) say so under their date.
+  const refDay = days.includes(localISO(now).slice(0, 10)) ? localISO(now).slice(0, 10) : days[0]
+  const instant = (day: string, hour: number) => {
+    const d = parseDate(day)
+    d.setHours(hour)
+    return d
+  }
+  const shifted = (day: string) =>
+    extra.flatMap((z) => {
+      const ahead = aheadOf(z.zone, instant(day, 12))
+      if (ahead === aheadOf(z.zone, instant(refDay, 12))) return []
+      const h = Math.abs(ahead) / 60
+      return [`${z.label} ${ahead < 0 ? '−' : '+'}${h}h`]
+    })
+  const zoneNames = extra.length > 0 && (
+    <>
+      {[...extra, own].map(({ zone, label }, i) => (
+        <div key={`${zone}${i}`} className="truncate text-center text-[10px] font-medium text-muted px-0.5" style={{ width: ZONE_PX }} title={zone}>
+          {label}
+        </div>
+      ))}
+    </>
+  )
 
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 60_000)
@@ -169,11 +200,16 @@ export function TimeGrid({ days, items, allDay = [], startHour = 0, endHour = 24
 
   return (
     <div ref={scroller} className="flex-1 min-h-0 min-w-0 overflow-auto relative" onMouseDown={(e) => e.target === e.currentTarget && onSelect?.(null)}>
-      <div style={{ minWidth: days.length > 1 ? 56 + days.length * MIN_COL_PX : undefined }}>
+      <div style={{ minWidth: days.length > 1 ? gutter + days.length * MIN_COL_PX : undefined }}>
         <div className="sticky top-0 z-30 bg-bg">
+          {zoneNames && days.length === 1 && (
+            <div className="flex border-b border-line py-1">{zoneNames}</div>
+          )}
           {days.length > 1 && (
             <div className="flex border-b border-line">
-              <div className="w-14 shrink-0 sticky left-0 bg-bg" />
+              <div className="shrink-0 sticky left-0 bg-bg flex items-end pb-1" style={{ width: gutter }}>
+                {zoneNames}
+              </div>
               {days.map((d, i) => {
                 const date = parseDate(d)
                 return (
@@ -182,7 +218,7 @@ export function TimeGrid({ days, items, allDay = [], startHour = 0, endHour = 24
                       {date.toLocaleDateString(undefined, { weekday: 'short' })}
                     </div>
                     <div className={cx('text-[15px] font-semibold', i === todayIdx && 'text-accent')}>{date.getDate()}</div>
-                    {dayBadges?.[d]?.map((b) => (
+                    {[...(dayBadges?.[d] ?? []), ...shifted(d)].map((b) => (
                       <div key={b} className="mx-1 truncate text-[10px] text-warn" title={b}>
                         {b}
                       </div>
@@ -194,7 +230,7 @@ export function TimeGrid({ days, items, allDay = [], startHour = 0, endHour = 24
           )}
           {allDay.length > 0 && (
             <div className="flex border-b border-line py-1">
-              <div className="w-14 shrink-0 sticky left-0 bg-bg" />
+              <div className="shrink-0 sticky left-0 bg-bg" style={{ width: gutter }} />
               {days.map((d) => (
                 <div key={d} className="flex-1 min-w-0 px-0.5 flex flex-col gap-0.5">
                   {allDay
@@ -210,12 +246,24 @@ export function TimeGrid({ days, items, allDay = [], startHour = 0, endHour = 24
           )}
         </div>
         <div className="flex relative" style={{ height: hours.length * HOUR_PX }}>
-          <div className="w-14 shrink-0 sticky left-0 z-[25] bg-bg">
+          <div className="shrink-0 sticky left-0 z-[25] bg-bg" style={{ width: gutter }}>
             {hours.map((h) => (
               <div key={h} className="absolute right-2 text-[10.5px] text-faint -translate-y-1/2" style={{ top: (h - startHour) * HOUR_PX }}>
                 {h > startHour ? fmtHM(h * 60) : ''}
               </div>
             ))}
+            {extra.map((z, i) =>
+              hours.map((h) => {
+                if (h === startHour) return null
+                const c = clockIn(z.zone, instant(refDay, h))
+                return (
+                  <div key={`${i}-${h}`} className="absolute text-center text-[10.5px] text-faint/80 -translate-y-1/2" style={{ top: (h - startHour) * HOUR_PX, left: i * ZONE_PX, width: ZONE_PX }}>
+                    {c.time}
+                    {c.dayShift !== 0 && <sup title={c.dayShift > 0 ? 'Next day there' : 'Previous day there'}>{c.dayShift > 0 ? '+1' : '−1'}</sup>}
+                  </div>
+                )
+              })
+            )}
           </div>
           <div ref={cols} className="flex-1 flex relative">
             {hours.map((h) => (

@@ -1,3 +1,4 @@
+import type { ZoneHistory } from './zones'
 import type { ConnectInfo, FeedState, ResultStatus } from './feed'
 import type { AccountProfile, Action, AgentDef, AgentsState, ChatModelOption, ChatOverride, FileHit, OrganizeChange, SourceDef } from './agents'
 import type {
@@ -119,6 +120,9 @@ export interface Api {
   connectInfo(): Promise<ConnectInfo>
   /** Writes the work-protocol skill into a Claude Code profile folder. */
   installSkill(dir: string): Promise<void>
+  // time zones
+  /** One-off: stores the weekly files' zone-less times as UTC. Returns the files rewritten. */
+  convertTimes(history: ZoneHistory): Promise<number>
   // plan
   replan(): Promise<void>
   /** A preview of a full re-plan under one strategy (seed = Shuffle). Nothing changes until applyPlanOption. */
@@ -263,7 +267,7 @@ export type ApiMethod = keyof Api
 
 /** The renderer may call these and nothing else on the controller. Typed so it can't drift from Api. */
 export const API_METHODS: Record<ApiMethod, true> = {
-  getState: true, feedAccept: true, feedDismiss: true, feedResult: true, feedAddSuggested: true, connectInfo: true, installSkill: true, checkSetup: true, applySetup: true, runAgent: true, capture: true, cancelRun: true, allowRun: true, saveProfiles: true, saveSources: true, addSampleAgent: true, connectGmail: true, chatSend: true, chatModels: true, chatSetModel: true, chatFiles: true, chooseFiles: true, saveAttachment: true, centralSend: true, startGoal: true, stopGoal: true, resumeGoal: true, chatReset: true, track: true, chatSetFolder: true, chatSetExtraFolders: true, chooseFolder: true, disconnectGmail: true, previewSource: true, testProfile: true, saveAgent: true, agentModels: true, deleteAgent: true, agentMemory: true, saveAgentMemory: true, setRoutinePaused: true, removeRoutine: true,undoRemember: true, organizeAgents: true, approveAction: true, rejectAction: true, patchTask: true, addTask: true, deleteTask: true, indentTask: true, addSubtask: true, reorderTask: true,
+  getState: true, convertTimes: true, feedAccept: true, feedDismiss: true, feedResult: true, feedAddSuggested: true, connectInfo: true, installSkill: true, checkSetup: true, applySetup: true, runAgent: true, capture: true, cancelRun: true, allowRun: true, saveProfiles: true, saveSources: true, addSampleAgent: true, connectGmail: true, chatSend: true, chatModels: true, chatSetModel: true, chatFiles: true, chooseFiles: true, saveAttachment: true, centralSend: true, startGoal: true, stopGoal: true, resumeGoal: true, chatReset: true, track: true, chatSetFolder: true, chatSetExtraFolders: true, chooseFolder: true, disconnectGmail: true, previewSource: true, testProfile: true, saveAgent: true, agentModels: true, deleteAgent: true, agentMemory: true, saveAgentMemory: true, setRoutinePaused: true, removeRoutine: true,undoRemember: true, organizeAgents: true, approveAction: true, rejectAction: true, patchTask: true, addTask: true, deleteTask: true, indentTask: true, addSubtask: true, reorderTask: true,
   completeTask: true, skipOccurrence: true, addInbox: true, inboxToTask: true, removeInbox: true, replan: true, planOption: true,
   applyPlanOption: true, pin: true, unpin: true, logBlock: true, unlog: true, getBrief: true, generateBrief: true, getBriefPrompt: true,
   saveBriefPrompt: true, setCalendarVisible: true, setCalendarBusy: true, setEventAvailability: true, editEvent: true, deleteEvent: true,

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { NO_AREA } from '@shared/categories'
-import type { FeedState, Proposal, ResultStatus } from '@shared/feed'
+import { LOGGED_PREFIX, type FeedState, type Proposal, type ResultStatus } from '@shared/feed'
 import { PRIORITIES_FILE, PROJECTS_DIR, PROTOCOL_FILE, START_FILE } from '@shared/paths'
 import { fmtDuration, isoDate, localISO } from '@shared/time'
 import type { AppState } from '@shared/api'
@@ -231,7 +231,7 @@ export class FeedService {
     const category = task?.category ?? vault.preferences.categories.find((c) => c.key.toLowerCase() === area || c.label.toLowerCase() === area)?.key ?? NO_AREA
     const start = localISO(begin)
     const taskIds = task ? [task.id] : []
-    const blockId = `mcp:${slug(source, 'tool')}:${begin.getTime()}`
+    const blockId = `${LOGGED_PREFIX}${slug(source, 'tool')}:${begin.getTime()}`
     const note = [line(args, 'note'), `via ${source}`].filter(Boolean).join(' · ')
     // The pin gives the entry its place on the day; the same source and start replace an earlier report.
     vault.logBlock(

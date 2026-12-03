@@ -9,8 +9,16 @@ export function parseDate(s: string): Date {
   return new Date(y, m - 1, d)
 }
 
-/** Local timestamp without offset, e.g. 2026-11-09T08:30:00 (parsed back as local time). */
-export const localISO = (d: Date) => `${isoDate(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}:00`
+/**
+ * Local timestamp, e.g. 2026-11-09T08:30:00 (parsed back as local time). When clocks go back an hour
+ * happens twice and the plain form means the first one, so a time in the second carries its offset.
+ */
+export const localISO = (d: Date) => {
+  const wall = `${isoDate(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}:00`
+  if (new Date(wall).getTime() === Math.floor(d.getTime() / 60_000) * 60_000) return wall
+  const off = -d.getTimezoneOffset()
+  return `${wall}${off < 0 ? '-' : '+'}${pad(Math.floor(Math.abs(off) / 60))}:${pad(Math.abs(off) % 60)}`
+}
 
 export const toHM =(s: string) => {
   const [h, m] = s.split(':').map(Number)

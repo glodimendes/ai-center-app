@@ -10,7 +10,8 @@ import { addInboxItem, addSubtask, deleteTask, indentTask, insertTask, patchTask
 import { AGENT_OUTPUT_DIR, BRIEF_PROMPT_FILE, CONTEXT_DIR, DECISIONS_DIR, INBOX_FILE, PREFERENCES_FILE, PROJECTS_DIR, PROMPTS_DIR, TASKS_DIR, TODOS_FILE, WEEKLY_DIR, WORKFLOWS_DIR, archiveFile, briefFile, weeklyFile } from '@shared/paths'
 import { DEFAULT_PREFERENCES, parsePreferences, serializePreferences } from './preferences'
 import { parseResult, patchResult, serializeResult } from './results'
-import { parseWeekly, serializeWeekly } from './weekly'
+import { hasNaiveTimes, parseWeekly, serializeWeekly } from './weekly'
+import { legacyToUtc, toWall, type ZoneHistory } from '@shared/zones'
 import { VaultGit } from './git'
 
 const DOC_GROUPS: [string, string][] = [
@@ -97,19 +98,56 @@ export class VaultService {
       preferences: prefs,
       preferencesFileExists: this.read(PREFERENCES_FILE) !== null,
       weeks: this.weeks(),
+      naiveTimes: this.hasNaiveTimes(),
       errors
     }
   }
 
-  weeks(): Record<string, WeekData> {
+  private weekTexts(): [string, string][] {
     const dir = this.abs(WEEKLY_DIR)
-    if (!existsSync(dir)) return {}
-    const out: Record<string, WeekData> = {}
-    for (const f of readdirSync(dir)) {
+    if (!existsSync(dir)) return []
+    return readdirSync(dir).flatMap((f) => {
       const m = f.match(/^(\d{4}-W\d{2})\.md$/)
-      if (m) out[m[1]] = parseWeekly(readFileSync(join(dir, f), 'utf8'), m[1])
+      return m ? [[m[1], readFileSync(join(dir, f), 'utf8')] as [string, string]] : []
+    })
+  }
+
+  /** The weekly files as stored, by file. */
+  private weekFiles(): Record<string, WeekData> {
+    return Object.fromEntries(this.weekTexts().map(([w, text]) => [w, parseWeekly(text, w)]))
+  }
+
+  /**
+   * Weeks as seen from the current zone: after a zone change a log entry or pin near Sunday midnight
+   * counts in the neighbouring week, whichever file holds it. Notes and overrides stay with their file.
+   */
+  weeks(): Record<string, WeekData> {
+    const files = this.weekFiles()
+    const out: Record<string, WeekData> = Object.fromEntries(Object.entries(files).map(([w, d]) => [w, { ...d, log: [], pins: [] }]))
+    const at = (start: string) => {
+      const w = isoWeek(new Date(start))
+      return (out[w] ??= { week: w, log: [], pins: [] })
+    }
+    for (const d of Object.values(files)) {
+      for (const e of d.log) at(e.start).log.push(e)
+      for (const p of d.pins) at(p.start).pins.push(p)
     }
     return out
+  }
+
+  /** Old files with zone-less times are kept in that form until converted, so nothing is read as the wrong zone twice. */
+  hasNaiveTimes(): boolean {
+    return this.weekTexts().some(([, text]) => hasNaiveTimes(text))
+  }
+
+  /** One-off: rewrites zone-less weekly times as UTC, reading them as `history` says. Returns the files changed. */
+  convertTimes(history: ZoneHistory): number {
+    const old = this.weekTexts().filter(([, text]) => hasNaiveTimes(text))
+    for (const [week, text] of old) {
+      const data = parseWeekly(text, week, (s) => toWall(legacyToUtc(s, history)))
+      this.write(weeklyFile(week), serializeWeekly(data, this.preferences.categories, true), `store times in UTC (${history.zone} until ${history.until}, then ${history.after})`)
+    }
+    return old.length
   }
 
   private updateWeek(week: string, fn: (w: WeekData) => void, message: string) {
@@ -117,7 +155,7 @@ export class VaultService {
     const text = this.read(rel)
     const data = text ? parseWeekly(text, week) : { week, log: [], pins: [] }
     fn(data)
-    this.write(rel, serializeWeekly(data, this.preferences.categories), message)
+    this.write(rel, serializeWeekly(data, this.preferences.categories, !this.hasNaiveTimes()), message)
   }
 
   // --- tasks ---------------------------------------------------------------
@@ -167,6 +205,10 @@ export class VaultService {
   // --- log & pins ----------------------------------------------------------
   logBlock(entry: LogEntry, pin?: Pin) {
     const week = isoWeek(new Date(entry.start))
+    // A replaced entry may sit in another week's file.
+    for (const [w, data] of Object.entries(this.weekFiles())) {
+      if (w !== week && data.log.some((l) => l.blockId === entry.blockId)) this.updateWeek(w, (d) => (d.log = d.log.filter((l) => l.blockId !== entry.blockId)), 'move log entry')
+    }
     this.updateWeek(
       week,
       (w) => {
@@ -178,20 +220,22 @@ export class VaultService {
     )
   }
 
-  unlog(blockId: string, start: string) {
-    this.updateWeek(isoWeek(new Date(start)), (w) => (w.log = w.log.filter((l) => l.blockId !== blockId)), 'remove log entry')
+  unlog(blockId: string, _start: string) {
+    for (const [week, data] of Object.entries(this.weekFiles())) {
+      if (data.log.some((l) => l.blockId === blockId)) this.updateWeek(week, (w) => (w.log = w.log.filter((l) => l.blockId !== blockId)), 'remove log entry')
+    }
   }
 
   pin(pin: Pin) {
     // A block may move across weeks: drop it everywhere first.
-    for (const [week, data] of Object.entries(this.weeks())) {
+    for (const [week, data] of Object.entries(this.weekFiles())) {
       if (data.pins.some((p) => p.blockId === pin.blockId)) this.updateWeek(week, (w) => (w.pins = w.pins.filter((p) => p.blockId !== pin.blockId)), 'move block')
     }
     this.updateWeek(isoWeek(new Date(pin.start)), (w) => w.pins.push(pin), `pin "${pin.title}" at ${pin.start.slice(0, 16).replace('T', ' ')}`)
   }
 
   unpin(blockId: string) {
-    for (const [week, data] of Object.entries(this.weeks())) {
+    for (const [week, data] of Object.entries(this.weekFiles())) {
       if (data.pins.some((p) => p.blockId === blockId)) this.updateWeek(week, (w) => (w.pins = w.pins.filter((p) => p.blockId !== blockId)), 'unpin block')
     }
   }

@@ -1,17 +1,44 @@
 import { dump, load } from 'js-yaml'
 import type { CategoryPref, LogEntry, Pin, WeekData, WeekOverrides } from '@shared/types'
 import { fmtDuration } from '@shared/time'
+import { currentZone, isZoned, toUtc, toWall } from '@shared/zones'
 
 const DATA_RE = /```yaml planner\r?\n([\s\S]*?)```/
 
-export function parseWeekly(text: string, week: string): WeekData {
+const rawData = (text: string) => {
   const m = text.match(DATA_RE)
-  const data = (m ? load(m[1]) : null) as Partial<WeekData> | null
+  return (m ? load(m[1]) : null) as Partial<WeekData> | null
+}
+
+/** Applies `fn` to every timestamp in a week. A log entry's date follows its start when that changes day. */
+function mapTimes(data: WeekData, fn: (s: string) => string): WeekData {
+  const span = <T extends { start: string; end: string }>(x: T): T => ({ ...x, start: fn(x.start), end: fn(x.end) })
+  const out: WeekData = {
+    ...data,
+    log: data.log.map((e) => {
+      const start = fn(e.start)
+      return { ...e, start, date: start === e.start ? e.date : toWall(start).slice(0, 10) }
+    }),
+    pins: data.pins.map(span)
+  }
+  if (data.overrides?.holds) out.overrides = { ...data.overrides, holds: data.overrides.holds.map(span) }
+  return out
+}
+
+/** True while a week holds times written without a zone. */
+export function hasNaiveTimes(text: string): boolean {
+  const d = rawData(text)
+  return [...(d?.log ?? []).map((e) => e.start), ...(d?.pins ?? []).map((p) => p.start), ...(d?.overrides?.holds ?? []).map((h) => h.start)].some((s) => !isZoned(String(s)))
+}
+
+/** Stored times arrive as the current zone's wall clock; `read` replaces that when converting old entries. */
+export function parseWeekly(text: string, week: string, read: (s: string) => string = toWall): WeekData {
+  const data = rawData(text)
   const out: WeekData = { week, log: data?.log ?? [], pins: data?.pins ?? [] }
   if (data?.notes) out.notes = data.notes
   const o = cleanOverrides(data?.overrides)
   if (o) out.overrides = o
-  return out
+  return mapTimes(out, read)
 }
 
 /** Drops empty lists so the yaml key is omitted when there's nothing to keep. */
@@ -37,7 +64,7 @@ function yamlData(data: WeekData) {
 const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/\n/g, ' ')
 
 /** The app owns this file: a readable summary plus a YAML block it parses back. */
-export function serializeWeekly(data: WeekData, categories: CategoryPref[]): string {
+export function serializeWeekly(data: WeekData, categories: CategoryPref[], utc = false): string {
   const label = (key: string) => categories.find((c) => c.key === key)?.label ?? key
   const log = [...data.log].sort((a, b) => a.start.localeCompare(b.start))
   const totals = new Map<string, { planned: number; actual: number }>()
@@ -58,6 +85,7 @@ export function serializeWeekly(data: WeekData, categories: CategoryPref[]): str
     `# Week ${data.week}`,
     '',
     'Written by the AI Center app: planned vs actual time per logged block. The YAML block at the end is what the app reads; edit it carefully.',
+    ...(utc ? ['', `Times in the tables are ${currentZone()} time; the YAML block stores UTC.`] : []),
     '',
     ...(data.notes ? ['## Focus', '', data.notes.trim(), ''] : []),
     '## Totals',
@@ -75,7 +103,7 @@ export function serializeWeekly(data: WeekData, categories: CategoryPref[]): str
     '## Data',
     '',
     '```yaml planner',
-    dump(yamlData(data), { lineWidth: 160 }).trimEnd(),
+    dump(yamlData(utc ? mapTimes(data, toUtc) : data), { lineWidth: 160 }).trimEnd(),
     '```',
     ''
   ].join('\n')

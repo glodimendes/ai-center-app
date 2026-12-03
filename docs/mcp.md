@@ -25,4 +25,4 @@ Home starts with **To triage**: proposed tasks (edit, pick a heading, Accept or 
 - The MCP server never touches the vault. It forwards to the running app over a socket in app data that only your user can open, so the app stays the only writer.
 - With the app closed, reads fail and writes are queued in app data (`mcp-inbox.jsonl`) and applied at the next start; lines that fail go to `mcp-inbox.failed.jsonl`.
 - Any program running as you could use the socket, as it could edit the vault's files directly. Nothing listens on the network.
-- Logged blocks are ordinary planner blocks: the next Calendar Sync you confirm includes them.
+- Logged time shows as a block on the day in the app only: Calendar Sync leaves it out.

@@ -316,6 +316,8 @@ export interface VaultState {
   preferences: Preferences
   preferencesFileExists: boolean
   weeks: Record<string, WeekData>
+  /** Some stored times have no zone yet (Settings → General → Time zone converts them). */
+  naiveTimes: boolean
   errors: string[]
 }
 
@@ -367,6 +369,8 @@ export interface Settings {
   profiles?: import('./agents').AccountProfile[]
   /** Data sources agents may read (Settings → Data sources). */
   sources?: import('./agents').SourceDef[]
+  /** Named zones for the hour columns on Today and Week, the usual one included (at most three). */
+  zones?: import('./zones').NamedZone[]
   /** Calendars hidden from Today/Week/Brief (display only). */
   hiddenCalendars: string[]
   /** Per-event "busy"/"free" overrides, keyed by `${calendarId}:${eventId}`. */

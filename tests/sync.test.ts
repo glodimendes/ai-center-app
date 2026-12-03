@@ -41,6 +41,10 @@ describe('buildSyncDiff', () => {
     expect(ops).toMatchObject([{ op: 'create', calendarId: 'study', blockId: 'a' }])
   })
 
+  it('keeps time logged by outside tools out of the calendar', () => {
+    expect(diff([block('mcp:cli:1', '2026-11-09T05:00:00', '2026-11-09T06:00:00', { kind: 'pinned' })], []).ops).toEqual([])
+  })
+
   it('moves an existing planner event instead of recreating it', () => {
     const { ops } = diff([block('a', '2026-11-09T10:00:00', '2026-11-09T12:00:00')], [tagged('a', '2026-11-09T09:00:00+01:00', '2026-11-09T11:00:00+01:00')])
     expect(ops).toMatchObject([{ op: 'update', eventId: 'e-a' }])

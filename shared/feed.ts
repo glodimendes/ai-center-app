@@ -1,6 +1,9 @@
 // What outside AI tools put in front of the user through the MCP server: tasks waiting for a click and
 // results of finished work.
 
+/** Block ids of time logged by outside tools start with this; Sync leaves them out of the calendar. */
+export const LOGGED_PREFIX = 'mcp:'
+
 /** A task an outside tool proposed. Nothing reaches the todo file until the user accepts it. */
 export interface Proposal {
   id: string

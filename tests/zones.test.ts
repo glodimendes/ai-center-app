@@ -1,0 +1,73 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { localISO } from '../shared/time'
+import { aheadOf, clockIn, instantIn, legacyToUtc, toUtc, toWall, zoneColumns } from '../shared/zones'
+import { hasNaiveTimes, parseWeekly, serializeWeekly } from '../electron/main/vault/weekly'
+
+const at = (wall: string, zone: string) => instantIn(wall, zone).toISOString().slice(0, 16)
+const inZone = (zone: string) => (process.env.TZ = zone)
+afterEach(() => inZone('Europe/Zurich'))
+
+describe('time zones', () => {
+  it('follows each zone\'s rules, summer time and odd offsets included', () => {
+    expect(at('2026-11-23T09:00:00', 'Europe/Zurich')).toBe('2026-11-23T08:00')
+    expect(at('2026-07-01T09:00:00', 'Europe/Zurich')).toBe('2026-07-01T07:00')
+    // Brazil has had no summer time since 2019, but had it before.
+    expect(at('2026-01-15T09:00:00', 'America/Sao_Paulo')).toBe('2026-01-15T12:00')
+    expect(at('2018-01-15T09:00:00', 'America/Sao_Paulo')).toBe('2018-01-15T11:00')
+    expect(at('2026-01-15T09:00:00', 'Asia/Kathmandu')).toBe('2026-01-15T03:15')
+    expect(at('2026-01-15T09:00:00', 'Australia/Lord_Howe')).toBe('2026-01-14T22:00')
+  })
+
+  it('settles the hour that happens twice and the one that never happens', () => {
+    expect(at('2026-10-25T02:30:00', 'Europe/Zurich')).toBe('2026-10-25T00:30')
+    expect(at('2026-03-29T02:30:00', 'Europe/Zurich')).toBe('2026-03-29T01:30')
+    for (const wall of ['2026-10-25T02:30:00', '2026-03-29T02:30:00']) expect(instantIn(wall, 'Europe/Zurich').getTime()).toBe(new Date(wall).getTime())
+  })
+
+  it('keeps both passes through the repeated hour apart, through a rewrite', () => {
+    const first = toWall('2026-10-25T00:30:00Z')
+    const second = toWall('2026-10-25T01:30:00Z')
+    expect(first).toBe('2026-10-25T02:30:00')
+    expect(second).toBe('2026-10-25T02:30:00+01:00')
+    expect([toUtc(first), toUtc(second)]).toEqual(['2026-10-25T00:30:00Z', '2026-10-25T01:30:00Z'])
+    expect(localISO(new Date('2026-10-25T01:30:00Z'))).toBe(second)
+  })
+
+  it('stores weekly times as UTC and shows them where you are, moving the date when it changes', () => {
+    const entry = { blockId: 'b', date: '2026-11-23', category: 'work', title: 't', start: '2026-11-23T01:00:00', plannedMin: 60, actualMin: 60, status: 'done' as const }
+    const week = { week: '2026-W48', log: [entry], pins: [] }
+    const text = serializeWeekly(week, [], true)
+    expect(text).toContain('2026-11-23T00:00:00Z')
+    expect(hasNaiveTimes(text)).toBe(false)
+    expect(parseWeekly(text, week.week)).toEqual(week)
+    inZone('America/Sao_Paulo')
+    expect(parseWeekly(text, week.week).log[0]).toMatchObject({ start: '2026-11-22T21:00:00', date: '2026-11-22' })
+  })
+
+  it('reads old zone-less times by where they were written', () => {
+    const history = { zone: 'Europe/Zurich', until: '2026-02-10', after: 'America/Sao_Paulo' }
+    expect(legacyToUtc('2026-02-10T09:00:00', history)).toBe('2026-02-10T08:00:00Z')
+    expect(legacyToUtc('2026-02-11T09:00:00', history)).toBe('2026-02-11T12:00:00Z')
+  })
+
+  it('gives another zone\'s clock for an hour here, with the date shift and the season\'s difference', () => {
+    inZone('America/Sao_Paulo')
+    expect(clockIn('Europe/Zurich', new Date('2026-12-03T21:00:00'))).toEqual({ time: '01:00', dayShift: 1 })
+    expect(clockIn('Asia/Kolkata', new Date('2026-12-03T09:00:00'))).toEqual({ time: '17:30', dayShift: 0 })
+    expect([aheadOf('Europe/Zurich', new Date('2027-03-27T12:00:00')), aheadOf('Europe/Zurich', new Date('2027-03-29T12:00:00'))]).toEqual([240, 300])
+  })
+
+  it('keeps labels with their zones when the computer moves', () => {
+    const zones = [{ zone: 'America/Sao_Paulo', label: 'Home' }, { zone: 'Europe/Zurich', label: 'Office' }, { zone: 'Asia/Kolkata', label: '' }]
+    const labels = (here: string) => {
+      const c = zoneColumns(zones, here)
+      return [...c.extra.map((z) => z.label), `main ${c.own.label}`]
+    }
+    expect(labels('America/Sao_Paulo')).toEqual(['Office', 'Kolkata', 'main Home'])
+    expect(labels('Europe/Zurich')).toEqual(['Home', 'Kolkata', 'main Office'])
+    // The system may report a renamed zone by its old name.
+    expect(labels('Asia/Calcutta')).toEqual(['Home', 'Office', 'main Kolkata'])
+    // Somewhere else: nothing is lost, the city here is the main column.
+    expect(labels('Asia/Tokyo')).toEqual(['Home', 'Office', 'Kolkata', 'main Tokyo'])
+  })
+})
