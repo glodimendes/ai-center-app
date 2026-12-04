@@ -19,6 +19,8 @@ export const RULES_FILE = `${WORKFLOWS_DIR}/assistant-file-update-rules.md`
 export const MAINTENANCE_FILE = `${WORKFLOWS_DIR}/context-maintenance.md`
 /** How outside AI tools work with the vault and report back through the MCP server. */
 export const PROTOCOL_FILE = `${WORKFLOWS_DIR}/agent-work-protocol.md`
+/** Optional: the sections of Home and their order (shared/home.ts). The user's file. */
+export const HOME_LAYOUT_FILE = `${WORKFLOWS_DIR}/home-layout.md`
 
 // Context
 export const ABOUT_ME_FILE = `${CONTEXT_DIR}/about-me.md`

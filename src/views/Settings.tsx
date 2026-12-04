@@ -267,7 +267,7 @@ export function Settings() {
             <Card title="Daily brief" desc={`Prepared by Claude Haiku (cheapest) with read-only access to your vault, Gmail and calendar. It can't send, draft, label or delete anything; suggested todos wait for your click. Saved to ${BRIEFS_DIR}/.`}>
               <label className="flex items-center gap-2 text-[12.5px]">
                 <input type="checkbox" checked={s.settings.briefAuto} onChange={(e) => act(api.saveSettings({ briefAuto: e.target.checked }))} />
-                Prepare it automatically the first time I open the app each day (after 04:00)
+                Prepare it automatically the first time I open the app each day (after 04:00). Off if a task in another tool writes it (Connect AI tools)
               </label>
               <label className="flex items-center gap-2 mt-2 text-[12.5px]">
                 <input type="checkbox" checked={s.settings.briefEmail} onChange={(e) => act(api.saveSettings({ briefEmail: e.target.checked }))} />

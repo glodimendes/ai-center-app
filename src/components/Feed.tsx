@@ -12,14 +12,15 @@ import { Button, Dot } from '@/components/ui'
 type Item = { key: string; primary: () => void; remove: () => void }
 
 /**
- * Home's triage list: tasks outside tools proposed, results they posted, deadlines that are here and tasks
+ * Home's triage list (or, with `card`, one source's results): tasks outside tools proposed, results they posted, deadlines that are here and tasks
  * that appeared in the todo file. j/k move, Enter takes the row's main action, x clears it.
  */
-export function Feed({ due }: { due: Task[] }) {
+export function Feed({ due = [], results, card }: { due?: Task[]; results: ResultItem[]; card?: string }) {
   const s = useStore((st) => st.state)!
   const { openDoc, go } = useStore()
-  const { proposals, results } = s.feed
-  const fresh = s.newTaskIds.map((id) => s.vault.tasks.find((t) => t.id === id)).filter((t): t is Task => Boolean(t))
+  // With `card`, this is one source's own card: its results only, and the keys stay with the triage list.
+  const proposals = card ? [] : s.feed.proposals
+  const fresh = card ? [] : s.newTaskIds.map((id) => s.vault.tasks.find((t) => t.id === id)).filter((t): t is Task => Boolean(t))
   const sections = s.vault.sections.map((x) => x.path)
   const [edits, setEdits] = useState<Record<string, { text?: string; section?: string }>>({})
   const [open, setOpen] = useState<Set<string>>(new Set())
@@ -42,6 +43,7 @@ export function Feed({ due }: { due: Task[] }) {
   ]
 
   useEffect(() => {
+    if (card) return
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement
       if (e.metaKey || e.ctrlKey || e.altKey || el.closest('input, textarea, select, button, [contenteditable]')) return
@@ -68,8 +70,8 @@ export function Feed({ due }: { due: Task[] }) {
         <span className="grid place-items-center w-7 h-7 rounded-lg bg-accent-soft text-accent">
           <Inbox size={14} />
         </span>
-        <h2 className="text-[14px] font-semibold flex-1">{items.length ? `To triage · ${items.length}` : 'Nothing to triage'}</h2>
-        {items.length > 0 && <span className="text-[10.5px] text-faint @max-2xl:hidden">j / k to move · Enter · x to clear</span>}
+        <h2 className="text-[14px] font-semibold flex-1 min-w-0 truncate">{card ? `${card} · ${results.length}` : items.length ? `To triage · ${items.length}` : 'Nothing to triage'}</h2>
+        {!card && items.length > 0 && <span className="text-[10.5px] text-faint @max-2xl:hidden">j / k to move · Enter · x to clear</span>}
       </div>
 
       {proposals.length > 0 && <Label>Proposed tasks</Label>}
@@ -96,7 +98,7 @@ export function Feed({ due }: { due: Task[] }) {
 
       {bySource.map((g) => (
         <div key={g.source}>
-          <Label>{g.source}</Label>
+          {!card && <Label>{g.source}</Label>}
           {g.list.map((r) => (
             <Row key={r.path} on={cursor === r.path}>
               <div className="flex items-center gap-2">

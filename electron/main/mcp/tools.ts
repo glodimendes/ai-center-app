@@ -59,9 +59,24 @@ export const TOOLS: ToolDef[] = [
         summary: str('Markdown: what was done, where it is, what is open.'),
         kind: str('Optional type, e.g. "email", "research", "code".'),
         files: list('Paths or URLs of what was produced.'),
-        suggested_tasks: list('Follow-up tasks, one line each. The user adds the ones they want.')
+        suggested_tasks: list('Follow-up tasks, one line each. The user adds the ones they want.'),
+        ref: str('Stable id of what this is about (e.g. an email thread id). A source posts each ref once, even after the user cleared it.')
       },
       required: ['source', 'title', 'summary']
+    }
+  },
+  {
+    name: 'write_brief',
+    description: "Write the user's daily brief, shown on AI Center's Home. Replaces that day's brief. Use only for a brief task.",
+    write: true,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        source,
+        markdown: str('The brief in Markdown, in "## " sections. Home looks for "## Suggested Priorities", "## Emails / Attention" and "## Temporary Inbox Suggestions" ("- <task>" lines, or "- none").'),
+        date: str('YYYY-MM-DD; default today.')
+      },
+      required: ['source', 'markdown']
     }
   },
   {

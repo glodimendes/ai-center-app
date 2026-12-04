@@ -1,17 +1,18 @@
 import { NO_AREA } from '@shared/categories'
 import { dueDay, isOverdue } from '@shared/deadline'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { AlertTriangle, Inbox, Loader2, Mail, Plus, RefreshCw, Sparkles } from 'lucide-react'
+import { AlertTriangle, Inbox, LayoutList, Loader2, Mail, Plus, RefreshCw, Sparkles } from 'lucide-react'
 import type { BriefData } from '@shared/types'
 import { addDays, fmtDuration, isoDate } from '@shared/time'
 import { isAppOnlyLog } from '@shared/record'
+import { sourceKey, type HomeSection } from '@shared/home'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
 import { blockMinutes, logFor } from '@/lib/plan'
 import { greetingFor } from '@/lib/greeting'
 import { inline } from '@/lib/markdown'
 import { cx, inlineMd } from '@/lib/util'
-import { Button, Header } from '@/components/ui'
+import { Button, Header, MoreMenu } from '@/components/ui'
 import { Feed } from '@/components/Feed'
 import { NowNext } from '@/components/NowNext'
 import { SetupChecklist, SetupNotice } from '@/components/SetupPanel'
@@ -19,7 +20,7 @@ import { SetupChecklist, SetupNotice } from '@/components/SetupPanel'
 /** Home: what needs a decision, then what the day's brief says. */
 export function Brief() {
   const s = useStore((st) => st.state)!
-  const { go, openCalendar, selectBlock } = useStore()
+  const { openCalendar, selectBlock, openDoc } = useStore()
   const today = isoDate(new Date())
   const [brief, setBrief] = useState<BriefData | null>(null)
   const [progress, setProgress] = useState<string[]>([])
@@ -59,13 +60,80 @@ export function Brief() {
   const dueToday = open.filter((t) => dueDay(t) === today && !isOverdue(t))
   const dueWeek = open.filter((t) => dueDay(t) > today && dueDay(t) <= weekEnd)
 
-  const codex = (name: RegExp) => brief?.codex?.sections.find((x) => name.test(x.title))
-  const attention = codex(/email|attention/i)
-  const priorities = codex(/priorit/i)
-  const inboxSugg = (codex(/temporary inbox/i)?.body ?? '')
-    .split('\n')
-    .map((l) => l.match(/^\s*[-*]\s+(?:\[ \]\s*)?(.+)$/)?.[1]?.trim())
-    .filter((x): x is string => Boolean(x) && !/^none\.?$/i.test(x!))
+  const claimed = new Set(s.home.flatMap((x) => (x.kind === 'source' ? [sourceKey(x.source)] : [])))
+  const briefSection = (match: string) => brief?.codex?.sections.find((x) => x.title.toLowerCase().includes(match))
+
+  /** One section of the layout; null when there is nothing to show for it. `wide` takes a full row. */
+  const render = (x: HomeSection, key: string): { wide: boolean; node: ReactNode } | null => {
+    if (x.kind === 'now') return { wide: true, node: <NowNext key={key} /> }
+    if (x.kind === 'triage') return { wide: true, node: <Feed key={key} due={[...overdue, ...dueToday].filter((t) => !s.newTaskIds.includes(t.id))} results={s.feed.results.filter((r) => !claimed.has(sourceKey(r.source)))} /> }
+    if (x.kind === 'source') {
+      const results = s.feed.results.filter((r) => sourceKey(r.source) === sourceKey(x.source))
+      return results.length ? { wide: false, node: <Feed key={key} card={x.title ?? x.source} results={results} /> } : null
+    }
+    const section = briefSection(x.match)
+    if (!section) return null
+    if (!/temporary inbox/i.test(section.title))
+      return {
+        wide: false,
+        node: (
+          <Card key={key} title={x.title ?? section.title} icon={/email/i.test(section.title) ? <Mail size={14} /> : <Sparkles size={14} />} source="Brief">
+            <Md text={section.body} limit={4} />
+          </Card>
+        )
+      }
+    const suggestions = section.body
+      .split('\n')
+      .map((l) => l.match(/^\s*[-*]\s+(?:\[ \]\s*)?(.+)$/)?.[1]?.trim())
+      .filter((t): t is string => Boolean(t) && !/^none\.?$/i.test(t!))
+    if (!suggestions.length) return null
+    return {
+      wide: true,
+      node: (
+        <Card key={key} title={x.title ?? 'Suggested for TEMPORARY INBOX'} icon={<Inbox size={14} />} source="Nothing is added until you click">
+          <div className="flex flex-col gap-1.5">
+            {suggestions.map((t) => (
+              <div key={t} className="flex items-center gap-2 text-[12.5px]">
+                <span className="flex-1" dangerouslySetInnerHTML={{ __html: inlineMd(t) }} />
+                {added.has(t) ? (
+                  <span className="text-ok text-[11.5px]">Added</span>
+                ) : (
+                  <Button
+                    onClick={async () => {
+                      await act(api.addTask(['TEMPORARY INBOX'], t.replace(/\*\*/g, '')))
+                      setAdded(new Set([...added, t]))
+                    }}
+                  >
+                    <Plus size={12} /> Add
+                  </Button>
+                )}
+              </div>
+            ))}
+          </div>
+        </Card>
+      )
+    }
+  }
+  // Narrow cards that follow each other share a two-column row.
+  const rows: ReactNode[] = []
+  let pair: ReactNode[] = []
+  const flush = () => {
+    if (pair.length)
+      rows.push(
+        <div key={`row${rows.length}`} className="grid grid-cols-2 @max-3xl:grid-cols-1 gap-6 [&>:last-child:nth-child(odd)]:col-span-full">
+          {pair}
+        </div>
+      )
+    pair = []
+  }
+  s.home.forEach((x, i) => {
+    const r = render(x, `home${i}`)
+    if (!r) return
+    if (!r.wide) return void pair.push(r.node)
+    flush()
+    rows.push(r.node)
+  })
+  flush()
   const summary = [
     `${fmtDuration(plannedMin)} planned`,
     items.events.length ? `first event ${items.events.map((e) => e.start).sort()[0].slice(11, 16)} (${fmtDuration(busyMin)} in meetings or classes)` : 'no fixed events',
@@ -86,6 +154,7 @@ export function Brief() {
             {toLog.length} block{toLog.length > 1 ? 's' : ''} to log
           </Button>
         )}
+        <MoreMenu items={[{ label: 'Edit the Home layout', icon: <LayoutList size={14} />, onClick: () => void act(api.openHomeLayout()).then((path) => path && openDoc(path)) }]} />
         <Button onClick={() => openCalendar(today, 'day')}>Open calendar</Button>
       </Header>
       <div className="flex-1 overflow-y-auto">
@@ -106,48 +175,7 @@ export function Brief() {
           <SetupNotice />
           <SetupChecklist />
           <div className="text-[13px] text-muted">{summary.join(' · ')}</div>
-          <NowNext />
-          <Feed due={[...overdue, ...dueToday].filter((t) => !s.newTaskIds.includes(t.id))} />
-
-          {(attention || priorities) && (
-            <div className="grid grid-cols-2 @max-3xl:grid-cols-1 gap-6">
-              {priorities && (
-                <Card title="Suggested priorities" icon={<Sparkles size={14} />} source="AI brief">
-                  <Md text={priorities.body} limit={4} />
-                </Card>
-              )}
-              {attention && (
-                <Card title="Emails / attention" icon={<Mail size={14} />} source="AI brief">
-                  <Md text={attention.body} limit={4} />
-                </Card>
-              )}
-            </div>
-          )}
-
-          {inboxSugg.length > 0 && (
-            <Card title="Suggested for TEMPORARY INBOX" icon={<Inbox size={14} />} source="Nothing is added until you click">
-              <div className="flex flex-col gap-1.5">
-                {inboxSugg.map((t) => (
-                  <div key={t} className="flex items-center gap-2 text-[12.5px]">
-                    <span className="flex-1" dangerouslySetInnerHTML={{ __html: inlineMd(t) }} />
-                    {added.has(t) ? (
-                      <span className="text-ok text-[11.5px]">Added</span>
-                    ) : (
-                      <Button
-                        onClick={async () => {
-                          await act(api.addTask(['TEMPORARY INBOX'], t.replace(/\*\*/g, '')))
-                          setAdded(new Set([...added, t]))
-                        }}
-                      >
-                        <Plus size={12} /> Add
-                      </Button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </Card>
-          )}
-
+          {rows}
         </div>
       </div>
     </div>

@@ -22,7 +22,8 @@ export function calendarColor(state: AppState, name: string): string | undefined
 
 /** Minimal inline markdown: **bold**, `code`, [text](url). Returns safe HTML. */
 export function inlineMd(s: string): string {
-  const esc = s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  // Quotes too: a link's address goes into an attribute, and the text may come from outside tools.
+  const esc = s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
   return esc
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/`([^`]+)`/g, '<code class="px-1 rounded bg-sunken text-[12px]">$1</code>')

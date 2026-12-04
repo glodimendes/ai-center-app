@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { ConnectInfo } from '@shared/feed'
-import { SKILL_MARK, SKILL_TEXT } from './protocol'
+import { SCHEDULED_TASKS, SKILL_MARK, SKILL_TEXT } from './protocol'
 
 /** Claude Code config folders in the home folder: the default one and any other profile (`~/.claude-work`). */
 function claudeDirs(home: string): string[] {
@@ -42,7 +42,8 @@ export function connectInfo(command: string, script: string, dataDir: string, ho
       ...Object.entries(env).map(([k, v]) => `${k} = ${JSON.stringify(v)}`)
     ].join('\n'),
     json: JSON.stringify({ mcpServers: { 'ai-center': { command, args, env } } }, null, 2),
-    skill: SKILL_TEXT
+    skill: SKILL_TEXT,
+    scheduled: SCHEDULED_TASKS
   }
 }
 

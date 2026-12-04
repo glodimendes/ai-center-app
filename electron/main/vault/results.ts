@@ -9,7 +9,7 @@ const FRONT_RE = /^---\n([\s\S]*?)\n---\n?/
 const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
 
 export function serializeResult(r: Omit<ResultItem, 'path'>): string {
-  const front = { aicenter: 'result', source: r.source, title: r.title, ...(r.kind ? { kind: r.kind } : {}), status: r.status, created: r.created, files: r.files, suggested_tasks: r.tasks }
+  const front = { aicenter: 'result', source: r.source, title: r.title, ...(r.kind ? { kind: r.kind } : {}), ...(r.ref ? { ref: r.ref } : {}), status: r.status, created: r.created, files: r.files, suggested_tasks: r.tasks }
   return `---\n${dump(front, { lineWidth: -1 })}---\n\n# ${r.title}\n\n${r.summary.trim()}\n`
 }
 
@@ -29,6 +29,7 @@ export function parseResult(path: string, text: string): ResultItem | null {
     source: String(f.source ?? 'unknown'),
     title: String(f.title ?? path),
     kind: typeof f.kind === 'string' ? f.kind : undefined,
+    ...(typeof f.ref === 'string' ? { ref: f.ref } : {}),
     status,
     created: String(f.created ?? ''),
     files: strings(f.files),

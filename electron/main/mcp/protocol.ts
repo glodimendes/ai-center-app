@@ -1,4 +1,4 @@
-import { INBOX_FILE, PROTOCOL_FILE, START_FILE, TODOS_FILE } from '@shared/paths'
+import { BRIEF_PROMPT_FILE, INBOX_FILE, PROTOCOL_FILE, START_FILE, TODOS_FILE } from '@shared/paths'
 
 // The one work pattern every outside tool follows. Shipped as a vault file, repeated in the MCP server's
 // instructions (for clients that load nothing else) and pointed to by the skill.
@@ -20,6 +20,26 @@ ${PROTOCOL_STEPS}
 export const MCP_INSTRUCTIONS = `AI Center is the user's planner over their Markdown vault. Its entry point is \`${START_FILE}\` in the vault, and \`${PROTOCOL_FILE}\` holds this protocol:
 
 ${PROTOCOL_STEPS}`
+
+/** Instructions to paste into the user's own scheduled tasks (Claude Code, Codex, AionUI…). The app doesn't run them. */
+export const SCHEDULED_TASKS = [
+  {
+    title: 'Morning brief',
+    when: 'Once a day, early.',
+    prompt: `Write my daily brief into AI Center, using its MCP tools (\`ai-center\`).
+1. Call get_context, then get_today. If ${BRIEF_PROMPT_FILE} exists in the vault, follow its instructions; {{date}}, {{calendar}} and {{email}} there stand for today, get_today's events and what you may read of my email.
+2. Use only the calendar events get_today returns. Read email only if you have a read-only tool for it.
+3. Call write_brief with source "daily-brief" and the sections "## Suggested Priorities", "## Emails / Attention" and "## Temporary Inbox Suggestions" ("- <task>" lines, or "- none").
+Don't send, draft, label or delete anything, and don't edit files.`
+  },
+  {
+    title: 'Email triage',
+    when: 'As often as you like. Needs an email tool in that AI tool.',
+    prompt: `Triage my recent email into AI Center, using its MCP tools (\`ai-center\`). Read only: never send, draft, label, archive or delete.
+For each thread that needs an action from me (a reply, a decision, a deadline), call post_result once with source "email-triage", kind "email", ref set to the thread's id, a short title, a summary of who wants what by when, and suggested_tasks with the follow-up as one task line (add due:YYYY-MM-DD when there is a date).
+Skip newsletters, receipts and anything that needs nothing from me. If nothing needs me, post nothing.`
+  }
+]
 
 export const SKILL_MARK = '<!-- written by AI Center -->'
 

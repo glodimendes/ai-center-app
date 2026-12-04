@@ -1,3 +1,4 @@
+import type { HomeSection } from './home'
 import type { TimeRecord, Timer } from './record'
 import type { ZoneHistory } from './zones'
 import type { ConnectInfo, FeedState, ResultStatus } from './feed'
@@ -102,6 +103,8 @@ export interface AppState {
   newTaskIds: string[]
   agents: AgentsState
   feed: FeedState
+  /** Home's sections, from the vault's layout file or the default. */
+  home: HomeSection[]
   /** The running timer, kept across restarts. */
   timer: Timer | null
   /** Framework check of the vault (run at every start, so after every update) and what the Home checklist needs. */
@@ -122,6 +125,8 @@ export interface WrapProposal {
 /** Everything the renderer can ask the main process to do. */
 export interface Api {
   getState(): Promise<AppState>
+  /** Adds the Home layout file if the vault has none. Returns its path, to open it. */
+  openHomeLayout(): Promise<string>
   // recorded time (kept in the app, never written to a calendar)
   /** One timer at a time; it may start without a name. */
   timerStart(init?: Partial<Omit<Timer, 'startedAt'>>): Promise<void>
@@ -322,7 +327,7 @@ export type ApiMethod = keyof Api
 export const API_METHODS: Record<ApiMethod, true> = {
   getState: true, convertTimes: true, feedAccept: true, feedDismiss: true, feedResult: true, feedAddSuggested: true, connectInfo: true, installSkill: true, checkSetup: true, applySetup: true, runAgent: true, capture: true, cancelRun: true, allowRun: true, saveProfiles: true, saveSources: true, addSampleAgent: true, connectGmail: true, chatSend: true, chatModels: true, chatSetModel: true, chatFiles: true, chooseFiles: true, saveAttachment: true, centralSend: true, startGoal: true, stopGoal: true, resumeGoal: true, chatReset: true, track: true, chatSetFolder: true, chatSetExtraFolders: true, chooseFolder: true, disconnectGmail: true, previewSource: true, testProfile: true, saveAgent: true, agentModels: true, deleteAgent: true, agentMemory: true, saveAgentMemory: true, setRoutinePaused: true, removeRoutine: true,undoRemember: true, organizeAgents: true, approveAction: true, rejectAction: true, patchTask: true, addTask: true, deleteTask: true, indentTask: true, addSubtask: true, reorderTask: true,
   completeTask: true, skipOccurrence: true, addInbox: true, inboxToTask: true, removeInbox: true, replan: true, planOption: true,
-  applyPlanOption: true, pin: true, unpin: true, logBlock: true, unlog: true, timerStart: true, timerStop: true, timerCancel: true, recordTime: true, planWrapUp: true, applyWrapUp: true, getBrief: true, generateBrief: true, getBriefPrompt: true,
+  applyPlanOption: true, pin: true, unpin: true, logBlock: true, unlog: true, timerStart: true, timerStop: true, timerCancel: true, recordTime: true, planWrapUp: true, applyWrapUp: true, openHomeLayout: true, getBrief: true, generateBrief: true, getBriefPrompt: true,
   saveBriefPrompt: true, setCalendarVisible: true, setCalendarBusy: true, setEventAvailability: true, createEvent: true, acceptBlocks: true, editEvent: true, deleteEvent: true,
   addTaskToBlock: true, removeTaskFromBlock: true, removeBlock: true, postponeBlock: true, restoreBlock: true, releaseHold: true,
   listDocs: true, readDoc: true, writeDoc: true, savePreferences: true, saveSettings: true, chooseVault: true, revealVault: true,

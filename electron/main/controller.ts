@@ -9,7 +9,8 @@ import { NO_AREA, noAreaCategory } from '@shared/categories'
 import { RECORDED_PREFIX, isAppOnlyLog, recordLog, type TimeRecord, type Timer } from '@shared/record'
 import { addDays, isoDate, isoWeek, localISO, parseDate, startOfDay, weekStart } from '@shared/time'
 import { nextOccurrence } from '@shared/repeat'
-import { AGENTS_DIR, briefFile } from '@shared/paths'
+import { AGENTS_DIR, HOME_LAYOUT_FILE, briefFile } from '@shared/paths'
+import { HOME_LAYOUT_TEXT, parseHome } from '@shared/home'
 import { VaultService } from './vault/service'
 import { FeedService } from './mcp/service'
 import { importQueue, startBridge } from './mcp/bridge'
@@ -516,6 +517,7 @@ export class Controller implements Api {
       agents: this.agents.state(),
       feed: this.feed.feed(),
       timer: this.timer,
+      home: parseHome(this.vault.read(HOME_LAYOUT_FILE)),
       setup: { check: { ...checkFramework(this.settings.vaultPath), added: this.setupAdded }, synced: Object.keys(this.synced).length > 0 }
     }
     // Speed of building the state that every change pushes; its size (an extra serialisation) is measured on every 20th build only.
@@ -732,6 +734,11 @@ export class Controller implements Api {
   }
   async unlog(blockId: string, start: string) {
     this.mutate(() => this.vault.unlog(blockId, start))
+  }
+
+  async openHomeLayout() {
+    if (this.vault.read(HOME_LAYOUT_FILE) === null) this.mutate(() => this.vault.writeFramework([{ path: HOME_LAYOUT_FILE, text: HOME_LAYOUT_TEXT }], 'add the Home layout'))
+    return HOME_LAYOUT_FILE
   }
 
   // --- recorded time -------------------------------------------------------

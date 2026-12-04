@@ -19,7 +19,16 @@ The UI is in English. Task text is whatever language the user writes, and it mus
 - **Wrap-up in words:** `context/wrapup.ts` (prompt, `sanitizeWrap`), `planWrapUp` / `applyWrapUp`, in `Shutdown.tsx`. Entries are a list in the dialog, not ghost chips; "Mark task done" is never pre-ticked.
 - **Verified:** typecheck, 338 tests, build; in the dev app: timer across a restart and midnight, stop dialog, a Haiku wrap-up accepted with one task checked off, the calendar look and entry panel, a past slot logged, remove and Undo.
 - **Not verified:** picking a task or area in the stop dialog by hand, the timer button on a running block, month and agenda with recorded time, narrow windows, Codex for the wrap-up, anything with a connected calendar.
-- **Next:** ROADMAP phase 2 (modular feed and brief); push and install only when asked.
+- **Next:** see the phase 2 handoff below.
+
+**Handoff (2026-12-04, phase 2: modular feed and brief):** built and committed, **not pushed, not installed**. Docs: `docs/mcp.md`.
+- MCP `write_brief` (app-owned brief file, replaced whole) and `ref` on `post_result` (once per source and ref, any status).
+- Home is laid out from `workflows/home-layout.md` (`shared/home.ts`, `AppState.home`; optional, added only by Home → ⋯ → Edit the Home layout, so it is not in the framework check). `Feed` with `card` is one source's own card.
+- Prompts for the user's own scheduled tasks (`SCHEDULED_TASKS` in `mcp/protocol.ts`, shown under Connect AI tools). The built-in brief stays.
+- `inlineMd` now escapes quotes (outside text could break out of a link's attribute).
+- **Verified:** typecheck, 343 tests, build; in the dev app a real Haiku session ran both prompts over the dev MCP server with two made-up emails (brief written, one result posted, the rerun refused by `ref`), Home on screen with the cards.
+- **Not verified:** a real scheduled task over days, a real email tool, Codex or AionUI, the Edit layout menu click, the Connect AI tools block on screen, narrow windows.
+- **Next:** phase 3 still has one open item, weekly structure suggestions (not designed). Phase 4 (remove the hub and the built-in brief) waits until phase 3 is finished or that item is dropped, and has not been started. The maintainer sets up the two scheduled tasks; push and install only when asked.
 
 **New direction (ROADMAP "Direction (2026-12)"):** feed → day plan → log, with outside AI tools (AionUI, Claude Code, Codex) connected through an MCP server. The in-app agent hub is to be removed in a later phase, so don't extend it.
 
@@ -133,7 +142,7 @@ The agent hub is a normal app where anyone defines the agents they need; it is *
    - `tasks/weekly/YYYY-Www.md`: log, pins, overrides, the week's focus notes, its own grid hours and day-rule picks.
    - `tasks/archive/done-YYYY.md`: checked tasks moved out by the weekly review; the app only appends.
    - `tasks/planner/preferences.md`: frontmatter only; the body is kept.
-   - `tasks/briefs/YYYY-MM-DD.md`: the daily brief.
+   - `tasks/briefs/YYYY-MM-DD.md`: the daily brief (built-in, or written through MCP `write_brief`).
    - `prompts/daily-brief.md`: the brief prompt, written only from Settings.
    - `prompts/agents/*.md` (or `settings.agentsDir`): custom agent definitions, written only from the Agents view. `tasks/agent-output/<agent>/`: answers of agents with `output: file`, and `handoffs/` files, written by the app, never by the agent.
    - Framework files (`vault/framework.ts` `TEMPLATES`): the app only *adds* a missing one (when the user chooses a folder, or on a click); it never changes an existing one.
@@ -153,7 +162,7 @@ The agent hub is a normal app where anyone defines the agents they need; it is *
 
 ## Where AI is used (and where it is not)
 
-- **Outside tools through MCP** (`docs/mcp.md`): results (`post_result`) and logged time (`log_work`) are written at once by the app; a proposed task (`propose_task`) waits in app data `proposals.json` until the user clicks Accept. The server process never writes the vault. No MCP tool completes a task or writes a calendar.
+- **Outside tools through MCP** (`docs/mcp.md`): results (`post_result`), briefs (`write_brief`) and logged time (`log_work`) are written at once by the app; a proposed task (`propose_task`) waits in app data `proposals.json` until the user clicks Accept. The server process never writes the vault. No MCP tool completes a task or writes a calendar.
 
 - **Daily brief** (`electron/main/context/brief.ts`)
   - **When:** the first app open of each planning day (after 04:00), or the "Run daily brief" button.
@@ -247,7 +256,7 @@ Data flow: the main process computes `AppState` (vault + calendar + plan + brief
 ## Verify your changes
 
 ```bash
-npm test              # 338 tests (fixed zone, see vitest.config.ts); must stay green (2 skip on a fresh clone without tests/fixtures/)
+npm test              # 343 tests (fixed zone, see vitest.config.ts); must stay green (2 skip on a fresh clone without tests/fixtures/)
 npm run typecheck
 npm run build && npx electron . --remote-debugging-port=9333 &   # runs against .dev-vault
 node scripts/cdp.mjs /tmp/shot.png "document.body.innerText.slice(0,300)"   # screenshot + eval in renderer

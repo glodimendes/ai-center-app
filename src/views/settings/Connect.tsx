@@ -42,6 +42,16 @@ export function ConnectSettings() {
       <Block title="AionUI and other MCP clients" desc="Import this in the tool's MCP settings.">
         <Snippet text={info.json} />
       </Block>
+      <Block title="Scheduled tasks" desc="Optional work to schedule in one of those tools, not in AI Center: copy a prompt into a new scheduled task there. If a task writes your brief, switch off the automatic one under Daily brief.">
+        {info.scheduled.map((t) => (
+          <div key={t.title} className="mb-3 last:mb-0">
+            <div className="text-[12.5px] font-medium">
+              {t.title} <span className="font-normal text-faint">{t.when}</span>
+            </div>
+            <Snippet text={t.prompt} />
+          </div>
+        ))}
+      </Block>
     </>
   )
 }

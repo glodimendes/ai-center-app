@@ -27,6 +27,8 @@ export interface ResultItem {
   source: string
   title: string
   kind?: string
+  /** The source's own id for what this is about, so it isn't posted twice. */
+  ref?: string
   status: ResultStatus
   created: string
   files: string[]
@@ -50,6 +52,8 @@ export interface ConnectInfo {
   codex: string
   json: string
   skill: string
+  /** Prompts for the user's own scheduled tasks outside the app. */
+  scheduled: { title: string; when: string; prompt: string }[]
 }
 
 /** The section a proposal goes to unless the user picks another. */

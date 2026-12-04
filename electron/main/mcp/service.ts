@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { NO_AREA } from '@shared/categories'
+import { sourceKey } from '@shared/home'
 import { dueDay, isOverdue } from '@shared/deadline'
 import { LOGGED_PREFIX, type FeedState, type Proposal, type ResultStatus } from '@shared/feed'
 import { PRIORITIES_FILE, PROJECTS_DIR, PROTOCOL_FILE, START_FILE } from '@shared/paths'
@@ -126,10 +127,11 @@ export class FeedService {
     if (tool === 'get_context') return this.context(line(args, 'project'))
     if (tool === 'get_today') return this.today(line(args, 'date') ?? isoDate(now))
     if (tool === 'list_tasks') return this.tasks(line(args, 'query'), Number(args.limit) || 100)
-    if (tool !== 'propose_task' && tool !== 'post_result' && tool !== 'log_work') throw new Error(`Unknown tool ${tool}`)
+    if (tool !== 'propose_task' && tool !== 'post_result' && tool !== 'write_brief' && tool !== 'log_work') throw new Error(`Unknown tool ${tool}`)
     await this.host.idle()
     if (tool === 'propose_task') return this.propose(args, now)
     if (tool === 'post_result') return this.post(args, now)
+    if (tool === 'write_brief') return this.brief(args, now)
     return this.logWork(args, now)
   }
 
@@ -203,11 +205,14 @@ export class FeedService {
     const summary = typeof args.summary === 'string' ? args.summary.trim() : ''
     if (!summary) throw new Error('summary is required.')
     if (summary.length > 20_000) throw new Error('summary is too long (20000 characters at most). Put the long text in a file and list it in files.')
+    const ref = line(args, 'ref', 200)
+    if (ref && this.host.vault().results().some((r) => r.ref === ref && sourceKey(r.source) === sourceKey(source))) return 'Already posted: the user has it or has cleared it.'
     const path = this.host.vault().addResult(slug(source, 'tool'), `${isoDate(now)}-${slug(title, 'result')}`, {
       source,
       title,
       summary,
       kind: line(args, 'kind', 30),
+      ref,
       status: 'new',
       created: localISO(now),
       files: lines(args, 'files', 30),
@@ -215,6 +220,19 @@ export class FeedService {
     })
     this.host.changed()
     return `Posted to the AI Center feed (${path}).`
+  }
+
+  /** The brief file is the app's own, so a day's brief is replaced whole; git keeps the earlier one. */
+  private brief(args: Args, now: Date) {
+    const source = need(args, 'source', 60)
+    const date = line(args, 'date') ?? isoDate(now)
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('date must be YYYY-MM-DD.')
+    const markdown = typeof args.markdown === 'string' ? args.markdown.replace(/\r\n/g, '\n').replace(/^\s*# .*\n/, '').trim() : ''
+    if (!/^## \S/m.test(markdown)) throw new Error('markdown must have at least one "## " section.')
+    if (markdown.length > 20_000) throw new Error('markdown is too long (20000 characters at most).')
+    this.host.vault().writeBrief(date, markdown, source)
+    this.host.changed()
+    return `Wrote the brief for ${date}.`
   }
 
   private logWork(args: Args, now: Date) {

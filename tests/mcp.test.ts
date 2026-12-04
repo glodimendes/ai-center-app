@@ -49,6 +49,24 @@ describe('mcp tools and feed', () => {
     expect(feed.feed().results).toEqual([])
   })
 
+  it('a source posts each ref once, also after the user cleared it', async () => {
+    const { feed } = setup()
+    const args = { source: 'email-triage', title: 'Reply to the supplier', summary: 'They ask for a date.', ref: 'thread-1' }
+    await feed.call('post_result', args, now)
+    await feed.setResult(feed.feed().results[0].path, 'dismissed')
+    expect(await feed.call('post_result', { ...args, source: 'Email Triage' }, now)).toMatch(/Already/)
+    expect(feed.feed().results).toEqual([])
+  })
+
+  it("writes and replaces a day's brief, and wants sections", async () => {
+    const { vault, feed } = setup()
+    await feed.call('write_brief', { source: 'daily-brief', markdown: '# Title\n## Suggested Priorities\n1. First' }, now)
+    await feed.call('write_brief', { source: 'daily-brief', markdown: '## Suggested Priorities\n1. Second' }, now)
+    expect(vault.brief('2026-12-03').codex!.sections).toEqual([{ title: 'Suggested Priorities', body: '1. Second' }])
+    await expect(feed.call('write_brief', { source: 'x', markdown: 'no sections' }, now)).rejects.toThrow(/section/)
+    await expect(feed.call('write_brief', { source: 'x', markdown: '## A', date: '../x' }, now)).rejects.toThrow(/date/)
+  })
+
   it('logged work gets a log entry and a place on the day', async () => {
     const { vault, feed } = setup()
     await feed.call('log_work', { source: 'cli', title: 'Refactor', minutes: 45, area: 'work' }, now)
