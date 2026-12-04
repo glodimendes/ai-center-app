@@ -81,7 +81,7 @@ export function useEscape(onEscape: () => void, active = true) {
 export function Modal({ children, onClose, width = 'max-w-lg' }: { children: ReactNode; onClose: () => void; width?: string }) {
   useEscape(onClose)
   return (
-    <div className="fixed inset-0 z-40 bg-black/30 flex items-start justify-center p-4 pt-[min(12vh,6rem)]" onMouseDown={onClose}>
+    <div data-modal className="fixed inset-0 z-40 bg-black/30 flex items-start justify-center p-4 pt-[min(12vh,6rem)]" onMouseDown={onClose}>
       <div className={cx('w-full max-h-full overflow-y-auto bg-panel rounded-xl shadow-2xl border border-line', width)} onMouseDown={(e) => e.stopPropagation()}>
         {children}
       </div>

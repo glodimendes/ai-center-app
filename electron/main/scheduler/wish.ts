@@ -1,4 +1,4 @@
-import type { PlanVariant, Wish } from '@shared/api'
+import type { PlanVariant, Wish, WishThread } from '@shared/api'
 import type { DayRule, Pin, Preferences, Task, WeekData, Weekday } from '@shared/types'
 import { WEEKDAYS, addDays, atMinutes, isoDate, isoWeek, localISO, parseDate, startOfDay, toHM } from '@shared/time'
 
@@ -9,7 +9,7 @@ export function wishDates(now: Date, days = 14) {
   return Array.from({ length: days }, (_, i) => addDays(startOfDay(now), i))
 }
 
-export function wishPrompt(text: string, prefs: Preferences, now: Date, headings: string[]): string {
+export function wishPrompt(text: string, prefs: Preferences, now: Date, headings: string[], thread?: WishThread): string {
   const dates = wishDates(now).map((d, i) => {
     const wh = prefs.workingHours[WEEKDAYS[d.getDay()] as Weekday]
     const name = i === 0 ? 'today, ' : i === 1 ? 'tomorrow, ' : ''
@@ -21,6 +21,12 @@ export function wishPrompt(text: string, prefs: Preferences, now: Date, headings
     "Turn the user's wish for their planner into changes. Only change what the wish asks for; when it is vague, choose the smallest sensible change.",
     'Resolve relative days ("tomorrow", "Friday", "next Monday") with the dates below. "Morning" or "first half of the day" means from the start of working hours to about 12:30; "afternoon" from about 13:30 to the end of working hours.',
     'When the wish names a project or topic that matches a heading below, use "focus" for it (not "hours" for its area).',
+    ...(thread?.said.length
+      ? [
+          `Earlier in this conversation the user said: ${thread.said.slice(-6).map((s) => `"""${s}"""`).join(' then ')}`,
+          ...(thread.wish ? [`Your proposal so far (not saved yet): ${JSON.stringify(thread.wish)}. Answer with the complete proposal after applying the new message: keep what it doesn't change.`] : [])
+        ]
+      : []),
     `Wish: """${text}"""`,
     `Dates (next 14 days): ${dates.join('; ')}`,
     `Areas (use the key): ${areas.join('; ')}`,

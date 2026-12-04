@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { addDays, fmtHM, localISO, minutesOfDay, parseDate } from '@shared/time'
 import { aheadOf, cityOf, clockIn, currentZone, instantIn, sameZone, zoneColumns, zoneOn } from '@shared/zones'
+import type { Task } from '@shared/types'
 import { useStore } from '@/store/app'
 import { cx } from '@/lib/util'
+import { DueFlag } from './DueFlag'
 
 export interface GridItem {
   id: string
@@ -20,10 +22,18 @@ export interface GridItem {
   acceptsTasks?: boolean
 }
 
+export interface AllDayItem {
+  day: string
+  title: string
+  color: string
+}
+
 interface Props {
   days: string[]
   items: GridItem[]
-  allDay?: { day: string; title: string; color: string }[]
+  allDay?: AllDayItem[]
+  /** Deadlines, shown in the all-day row under their day. */
+  flags?: Map<string, Task[]>
   startHour?: number
   endHour?: number
   selectedId?: string | null
@@ -79,7 +89,7 @@ function layout(items: GridItem[], startHour: number): Placed[] {
   return out
 }
 
-export function TimeGrid({ days, items, allDay = [], startHour = 0, endHour = 24, selectedId, onSelect, onMove, onDropTask, onDropTaskOnBlock, onDayClick, onCreate, dayBadges }: Props) {
+export function TimeGrid({ days, items, allDay = [], flags, startHour = 0, endHour = 24, selectedId, onSelect, onMove, onDropTask, onDropTaskOnBlock, onDayClick, onCreate, dayBadges }: Props) {
   const scroller = useRef<HTMLDivElement>(null)
   const cols = useRef<HTMLDivElement>(null)
   const [drag, setDrag] = useState<{ id: string; dy: number; dDay: number; resize: boolean } | null>(null)
@@ -230,18 +240,19 @@ export function TimeGrid({ days, items, allDay = [], startHour = 0, endHour = 24
               })}
             </div>
           )}
-          {allDay.length > 0 && (
-            <div className="flex border-b border-line py-1">
+          {(allDay.length > 0 || Boolean(flags?.size)) && (
+            <div className="flex border-b border-line py-1 max-h-28 overflow-y-auto">
               <div className="shrink-0 sticky left-0 bg-bg" style={{ width: gutter }} />
               {days.map((d) => (
                 <div key={d} className="flex-1 min-w-0 px-0.5 flex flex-col gap-0.5">
                   {allDay
                     .filter((a) => a.day === d)
                     .map((a, i) => (
-                      <div key={i} className="truncate text-[11px] px-1.5 rounded" style={{ background: a.color + '22', color: a.color }}>
+                      <div key={i} className="shrink-0 truncate text-[11px] px-1.5 rounded" style={{ background: a.color + '22', color: a.color }}>
                         {a.title}
                       </div>
                     ))}
+                  {flags?.get(d)?.map((t) => <DueFlag key={t.id} task={t} />)}
                 </div>
               ))}
             </div>
@@ -305,7 +316,7 @@ export function TimeGrid({ days, items, allDay = [], startHour = 0, endHour = 24
                       className="absolute left-1 right-1 rounded-md border-2 border-dashed border-accent bg-accent-soft/60 z-20 pointer-events-none px-1.5 py-1 text-[11px] text-accent font-medium"
                       style={{ top: ((Math.min(drawing.a, drawing.b) - startHour * 60) / 60) * HOUR_PX, height: (Math.abs(drawing.b - drawing.a) / 60) * HOUR_PX }}
                     >
-                      New block {fmtHM(Math.min(drawing.a, drawing.b))}–{fmtHM(Math.max(drawing.a, drawing.b))}
+                      New {fmtHM(Math.min(drawing.a, drawing.b))}–{fmtHM(Math.max(drawing.a, drawing.b))}
                     </div>
                   )}
                   {dropHint?.day === di && (

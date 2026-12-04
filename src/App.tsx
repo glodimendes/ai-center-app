@@ -1,14 +1,13 @@
 import { Fragment, useEffect, useState } from 'react'
-import { AlertTriangle, Bell, BookOpen, CalendarRange, House, PanelLeftClose, PanelLeftOpen, Sun, FileText, Inbox, ListChecks, Bot, MessageCircle, Settings as Cog, Sparkles, TrendingUp, Wand2, type LucideProps } from 'lucide-react'
+import { AlertTriangle, Bell, BookOpen, House, PanelLeftClose, PanelLeftOpen, FileText, Inbox, ListChecks, Bot, MessageCircle, Settings as Cog, Sparkles, TrendingUp, Wand2, type LucideProps } from 'lucide-react'
 import { api } from '@/lib/api'
 import { bootstrap, useStore, type View } from '@/store/app'
 import { cx } from '@/lib/util'
 import { Toasts } from '@/components/Toasts'
 import { CommandPalette } from '@/components/CommandPalette'
 import { ContextUpdate } from '@/components/ContextUpdate'
-import { Today } from '@/views/Today'
+import { Calendar } from '@/views/Calendar'
 import { Brief } from '@/views/Brief'
-import { Week } from '@/views/Week'
 import { Tasks } from '@/views/Tasks'
 import { InboxView } from '@/views/Inbox'
 import { Docs } from '@/views/Docs'
@@ -37,19 +36,18 @@ function TodayIcon({ size = 15 }: LucideProps) {
   )
 }
 
-/** Sidebar order. Groups are drawn as a labelled section (a plain divider in the icon rail); group 0 (Home) has no label. ⌘ shortcuts follow the order (⌘0 is the tenth). */
+/** Sidebar order. Groups are drawn as a labelled section (a plain divider in the icon rail); group 0 (Home) has no label. ⌘ shortcuts follow the order. */
 const GROUPS = ['', 'Organize', 'Work', 'Insights']
 const NAV: { view: View; label: string; icon: (p: LucideProps) => React.ReactNode; key: string; group: number }[] = [
   { view: 'brief', label: 'Home', icon: House, key: '1', group: 0 },
-  { view: 'today', label: 'Today', icon: TodayIcon, key: '2', group: 1 },
-  { view: 'week', label: 'Week', icon: CalendarRange, key: '3', group: 1 },
-  { view: 'tasks', label: 'Tasks', icon: ListChecks, key: '4', group: 1 },
-  { view: 'inbox', label: 'Inbox', icon: Inbox, key: '5', group: 1 },
-  { view: 'chat', label: 'Chat', icon: MessageCircle, key: '6', group: 2 },
-  { view: 'agents', label: 'Agents', icon: Bot, key: '7', group: 2 },
-  { view: 'alerts', label: 'Alerts', icon: Bell, key: '8', group: 3 },
-  { view: 'docs', label: 'Docs', icon: BookOpen, key: '9', group: 3 },
-  { view: 'review', label: 'Review', icon: TrendingUp, key: '0', group: 3 }
+  { view: 'calendar', label: 'Calendar', icon: TodayIcon, key: '2', group: 1 },
+  { view: 'tasks', label: 'Tasks', icon: ListChecks, key: '3', group: 1 },
+  { view: 'inbox', label: 'Inbox', icon: Inbox, key: '4', group: 1 },
+  { view: 'chat', label: 'Chat', icon: MessageCircle, key: '5', group: 2 },
+  { view: 'agents', label: 'Agents', icon: Bot, key: '6', group: 2 },
+  { view: 'alerts', label: 'Alerts', icon: Bell, key: '7', group: 3 },
+  { view: 'docs', label: 'Docs', icon: BookOpen, key: '8', group: 3 },
+  { view: 'review', label: 'Review', icon: TrendingUp, key: '9', group: 3 }
 ]
 
 const RAIL_KEY = 'sidebar'
@@ -249,8 +247,7 @@ export function App() {
           </div>
         )}
         {view === 'brief' && <Brief />}
-        {view === 'today' && <Today />}
-        {view === 'week' && <Week />}
+        {view === 'calendar' && <Calendar />}
         {view === 'tasks' && <Tasks />}
         {view === 'alerts' && <Alerts />}
         {view === 'inbox' && <InboxView />}

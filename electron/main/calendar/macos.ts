@@ -2,9 +2,13 @@ import { app } from 'electron'
 import { execFile } from 'node:child_process'
 import { join } from 'node:path'
 import type { CalEvent, CalendarInfo } from '@shared/types'
+import { addDays, localISO, startOfDay } from '@shared/time'
 import type { CalendarProvider, EventInput, UserEventChange } from './provider'
 
 const TAG_RE = /\n?\[planner:([^\]]+)\]\s*$/
+
+/** The app's exclusive end of an all-day event as EventKit wants it. */
+const lastSecond = (end: string) => localISO(new Date(new Date(end).getTime() - 60_000))
 
 /** The bundled Swift helper (native/calendar-helper) talks to macOS Calendar via EventKit. */
 const helperPath = () => (app.isPackaged ? join(process.resourcesPath, 'calendar-helper') : join(app.getAppPath(), 'resources/calendar-helper'))
@@ -78,7 +82,8 @@ export class MacCalendar implements CalendarProvider {
           calendarName: e.calendarName,
           title: e.title,
           start: e.start,
-          end: e.end,
+          // EventKit ends an all-day event in the last second of its last day; inside the app the end is the midnight after.
+          end: e.allDay ? localISO(addDays(startOfDay(new Date(new Date(e.end).getTime() - 1000)), 1)) : e.end,
           allDay: e.allDay,
           description: e.notes.replace(TAG_RE, '') || undefined,
           plannerBlockId: tag?.[1],
@@ -100,8 +105,14 @@ export class MacCalendar implements CalendarProvider {
     await helper(['delete', eventId])
   }
 
+  async userInsert(calendarId: string, ev: EventInput) {
+    const r = await helper<{ id: string }>(['user-create'], { calendarId, title: ev.title, notes: ev.description ?? '', allDay: ev.allDay ?? false, repeat: ev.repeat ?? '', start: ev.start, end: ev.allDay ? lastSecond(ev.end) : ev.end })
+    return r.id
+  }
+
   async userUpdate(_calendarId: string, eventId: string, change: UserEventChange) {
-    return (await helper<{ id: string }>(['user-update'], { id: eventId, ...change })).id
+    const { description, allDay, end, ...rest } = change
+    return (await helper<{ id: string }>(['user-update'], { id: eventId, ...rest, ...(end ? { end: allDay ? lastSecond(end) : end } : {}), ...(description !== undefined ? { notes: description } : {}) })).id
   }
 
   async userRemove(_calendarId: string, eventId: string) {

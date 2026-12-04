@@ -2,7 +2,8 @@ import { dueDay, dueEndMs, dueText, endClock, isOverdue } from '@shared/deadline
 import { currentZone } from '@shared/zones'
 import { ZoneSelect } from '@/components/ZoneSelect'
 import { useEffect, useState } from 'react'
-import { ArrowDown, ArrowUp, Calendar, Check, IndentDecrease, IndentIncrease, ListPlus, Clock, Flag, GripVertical, MoveHorizontal, Repeat, Trash2, Zap } from 'lucide-react'
+import { STATUSES, statusOf } from '@/lib/taskGroups'
+import { ArrowDown, ArrowUp, Calendar, Check, CircleDashed, IndentDecrease, IndentIncrease, ListPlus, Clock, Flag, GripVertical, MoveHorizontal, Repeat, Trash2, Zap } from 'lucide-react'
 import type { Priority, Task } from '@shared/types'
 import { fmtDuration, isoDate, isoWeek } from '@shared/time'
 import { api } from '@/lib/api'
@@ -37,7 +38,8 @@ export function TaskRow({
   const state = useStore((s) => s.state)!
   const [editing, setEditing] = useState(false)
   const [title, setTitle] = useState(task.title)
-  const [pop, setPop] = useState<'est' | 'due' | 'repeat' | 'postpone' | null>(null)
+  const [pop, setPop] = useState<'status' | 'est' | 'due' | 'repeat' | 'postpone' | null>(null)
+  const status = statusOf(task)
   const [est, setEst] = useState('')
   const [dropPos, setDropPos] = useState<'before' | 'after' | null>(null)
   const cat = categoryOf(state, task.category)
@@ -172,6 +174,26 @@ export function TaskRow({
           {finish && finish.slice(0, 10) !== firstBlock.start.slice(0, 10) && ` → ${relDay(finish.slice(0, 10))}`}
         </span>
       )}
+
+      <div className="relative">
+        <button
+          onClick={() => setPop(pop === 'status' ? null : 'status')}
+          className={cx('flex items-center gap-1 px-1.5 h-5 rounded text-[11px] whitespace-nowrap', status === 'doing' ? 'bg-accent-soft text-accent' : status === 'canceled' ? 'bg-sunken text-muted' : 'text-faint hidden group-hover:flex')}
+          title={`Status: ${STATUSES.find((x) => x.key === status)!.label}`}
+        >
+          <CircleDashed size={11} />
+          {(status === 'doing' || status === 'canceled') && !compact && STATUSES.find((x) => x.key === status)!.label}
+        </button>
+        {pop === 'status' && (
+          <Popover onClose={() => setPop(null)} align="right" className="w-40">
+            {STATUSES.map((x) => (
+              <button key={x.key} onClick={() => (x.key !== status && patch({ status: x.key }), setPop(null))} className={cx('w-full flex items-center gap-2 px-2 py-1 rounded text-[12px] text-left hover:bg-sunken', x.key === status && 'font-semibold text-accent')}>
+                {x.label}
+              </button>
+            ))}
+          </Popover>
+        )}
+      </div>
 
       <div className="relative">
         <button

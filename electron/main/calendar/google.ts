@@ -6,12 +6,15 @@ import { join } from 'node:path'
 import { google, type calendar_v3 } from 'googleapis'
 import type { Auth } from 'googleapis'
 import type { CalEvent, CalendarInfo } from '@shared/types'
-import type { CalendarProvider, UserEventChange } from './provider'
+import type { CalendarProvider, EventInput, UserEventChange } from './provider'
+import { rrule } from './sync'
 
 const SCOPES = ['https://www.googleapis.com/auth/calendar.events', 'https://www.googleapis.com/auth/calendar.calendarlist.readonly']
 export const PLANNER_TAG = 'aiCenterPlanner'
 const tokenFile = () => join(app.getPath('userData'), 'google-tokens.bin')
 export const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
+
+const when = (s: string, allDay?: boolean) => (allDay ? { date: s.slice(0, 10) } : { dateTime: s, timeZone: TIME_ZONE })
 
 function saveTokens(tokens: Auth.Credentials) {
   const json = JSON.stringify(tokens)
@@ -117,7 +120,9 @@ export class GoogleCalendar implements CalendarProvider {
       name: c.summaryOverride ?? c.summary ?? c.id!,
       color: c.backgroundColor ?? '#94a3b8',
       writable: c.accessRole === 'owner' || c.accessRole === 'writer',
-      primary: c.primary ?? false
+      primary: c.primary ?? false,
+      source: c.accessRole === 'owner' ? 'My calendars' : 'Other calendars',
+      unticked: !c.selected && !c.primary
     }))
   }
 
@@ -205,6 +210,11 @@ export class GoogleCalendar implements CalendarProvider {
     if (res.data.extendedProperties?.private?.[PLANNER_TAG]) throw new Error('Planner events are changed through their block, not here.')
   }
 
+  async userInsert(calendarId: string, ev: EventInput) {
+    const res = await this.need().events.insert({ calendarId, requestBody: { summary: ev.title, description: ev.description, start: when(ev.start, ev.allDay), end: when(ev.end, ev.allDay), ...(ev.repeat ? { recurrence: [rrule(ev.repeat)] } : {}) } })
+    return res.data.id ?? undefined
+  }
+
   async userUpdate(calendarId: string, eventId: string, change: UserEventChange) {
     await this.assertNotPlanner(calendarId, eventId)
     await this.need().events.patch({
@@ -212,8 +222,9 @@ export class GoogleCalendar implements CalendarProvider {
       eventId,
       requestBody: {
         ...(change.title !== undefined ? { summary: change.title } : {}),
-        ...(change.start ? { start: { dateTime: change.start, timeZone: TIME_ZONE } } : {}),
-        ...(change.end ? { end: { dateTime: change.end, timeZone: TIME_ZONE } } : {})
+        ...(change.description !== undefined ? { description: change.description } : {}),
+        ...(change.start ? { start: when(change.start, change.allDay) } : {}),
+        ...(change.end ? { end: when(change.end, change.allDay) } : {})
       }
     })
     return eventId

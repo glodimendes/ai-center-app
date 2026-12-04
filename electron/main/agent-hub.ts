@@ -49,7 +49,7 @@ const MAX_PENDING = 5
 const BUILTINS: AgentDef[] = [
   { id: 'daily-brief', name: 'Daily brief', profile: 'claude', permission: 'read', output: 'file', sources: [], triggers: ['on-open'], builtin: true, description: `Reads the vault, today’s calendar and Gmail; writes ${BRIEFS_DIR}/YYYY-MM-DD.md. Edit its prompt in Settings.`, instructions: '' },
   { id: 'update-context', name: 'Update context', profile: 'codex', permission: 'propose', output: 'reply', sources: [], triggers: ['manual'], builtin: true, description: 'Edits the vault from a sentence (⌘U); you review the diff and Keep or Undo.', instructions: '' },
-  { id: 'planner-assistant', name: 'Planner assistant', profile: 'claude', permission: 'read', output: 'suggestions', sources: [], triggers: ['manual'], builtin: true, description: 'Suggest estimates (Tasks) and Plan with a wish (Re-plan). No tools; you approve every result.', instructions: '' }
+  { id: 'planner-assistant', name: 'Planner assistant', profile: 'claude', permission: 'read', output: 'suggestions', sources: [], triggers: ['manual'], builtin: true, description: 'Suggest estimates (Tasks) and planning requests (calendar Plan panel). No tools; you approve every result.', instructions: '' }
 ]
 
 export interface HubDeps {
@@ -690,7 +690,7 @@ export class AgentHub {
         await this.deps.runBuiltin(id)
         return ''
       }
-      throw new Error(`"${builtin.name}" runs from its own place in the app (${id === 'update-context' ? '⌘U' : 'Tasks and Re-plan'}).`)
+      throw new Error(`"${builtin.name}" runs from its own place in the app (${id === 'update-context' ? '⌘U' : 'Tasks and the calendar'}).`)
     }
     const def = this.registry.get(id)
     if (!def) throw new Error('That agent no longer exists.')

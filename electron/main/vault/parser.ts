@@ -1,11 +1,14 @@
 import { createHash } from 'node:crypto'
-import type { CategoryPref, InboxItem, Section, Task } from '@shared/types'
+import type { CategoryPref, InboxItem, Section, Task, TaskStatus } from '@shared/types'
 import { parseTokens } from './tokens'
 import { resolveCategory } from '@shared/categories'
 
 export { resolveCategory }
 
-export const TASK_RE = /^([\t ]*)([-*+]) \[([ xX])\] ?(.*)$/
+export const TASK_RE = /^([\t ]*)([-*+]) \[([ xX/-])\] ?(.*)$/
+/** Checkbox marks as the Obsidian Tasks plugin writes them. */
+export const STATUS_MARK: Record<TaskStatus, string> = { todo: ' ', doing: '/', done: 'x', canceled: '-' }
+const statusOf = (mark: string): TaskStatus => (mark === ' ' ? 'todo' : mark === '/' ? 'doing' : mark === '-' ? 'canceled' : 'done')
 export const HEADING_RE = /^[\t ]*(#{1,6})\s+(.+?)\s*#*\s*$/
 const FENCE_RE = /^[\t ]*(```|~~~)/
 
@@ -89,7 +92,8 @@ export function parseTasks(
       line: i,
       indent: width,
       title: tokens.title,
-      done: m[3] !== ' ',
+      done: statusOf(m[3]) === 'done' || statusOf(m[3]) === 'canceled',
+      status: statusOf(m[3]),
       section: path,
       category: resolveCategory(path, categories),
       estimateMin: tokens.estimateMin,
@@ -137,7 +141,7 @@ export function parseInbox(text: string, file: string): InboxItem[] {
       return
     }
     if (!date) return
-    const m = line.match(/^[-*+] (?!\[[ xX]\])(.+)$/)
+    const m = line.match(/^[-*+] (?!\[[ xX/-]\])(.+)$/)
     if (!m) return
     const key = `${file}|${date}|${m[1]}`
     const n = seen.get(key) ?? 0

@@ -2,8 +2,19 @@ import { create } from 'zustand'
 import type { AppState } from '@shared/api'
 import { setTrips } from '@shared/zones'
 import { api } from '@/lib/api'
+import { MODES, type CalMode } from '@/lib/calendar'
 
-export type View = 'brief' | 'today' | 'week' | 'tasks' | 'alerts' | 'inbox' | 'docs' | 'review' | 'chat' | 'agents' | 'settings'
+export type View = 'brief' | 'calendar' | 'tasks' | 'alerts' | 'inbox' | 'docs' | 'review' | 'chat' | 'agents' | 'settings'
+
+const MODE_KEY = 'calendar-mode'
+function savedMode(): CalMode {
+  try {
+    const v = localStorage.getItem(MODE_KEY)
+    return MODES.find((m) => m.key === v)?.key ?? 'week'
+  } catch {
+    return 'week'
+  }
+}
 
 interface Toast {
   id: number
@@ -15,8 +26,14 @@ interface Toast {
 interface Store {
   state: AppState | null
   view: View
-  /** Day shown in Today (yyyy-mm-dd). */
+  /** The calendar's date, also the week Review shows (yyyy-mm-dd). */
   day: string
+  calMode: CalMode
+  setCalMode: (m: CalMode) => void
+  openCalendar: (day: string, mode?: CalMode) => void
+  /** The calendar's planning panel. */
+  planOpen: boolean
+  setPlanOpen: (open: boolean) => void
   selectedBlockId: string | null
   docPath: string | null
   /** Conversation open in Chat: `central` or an agent id. */
@@ -51,6 +68,22 @@ export const useStore = create<Store>((set, get) => ({
   state: null,
   view: 'brief',
   day: todayISO(),
+  calMode: savedMode(),
+  setCalMode: (calMode) => {
+    try {
+      localStorage.setItem(MODE_KEY, calMode)
+    } catch {
+      /* per-device convenience only */
+    }
+    set({ calMode, selectedBlockId: null })
+  },
+  openCalendar: (day, mode) => {
+    if (mode) get().setCalMode(mode)
+    // The selection survives: a link may open the calendar on a block.
+    set({ day, view: 'calendar', planOpen: false })
+  },
+  planOpen: false,
+  setPlanOpen: (planOpen) => set({ planOpen, ...(planOpen ? { selectedBlockId: null } : {}) }),
   selectedBlockId: null,
   docPath: null,
   chatTarget: 'central',

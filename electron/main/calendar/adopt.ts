@@ -21,14 +21,15 @@ export interface CalendarEdits {
  * Only calendars that actually loaded count: an account that is offline or briefly gone hides its
  * events without anyone deleting them.
  */
-export function calendarEdits(synced: Record<string, SyncedBlock>, events: CalEvent[], from: Date, loadedCalendarIds: string[], now: Date): CalendarEdits {
+export function calendarEdits(synced: Record<string, SyncedBlock>, events: CalEvent[], window: { from: Date; to: Date }, loadedCalendarIds: string[], now: Date): CalendarEdits {
   const out: CalendarEdits = { deleted: [], moved: [], forget: [] }
   const same = (a: string, b: string) => new Date(a).getTime() === new Date(b).getTime()
   for (const [blockId, s] of Object.entries(synced)) {
-    if (new Date(s.start) < from) continue
+    if (new Date(s.start) < window.from) continue
     const ev = events.find((e) => e.plannerBlockId === blockId)
     if (!ev) {
-      if (!loadedCalendarIds.includes(s.calendarId)) continue
+      // Beyond what was read (a block made months ahead): not seeing it says nothing.
+      if (new Date(s.start) >= window.to || !loadedCalendarIds.includes(s.calendarId)) continue
       if (new Date(s.end) > now) out.deleted.push({ blockId, start: s.start, end: s.end })
       out.forget.push(blockId)
       continue

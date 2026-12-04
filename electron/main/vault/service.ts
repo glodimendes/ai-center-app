@@ -251,6 +251,9 @@ export class VaultService {
   }
 
   pin(pin: Pin) {
+    // A calendar picked for the block stays with it when it moves or its tasks change.
+    const old = Object.values(this.weekFiles()).flatMap((w) => w.pins).find((p) => p.blockId === pin.blockId)
+    if (!pin.calendar && old?.calendar && old.category === pin.category) pin = { ...pin, calendar: old.calendar }
     // A block may move across weeks: drop it everywhere first.
     for (const [week, data] of Object.entries(this.weekFiles())) {
       if (data.pins.some((p) => p.blockId === pin.blockId)) this.updateWeek(week, (w) => (w.pins = w.pins.filter((p) => p.blockId !== pin.blockId)), 'move block')
@@ -399,7 +402,7 @@ export class VaultService {
     const bySection = new Map<string, string[]>()
     for (const t of taken) bySection.set(t.section.join(' › ') || 'No heading', [...(bySection.get(t.section.join(' › ') || 'No heading') ?? []), ...t.lines])
     const block = [`## ${isoDate(now)} (${isoWeek(now)})`, '', ...[...bySection].flatMap(([sec, lines]) => [`### ${sec}`, ...lines, ''])].join('\n')
-    const count = taken.reduce((n, t) => n + t.lines.filter((l) => /^\s*[-*] \[x\]/i.test(l)).length, 0)
+    const count = taken.reduce((n, t) => n + t.lines.filter((l) => /^\s*[-*+] \[[x-]\]/i.test(l)).length, 0)
     this.write(rel, `${archive.trimEnd()}\n\n${block}`, `archive ${count} done task${count === 1 ? '' : 's'}`)
     this.write(TODOS_FILE, rest, `archive ${count} done task${count === 1 ? '' : 's'}`)
     return count

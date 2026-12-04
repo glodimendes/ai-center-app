@@ -1,8 +1,8 @@
 import { dueEndMs } from '@shared/deadline'
 import type { AppState } from '@shared/api'
 import type { Block, CalEvent, LogEntry, Pin, Task } from '@shared/types'
-import { diffMin, isoWeek, localISO } from '@shared/time'
-import type { GridItem } from '@/components/TimeGrid'
+import { diffMin, isoDate, isoWeek, localISO } from '@shared/time'
+import type { AllDayItem, GridItem } from '@/components/TimeGrid'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
 import { calendarColor, categoryOf, plainTitle } from './util'
@@ -43,16 +43,21 @@ export function blockTitle(b: Block) {
   return b.title
 }
 
-export function gridItems(state: AppState, days: string[]): { items: GridItem[]; allDay: { day: string; title: string; color: string }[] } {
+export function gridItems(state: AppState, days: string[]): { items: GridItem[]; allDay: AllDayItem[] } {
   const inDays = (s: string, e: string) => days.some((d) => s.slice(0, 10) <= d && e.slice(0, 10) >= d)
   const blockEventIds = new Set(state.plan.blocks.filter((b) => b.eventId).map((b) => b.eventId))
+  const blockIds = new Set(state.plan.blocks.map((b) => b.id))
+  const today = isoDate(new Date())
   const taskTitle = new Map(state.vault.tasks.map((t) => [t.id, plainTitle(t)]))
   const hidden = new Set(state.settings.hiddenCalendars ?? [])
   const items: GridItem[] = []
-  const allDay: { day: string; title: string; color: string }[] = []
+  const allDay: AllDayItem[] = []
 
   for (const e of state.events) {
-    if (blockEventIds.has(e.id) || e.plannerBlockId || hidden.has(e.calendarName)) continue
+    // A planner event is drawn through its block. With no block left it is shown as it is: past ones always,
+    // coming ones in manual planning (with auto planning Sync is about to remove them).
+    const gone = e.plannerBlockId && !blockIds.has(e.plannerBlockId) && (state.settings.planning !== 'auto' || e.end.slice(0, 10) < today)
+    if (blockEventIds.has(e.id) || (e.plannerBlockId && !gone) || hidden.has(e.calendarName)) continue
     const color = calendarColor(state, e.calendarName) ?? '#94a3b8'
     if (e.allDay) {
       for (const d of days) if (e.start.slice(0, 10) <= d && e.end.slice(0, 10) > d) allDay.push({ day: d, title: e.title, color })
@@ -87,15 +92,29 @@ export function gridItems(state: AppState, days: string[]): { items: GridItem[];
       badge: logged ? <span className="text-[10px] text-ok font-semibold">{logged.status === 'skipped' ? 'skip' : '✓'}</span> : undefined
     })
   }
-  // Time kept empty after a removal, so the user sees why nothing is planned there.
-  for (const h of heldSlots(state)) {
+  // Auto planning only: time kept empty after a removal, so the user sees why nothing is planned there.
+  for (const h of state.settings.planning === 'auto' ? heldSlots(state) : []) {
     if (!inDays(h.start, h.end) || new Date(h.end).getTime() <= Date.now()) continue
     items.push({ id: holdKey(h), start: h.start, end: h.end, title: 'Kept free', subtitle: 'Until you Re-plan', color: '#94a3b8', look: 'dashed', dim: true })
   }
   return { items, allDay }
 }
 
-export const holdKey = (h: { start: string; end: string }) => `hold:${h.start}|${h.end}`
+/** A proposed plan drawn over the calendar: not saved, nothing to select. */
+export function ghostItems(state: AppState, blocks: Block[]): GridItem[] {
+  const taskTitle = new Map(state.vault.tasks.map((t) => [t.id, plainTitle(t)]))
+  return blocks.map((b) => ({
+    id: `ghost:${b.id}`,
+    start: b.start,
+    end: b.end,
+    title: `Proposed: ${b.title}`,
+    subtitle: b.chunks.map((c) => taskTitle.get(c.taskId)).filter(Boolean).join(' · ') || undefined,
+    color: categoryOf(state, b.category).color,
+    look: 'dashed'
+  }))
+}
+
+export const holdKey =(h: { start: string; end: string }) => `hold:${h.start}|${h.end}`
 export const heldSlots = (state: AppState) => Object.values(state.vault.weeks).flatMap((w) => w.overrides?.holds ?? [])
 
 export function pinFromBlock(b: Block, start: string, end: string): Pin {

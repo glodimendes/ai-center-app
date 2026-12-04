@@ -7,6 +7,8 @@ import { askerName, categoryOf, cx, relDay } from '@/lib/util'
 import { projection } from '@/lib/plan'
 import { TASK_VIEW_SORTS } from '@/lib/taskSort'
 import { TaskTree } from '@/components/TaskRow'
+import { TaskBoard } from '@/components/TaskBoard'
+import type { GroupBy } from '@/lib/taskGroups'
 import { QuickAdd } from '@/components/QuickAdd'
 import { Button, Dot, Header, MoreMenu } from '@/components/ui'
 import { EstimateSuggestions } from '@/components/EstimateSuggestions'
@@ -37,6 +39,22 @@ export function Tasks() {
     }
   }
   const cmp = TASK_VIEW_SORTS.find((x) => x.key === sort)?.cmp(s)
+  const [layout, setLayout] = useState<'list' | GroupBy>(() => {
+    try {
+      const k = localStorage.getItem('tasks-layout')
+      return k === 'status' || k === 'priority' || k === 'area' ? k : 'list'
+    } catch {
+      return 'list'
+    }
+  })
+  const pickLayout = (k: 'list' | GroupBy) => {
+    setLayout(k)
+    try {
+      localStorage.setItem('tasks-layout', k)
+    } catch {
+      /* per-device convenience only */
+    }
+  }
   const byId = useMemo(() => new Map(s.vault.tasks.map((t) => [t.id, t])), [s.vault.tasks])
 
   const matches = (t: Task): boolean => {
@@ -85,18 +103,39 @@ export function Tasks() {
             </button>
           )
         })}
-        <label className="ml-auto flex items-center gap-1.5 text-[12px] text-faint" title="Orders the tasks inside each heading. Headings and the file stay as they are.">
-          Sort
-          <select value={sort} onChange={(e) => pickSort(e.target.value)} className="h-7 px-2 rounded-lg bg-sunken text-[12px] text-ink outline-none">
-            <option value="file">As in the file</option>
-            {TASK_VIEW_SORTS.filter((x) => x.key !== 'file').map((x) => (
-              <option key={x.key} value={x.key}>
-                {x.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="ml-auto flex rounded-lg bg-sunken p-0.5 text-[12px]">
+          {(['list', 'board'] as const).map((k) => (
+            <button key={k} onClick={() => pickLayout(k === 'list' ? 'list' : layout === 'list' ? 'status' : layout)} className={cx('px-2.5 h-6 rounded-md capitalize', (layout === 'list') === (k === 'list') ? 'bg-panel shadow-sm font-medium' : 'text-muted')}>
+              {k}
+            </button>
+          ))}
+        </div>
+        {layout === 'list' ? (
+          <label className="flex items-center gap-1.5 text-[12px] text-faint" title="Orders the tasks inside each heading. Headings and the file stay as they are.">
+            Sort
+            <select value={sort} onChange={(e) => pickSort(e.target.value)} className="h-7 px-2 rounded-lg bg-sunken text-[12px] text-ink outline-none">
+              <option value="file">As in the file</option>
+              {TASK_VIEW_SORTS.filter((x) => x.key !== 'file').map((x) => (
+                <option key={x.key} value={x.key}>
+                  {x.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <label className="flex items-center gap-1.5 text-[12px] text-faint">
+            Group by
+            <select value={layout} onChange={(e) => pickLayout(e.target.value as GroupBy)} className="h-7 px-2 rounded-lg bg-sunken text-[12px] text-ink outline-none">
+              <option value="status">Status</option>
+              <option value="priority">Priority</option>
+              <option value="area">Area</option>
+            </select>
+          </label>
+        )}
       </div>
+      {layout !== 'list' ? (
+        <TaskBoard by={layout} tasks={s.vault.tasks.filter((t) => (!cat || t.category === cat) && (!query || t.title.toLowerCase().includes(query.toLowerCase())))} />
+      ) : (
       <div className="flex-1 overflow-y-auto">
         <div className="max-w-4xl mx-auto px-5 @max-3xl:px-2 py-4">
           <QuickAdd />
@@ -145,6 +184,7 @@ export function Tasks() {
           })}
         </div>
       </div>
+      )}
       {suggesting && <EstimateSuggestions onClose={() => setSuggesting(false)} />}
     </div>
   )

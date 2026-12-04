@@ -26,8 +26,7 @@ export function CommandPalette({ onClose, onUpdateContext }: { onClose: () => vo
   const cmds = useMemo<Cmd[]>(() => {
     const views: [View, string][] = [
       ['brief', 'Go to Home'],
-      ['today', 'Go to Today'],
-      ['week', 'Go to Week'],
+      ['calendar', 'Go to Calendar'],
       ['tasks', 'Go to Tasks'],
       ['inbox', 'Go to Inbox'],
       ['docs', 'Go to Docs'],

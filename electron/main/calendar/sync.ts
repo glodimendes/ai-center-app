@@ -1,3 +1,4 @@
+import type { EventRepeat } from '@shared/api'
 import { LOGGED_PREFIX } from '@shared/feed'
 import type { Block, CalEvent, CalendarInfo, Preferences, SyncOp, Task } from '@shared/types'
 import { addDays, fmtDuration, parseDate, startOfDay } from '@shared/time'
@@ -11,6 +12,61 @@ export function blockDescription(block: Block, tasks: Map<string, Task>): string
     .filter((t): t is Task => Boolean(t))
     .map((t) => `• ${t.title.replace(/\*\*/g, '')}${block.chunks.find((c) => c.taskId === t.id)?.minutes ? ` (${fmtDuration(block.chunks.find((c) => c.taskId === t.id)!.minutes)})` : ''}`)
   return [...lines, '', 'Planned by AI Center'].join('\n').trim()
+}
+
+const isProtected = (name: string, prefs: Preferences) => prefs.protectedCalendars.some((p) => name.toLowerCase().startsWith(p.toLowerCase()))
+
+const RRULES: Record<EventRepeat, string> = { daily: 'FREQ=DAILY', weekdays: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', weekly: 'FREQ=WEEKLY', monthly: 'FREQ=MONTHLY' }
+
+/** A repeat as an iCalendar rule (Google); the macOS helper builds the same from the name. */
+export const rrule = (repeat: EventRepeat) => `RRULE:${RRULES[repeat]}`
+
+/** Why a new event of the user's own can't be created, or null. */
+export function newEventProblem(ev: { calendarId: string; title: string; start: string; end: string; repeat?: string }, calendars: CalendarInfo[], prefs: Preferences): string | null {
+  const cal = calendars.find((c) => c.id === ev.calendarId)
+  if (!cal) return 'Pick a calendar.'
+  if (isProtected(cal.name, prefs)) return `"${cal.name}" is protected; the app never changes it.`
+  if (!cal.writable) return `"${cal.name}" is read-only.`
+  if (!ev.title.trim()) return 'The title can’t be empty.'
+  if (!(new Date(ev.end).getTime() > new Date(ev.start).getTime())) return 'The end must be after the start.'
+  if (ev.repeat && !(ev.repeat in RRULES)) return 'Unknown repeat.'
+  // The first occurrence is the start date whatever the rule says, so it has to fit the rule.
+  if (ev.repeat === 'weekdays' && [0, 6].includes(parseDate(ev.start).getDay())) return 'An event repeating on weekdays starts on a weekday.'
+  return null
+}
+
+/** The calendar a block is written to, or why it can't be. */
+function targetCalendar(b: Block, byName: Map<string, CalendarInfo>, prefs: Preferences): { calendar?: CalendarInfo; problem?: string } {
+  const cal = byName.get(b.calendarName)
+  if (!cal) return { problem: `Calendar "${b.calendarName}" not found for "${b.title}". Check the category's calendar name in preferences.` }
+  if (isProtected(cal.name, prefs)) return { problem: `"${b.title}" targets the protected calendar "${cal.name}". Pick another calendar for this area in Settings.` }
+  if (!cal.writable) return { problem: `Calendar "${b.calendarName}" is read-only.` }
+  return { calendar: cal }
+}
+
+/**
+ * What writes one block to the calendar at once (a slot made by hand): `block` is undefined when it
+ * was removed, `existing` is the planner event it has now. Only that block's own event is touched.
+ */
+export function blockOps(
+  blockId: string,
+  block: Block | undefined,
+  existing: { eventId: string; calendarId: string } | undefined,
+  calendars: CalendarInfo[],
+  prefs: Preferences,
+  tasks: Task[]
+): { ops: SyncOp[]; problem?: string } {
+  if (blockId.startsWith(LOGGED_PREFIX)) return { ops: [] }
+  const old = existing && calendars.find((c) => c.id === existing.calendarId)
+  if (old && isProtected(old.name, prefs)) return { ops: [], problem: `"${old.name}" is protected; the app never changes it.` }
+  const removal = (): SyncOp => ({ op: 'delete', blockId, title: block?.title ?? '', start: block?.start ?? '', end: block?.end ?? '', calendarName: old?.name ?? '', calendarId: existing!.calendarId, eventId: existing!.eventId })
+  if (!block || !SYNCED_KINDS.has(block.kind)) return { ops: existing ? [removal()] : [] }
+  const { calendar, problem } = targetCalendar(block, new Map(calendars.map((c) => [c.name, c])), prefs)
+  if (!calendar) return { ops: [], problem }
+  const base = { blockId, title: block.title, start: block.start, end: block.end, calendarName: calendar.name, calendarId: calendar.id, description: blockDescription(block, new Map(tasks.map((t) => [t.id, t]))) }
+  if (!existing) return { ops: [{ op: 'create', ...base }] }
+  if (existing.calendarId !== calendar.id) return { ops: [removal(), { op: 'create', ...base }] }
+  return { ops: [{ op: 'update', ...base, eventId: existing.eventId }] }
 }
 
 /**
@@ -45,17 +101,9 @@ export function buildSyncDiff(
   const existing = new Map(events.filter((e) => e.plannerBlockId && inWindow(e.start)).map((e) => [e.plannerBlockId!, e]))
 
   for (const b of desired) {
-    const cal = byName.get(b.calendarName)
+    const { calendar: cal, problem } = targetCalendar(b, byName, prefs)
     if (!cal) {
-      problems.push(`Calendar "${b.calendarName}" not found for "${b.title}". Check the category's calendar name in preferences.`)
-      continue
-    }
-    if (prefs.protectedCalendars.some((p) => cal.name.toLowerCase().startsWith(p.toLowerCase()))) {
-      problems.push(`"${b.title}" targets the protected calendar "${cal.name}". Pick another calendar for this area in Settings.`)
-      continue
-    }
-    if (!cal.writable) {
-      problems.push(`Calendar "${b.calendarName}" is read-only.`)
+      problems.push(problem!)
       continue
     }
     const description = blockDescription(b, taskMap)

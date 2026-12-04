@@ -39,7 +39,7 @@ function need(args: Args, key: string, max?: number): string {
   return v
 }
 
-const taskLine = (s: string) => s.replace(/^[-*+]\s+(\[[ xX]\]\s*)?/, '').trim()
+const taskLine = (s: string) => s.replace(/^[-*+]\s+(\[[ xX/-]\]\s*)?/, '').trim()
 
 function lines(args: Args, key: string, max: number): string[] {
   const v = args[key]

@@ -3,9 +3,10 @@ import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { metrics, startedAt } from './metrics'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { Api, AppState, EstimateSuggestion, PlanOption, PlanVariant, Wish } from '@shared/api'
-import type { CalEvent, CalendarStatus, ContextResult, Plan, Settings, SyncOp, Task, VaultState } from '@shared/types'
-import { addDays, isoDate, isoWeek, localISO, startOfDay, weekStart } from '@shared/time'
+import type { Api, AppState, EstimateSuggestion, NewEvent, PlanOption, PlanVariant, Wish, WishThread } from '@shared/api'
+import type { Block, CalEvent, CalendarStatus, ContextResult, Plan, Settings, SyncOp, Task, VaultState } from '@shared/types'
+import { NO_AREA, noAreaCategory } from '@shared/categories'
+import { addDays, isoDate, isoWeek, localISO, parseDate, startOfDay, weekStart } from '@shared/time'
 import { nextOccurrence } from '@shared/repeat'
 import { AGENTS_DIR, briefFile } from '@shared/paths'
 import { VaultService } from './vault/service'
@@ -17,7 +18,7 @@ import { clockNow, currentZone, isZoned, rewall, sameClock, setTrips, toUtc, toW
 import { GoogleCalendar } from './calendar/google'
 import { MacCalendar } from './calendar/macos'
 import type { CalendarProvider } from './calendar/provider'
-import { buildSyncDiff } from './calendar/sync'
+import { blockOps, buildSyncDiff, newEventProblem } from './calendar/sync'
 import { calendarEdits } from './calendar/adopt'
 import { plan } from './scheduler/plan'
 import { needsFullPlan, planningDay } from './scheduler/cadence'
@@ -98,6 +99,12 @@ export class Controller implements Api {
   /** Task ids already known (created by the app, or reviewed); others are new from outside. Null until seeded. */
   private seenTasks: Set<string> | null = null
   private lastCacheText = ''
+  private writeQueue: Promise<unknown> = Promise.resolve()
+  /** Calendar writes in flight, and how many have finished. */
+  private writing = 0
+  private writes = 0
+  /** Dates on screen that reach outside the usual event window. */
+  private viewed: { from: Date; to: Date } | null = null
   /** The clock the plan, synced blocks and events held in memory are written in. */
   private clock!: Clock
 
@@ -242,12 +249,12 @@ export class Controller implements Api {
    * Your calendar edits win over the plan. A planner event moved or resized in the calendar becomes a
    * pin at its new time; one deleted there is dismissed and its work is planned elsewhere.
    */
-  private adoptCalendarEdits(from: Date, loadedCalendarIds: string[]) {
-    const edits = calendarEdits(this.synced, this.events, from, loadedCalendarIds, new Date())
+  private adoptCalendarEdits(from: Date, to: Date, loadedCalendarIds: string[]) {
+    const edits = calendarEdits(this.synced, this.events, { from, to }, loadedCalendarIds, new Date())
     for (const d of edits.deleted) {
       this.dismissed.push(d.blockId)
-      // Like removing it in the app: its time stays empty until Re-plan.
-      this.vault.dismissBlock(d.blockId, localISO(new Date(d.start)), `${d.blockId} (deleted in calendar)`, localISO(new Date(d.end)))
+      // Like removing it in the app: with auto planning its time stays empty until Re-plan.
+      this.vault.dismissBlock(d.blockId, localISO(new Date(d.start)), `${d.blockId} (deleted in calendar)`, this.manual ? undefined : localISO(new Date(d.end)))
       this.vault.unpin(d.blockId)
     }
     for (const id of edits.forget) delete this.synced[id]
@@ -269,12 +276,37 @@ export class Controller implements Api {
 
   private planningDay = () => planningDay(new Date())
 
-  private computePlan(v: VaultState): Plan {
+  /** Manual planning (default): time is planned only when asked, and a slot made by hand is written at once. */
+  private get manual() {
+    return this.settings.planning !== 'auto'
+  }
+
+  /** Coming from auto planning: what Sync already put ahead in the calendar stays, as the user's own blocks. */
+  private keepSynced(v: VaultState): VaultState {
+    if (this.context.running || !this.lastPlan) return v
+    const weeks = Object.values(v.weeks)
+    const held = new Set(weeks.flatMap((w) => [...w.pins.map((p) => p.blockId), ...(w.overrides?.dismissed ?? [])]))
+    const now = Date.now()
+    const keep = this.lastPlan.blocks.filter((b) => (b.kind === 'proposed' || b.kind === 'topup') && this.synced[b.id] && !held.has(b.id) && !this.dismissed.includes(b.id) && new Date(b.end).getTime() > now)
+    if (!keep.length) return v
+    for (const b of keep) this.vault.pin({ blockId: b.id, category: b.category, title: b.title, start: b.start, end: b.end, taskIds: b.chunks.map((c) => c.taskId), ...this.ownCalendar(b) })
+    return this.vault.state()
+  }
+
+  /** The pin field that keeps a block in a calendar other than its area's. */
+  private ownCalendar(b: { category: string; calendarName: string }): { calendar?: string } {
+    const cats = this.vault.preferences.categories
+    const usual = (b.category === NO_AREA ? noAreaCategory(cats) : cats.find((c) => c.key === b.category))?.calendar
+    return b.calendarName && b.calendarName !== usual ? { calendar: b.calendarName } : {}
+  }
+
+  private computePlan(input: VaultState): Plan {
+    const v = this.manual ? this.keepSynced(input) : input
     const now = new Date()
     const day = this.planningDay()
     const prefsHash = JSON.stringify(v.preferences)
     const full = needsFullPlan({ forced: this.forceFull, hasPlan: Boolean(this.lastPlan), lastFullDay: this.lastFullDay, lastPrefsHash: this.lastPrefsHash, now, prefsHash })
-    const p = this.runPlan(v, this.variant, now, full)
+    const p = this.runPlan(v, this.manual ? { key: 'balanced' } : this.variant, now, full, !this.manual)
     if (full) {
       this.lastFullDay = day
       this.lastPrefsHash = prefsHash
@@ -289,8 +321,9 @@ export class Controller implements Api {
     return p
   }
 
-  private runPlan(v: VaultState, variant: { key: PlanVariant; seed?: number }, now: Date, full: boolean): Plan {
+  private runPlan(v: VaultState, variant: { key: PlanVariant; seed?: number }, now: Date, full: boolean, placeTasks = true): Plan {
     return plan({
+      placeTasks,
       tasks: v.tasks,
       events: this.events,
       prefs: applyVariant(v.preferences, variant.key),
@@ -332,23 +365,24 @@ export class Controller implements Api {
     return [...events, ...pins]
   }
 
-  async planWish(text: string) {
+  async planWish(text: string, thread?: WishThread) {
     const v = this.vault.state()
     const now = new Date()
     const headings = this.headings(v)
-    const wish = sanitizeWish(await askJson<unknown>(this.settings.askEngine, wishPrompt(text, v.preferences, now, headings)), v.preferences, now, headings)
+    const before = thread && { said: thread.said.map(String), wish: thread.wish && sanitizeWish(thread.wish, v.preferences, now, headings) }
+    const wish = sanitizeWish(await askJson<unknown>(this.settings.askEngine, wishPrompt(text, v.preferences, now, headings, before)), v.preferences, now, headings)
     const pins = focusPins(wish, v.tasks, this.busySpans(v), 'preview')
-    if (!wish.limits.length && !wish.hours.length && !pins.length && !wish.strategy) throw new Error("Couldn't turn that into a change. Try naming a day, a time, an area or a heading from your todo list.")
+    const unchanged = !wish.limits.length && !wish.hours.length && !pins.length && !wish.strategy
     const weeks = weeksWithWish(v.weeks, wish, v.preferences, 'preview', pins)
     const freed = Object.fromEntries(Object.entries(weeks).map(([k, w]) => [k, { ...w, overrides: w.overrides && { ...w.overrides, holds: [] } }]))
     const key = wish.strategy ?? this.variant.key
     const p = this.runPlan({ ...v, weeks: freed }, { key }, now, true)
     const meta = PLAN_VARIANTS.find((x) => x.key === key)!
     const option: PlanOption = { ...meta, label: 'Your wish', desc: wish.summary, plan: p, metrics: planMetrics(p, v.preferences, this.events, now) }
-    return { wish, changes: describeWish(wish, v.preferences), option }
+    return { wish, changes: unchanged ? ['No change to your rules: your usual time distribution.'] : describeWish(wish, v.preferences), option }
   }
 
-  async applyWish(raw: Wish) {
+  async applyWish(raw: Wish, blocks: Block[] = []) {
     const v = this.vault.state()
     const headings = this.headings(v)
     const wish = sanitizeWish(raw, v.preferences, new Date(), headings)
@@ -362,6 +396,30 @@ export class Controller implements Api {
     })
     if (wish.strategy) this.variant = { key: wish.strategy }
     await this.replan()
+    await this.mirror(pins.map((p) => p.blockId))
+    if (this.manual) await this.acceptBlocks(blocks)
+  }
+
+  async acceptBlocks(blocks: Block[]) {
+    const now = Date.now()
+    const pinned = this.currentPlan().blocks.filter((b) => b.kind === 'pinned')
+    const stamp = now.toString(36)
+    const ids: string[] = []
+    this.mutate(() => {
+      blocks.forEach((b, i) => {
+        if (new Date(b.end).getTime() <= now) return
+        if (b.kind === 'container') {
+          for (const c of b.chunks) if (c.minutes > 0) this.vault.addAssignment(b.id, b.start, c.taskId, `"${this.taskTitle(c.taskId)}" into ${b.title}`)
+          return
+        }
+        // Nothing lands on a block made since the preview.
+        if ((b.kind !== 'proposed' && b.kind !== 'topup') || pinned.some((p) => new Date(p.start) < new Date(b.end) && new Date(b.start) < new Date(p.end))) return
+        const blockId = `pin:${stamp}:${i}`
+        this.vault.pin({ blockId, category: b.category, title: b.title, start: b.start, end: b.end, taskIds: b.chunks.map((c) => c.taskId), ...this.ownCalendar(b) })
+        ids.push(blockId)
+      })
+    })
+    await this.mirror(ids)
   }
 
   async removeWeekRule(week: string, ruleId: string) {
@@ -485,13 +543,19 @@ export class Controller implements Api {
 
   // --- tasks & inbox -------------------------------------------------------
   async patchTask(taskId: string, patch: Parameters<Api['patchTask']>[1]) {
+    const task = this.vault.state().tasks.find((t) => t.id === taskId)
+    // Done is a check-off like any other; a canceled repeating task only loses this occurrence.
+    if (patch.status === 'done') return this.completeTask(taskId)
+    if (patch.status === 'canceled' && task?.repeat) return void (await this.skipOccurrence(taskId))
     const title = this.taskTitle(taskId)
+    const reopens = patch.done === false || (patch.status !== undefined && patch.status !== 'canceled' && Boolean(task?.done))
     const what =
-      patch.done === true ? 'complete' : patch.done === false ? 'reopen' : patch.title !== undefined ? 'rename' : 'update'
-    this.mutate(() => {
+      patch.done === true ? 'complete' : reopens ? 'reopen' : patch.status === 'canceled' ? 'cancel' : patch.status === 'doing' ? 'start' : patch.title !== undefined ? 'rename' : 'update'
+    const dropped = this.mutate(() => {
       this.vault.patchTask(taskId, patch, `${what} "${title}"`)
-      if (patch.done === false) this.untrackCompletion(title)
+      return reopens ? this.untrackCompletion(title) : []
     })
+    await this.mirrorRecord(dropped)
   }
 
   /**
@@ -505,9 +569,9 @@ export class Controller implements Api {
     if (task.perWeek) return this.logHabitSession(task, now)
     const minutes = this.vault.preferences.completedTaskMinutes
     const running = this.currentPlan().blocks.some((b) => b.chunks.some((c) => c.taskId === taskId) && new Date(b.start) <= now && now < new Date(b.end))
-    this.mutate(() => {
+    const made = this.mutate(() => {
       this.vault.patchTask(taskId, { done: true }, `complete "${task.title}"`)
-      if (!minutes || running) return
+      if (!minutes || running) return []
       const end = new Date(Math.floor(now.getTime() / 300_000) * 300_000)
       const start = localISO(new Date(end.getTime() - minutes * 60_000))
       const blockId = `done:${isoDate(now)}:${taskId}`
@@ -515,23 +579,25 @@ export class Controller implements Api {
       const taskIds = [taskId]
       const pin = { blockId, category: task.category, title, start, end: localISO(end), taskIds }
       this.vault.logBlock({ blockId, date: isoDate(now), category: task.category, title, start, plannedMin: minutes, actualMin: minutes, status: 'done', taskIds }, pin)
+      return [blockId]
     })
+    await this.mirrorRecord(made)
   }
 
   /**
    * A habit (`3x/week`) is never checked off: each check logs one session and the line stays open.
    * Inside a block running now, that block is logged; otherwise a block of the session's length ending now.
    */
-  private logHabitSession(task: Task, now: Date) {
+  private async logHabitSession(task: Task, now: Date) {
     const block = this.currentPlan().blocks.find((b) => b.chunks.some((c) => c.taskId === task.id) && new Date(b.start) <= now && now < new Date(b.end))
-    this.mutate(() => {
+    const made = this.mutate(() => {
       if (block) {
         const planned = Math.round((new Date(block.end).getTime() - new Date(block.start).getTime()) / 60_000)
         const elapsed = Math.min(planned, Math.max(5, Math.round((now.getTime() - new Date(block.start).getTime()) / 300_000) * 5))
         const taskIds = block.chunks.map((c) => c.taskId)
         const entry = { blockId: block.id, date: block.start.slice(0, 10), category: block.category, title: block.title, start: block.start, plannedMin: planned, actualMin: elapsed, status: 'done' as const, taskIds }
         this.vault.logBlock(entry, { blockId: block.id, category: block.category, title: block.title, start: block.start, end: block.end, taskIds })
-        return
+        return []
       }
       const minutes = task.estimateMin ?? this.vault.preferences.categories.find((c) => c.key === task.category)?.defaultEstimateMinutes ?? 30
       const end = new Date(Math.floor(now.getTime() / 300_000) * 300_000)
@@ -540,7 +606,9 @@ export class Controller implements Api {
       const title = doneTitle(task.title)
       const pin = { blockId, category: task.category, title, start, end: localISO(end), taskIds: [task.id] }
       this.vault.logBlock({ blockId, date: isoDate(now), category: task.category, title, start, plannedMin: minutes, actualMin: minutes, status: 'done', taskIds: [task.id] }, pin)
+      return [blockId]
     })
+    await this.mirrorRecord(made)
   }
 
   /**
@@ -569,15 +637,16 @@ export class Controller implements Api {
     })
   }
 
-  /** Reopening a task drops today's check-off block for it. */
-  private untrackCompletion(title: string) {
+  /** Reopening a task drops today's check-off block for it. Returns the blocks dropped. */
+  private untrackCompletion(title: string): string[] {
     const today = isoDate(new Date())
     const week = this.vault.state().weeks[isoWeek(new Date())]
-    for (const p of week?.pins ?? []) {
-      if (!p.blockId.startsWith(`done:${today}:`) || p.title !== doneTitle(title)) continue
+    const dropped = (week?.pins ?? []).filter((p) => p.blockId.startsWith(`done:${today}:`) && p.title === doneTitle(title))
+    for (const p of dropped) {
       this.vault.unpin(p.blockId)
       this.vault.unlog(p.blockId, p.start)
     }
+    return dropped.map((p) => p.blockId)
   }
   async addTask(section: string[], body: string) {
     this.mutate(() => this.vault.addTask(section, body))
@@ -648,9 +717,11 @@ export class Controller implements Api {
   // --- plan ----------------------------------------------------------------
   async pin(p: Parameters<Api['pin']>[0]) {
     this.mutate(() => this.vault.pin(p))
+    await this.mirror([p.blockId])
   }
   async unpin(blockId: string) {
     this.mutate(() => this.vault.unpin(blockId))
+    await this.mirror([blockId])
   }
   async logBlock(entry: Parameters<Api['logBlock']>[0], p?: Parameters<Api['logBlock']>[1]) {
     this.mutate(() => this.vault.logBlock(entry, p))
@@ -726,8 +797,8 @@ export class Controller implements Api {
       // Events outside the old fetch are read again too.
       if (this.followClock()) void this.refreshCalendar()
     }
-    // Deadlines moved, so the plan is built again.
-    if ('deadlineZone' in patch) this.forceFull = true
+    // Deadlines moved, or planning changed hands: the plan is built again.
+    if ('deadlineZone' in patch || 'planning' in patch) this.forceFull = true
     if (vaultChanged) {
       this.lastPlan = null
       this.openVault(true)
@@ -754,6 +825,9 @@ export class Controller implements Api {
   async connectCalendar() {
     await this.cal.connect()
     await this.refreshCalendar()
+    // Signing in starts with the calendars ticked as they are there; the sidebar changes it from then on.
+    const unticked = this.calendar.calendars.filter((c) => c.unticked).map((c) => c.name)
+    if (unticked.length) await this.saveSettings({ hiddenCalendars: [...new Set([...(this.settings.hiddenCalendars ?? []), ...unticked])] })
   }
 
   async disconnectCalendar() {
@@ -781,21 +855,41 @@ export class Controller implements Api {
     return true
   }
 
+  /** The window events are always read for: last week to a week past the planning horizon. */
+  private eventWindow() {
+    return { from: addDays(weekStart(new Date()), -7), to: addDays(startOfDay(new Date()), this.vault.preferences.horizonDays + 7) }
+  }
+
+  async viewRange(first: string, last: string) {
+    const from = parseDate(first)
+    const to = addDays(parseDate(last), 1)
+    const usual = this.eventWindow()
+    const next = from >= usual.from && to <= usual.to ? null : { from, to }
+    if (next?.from.getTime() === this.viewed?.from.getTime() && next?.to.getTime() === this.viewed?.to.getTime()) return
+    this.viewed = next
+    if (next) await this.refreshCalendar()
+  }
+
   async refreshCalendar() {
     if (this.followClock()) this.push()
     if (this.cal === this.mac && this.mac.connected === false) await this.mac.check().catch(() => {})
     if (!this.cal.connected) return
     try {
+      const writes = this.writes
       const calendars = await this.cal.calendars()
-      const prefs = this.vault.preferences
-      const from = addDays(weekStart(new Date()), -7)
-      const to = addDays(startOfDay(new Date()), prefs.horizonDays + 7)
+      const { from, to } = this.eventWindow()
       const events = await metrics.time('calendar', () => this.cal.events(calendars, from, to), { provider: this.cal.kind })
+      // The dates on screen, when they reach outside that window.
+      if (this.viewed) {
+        const seen = new Set(events.map((e) => `${e.calendarId}:${e.id}`))
+        events.push(...(await this.cal.events(calendars, this.viewed.from, this.viewed.to)).filter((e) => !seen.has(`${e.calendarId}:${e.id}`)))
+      }
       // Calendars answer in UTC or their own zone; inside the app a time is the wall clock of its date.
       // All-day events are dates: a trip must not move them.
       const read = (e: CalEvent) => (e.allDay ? { ...e, start: localISOIfZoned(e.start), end: localISOIfZoned(e.end) } : { ...e, start: toWall(e.start), end: toWall(e.end) })
       this.events = events.map(read)
-      if (!this.context.running) this.adoptCalendarEdits(from, calendars.map((c) => c.id))
+      // Events read while the app was writing may lack what it just wrote: that is not the user deleting it.
+      if (!this.context.running && !this.writing && writes === this.writes) this.adoptCalendarEdits(from, to, calendars.map((c) => c.id))
       this.calendar = { provider: this.cal.kind, connected: true, configured: true, calendars, lastRefresh: new Date().toISOString() }
     } catch (err) {
       this.calendar = { ...this.calendar, error: String((err as Error).message ?? err) }
@@ -831,20 +925,37 @@ export class Controller implements Api {
       this.push()
       return { done: 0, failed: ['The time zone changed since this preview. Preview again.'] }
     }
+    const result = await this.queueWrite(() => this.writeOps(ops))
+    await this.refreshCalendar()
+    return result
+  }
+
+  /** Calendar writes go one at a time, so two quick edits of a block can't both create its event. */
+  private queueWrite<T>(fn: () => Promise<T>): Promise<T> {
+    this.writing++
+    const run = this.writeQueue.then(fn).finally(() => {
+      this.writing--
+      this.writes++
+    })
+    this.writeQueue = run.catch(() => {})
+    return run
+  }
+
+  /** Applies planner-tagged changes and remembers what is now in the calendar. */
+  private async writeOps(ops: SyncOp[]) {
     const failed: string[] = []
     let done = 0
     for (const op of ops) {
       try {
-        const ev = { title: op.title, start: toUtc(op.start), end: toUtc(op.end), description: op.description }
-        if (op.op === 'create') {
-          const eventId = await this.cal.insert(op.calendarId!, op.blockId, ev)
-          this.synced[op.blockId] = { eventId, calendarId: op.calendarId!, start: op.start, end: op.end }
-        } else if (op.op === 'update') {
-          await this.cal.patch(op.calendarId!, op.eventId!, ev, op.blockId)
-          this.synced[op.blockId] = { eventId: op.eventId, calendarId: op.calendarId!, start: op.start, end: op.end }
-        } else {
+        if (op.op === 'delete') {
           await this.cal.remove(op.calendarId!, op.eventId!)
           delete this.synced[op.blockId]
+        } else {
+          const ev = { title: op.title, start: toUtc(op.start), end: toUtc(op.end), description: op.description }
+          let eventId = op.eventId
+          if (op.op === 'create') eventId = await this.cal.insert(op.calendarId!, op.blockId, ev)
+          else await this.cal.patch(op.calendarId!, op.eventId!, ev, op.blockId)
+          this.synced[op.blockId] = { eventId, calendarId: op.calendarId!, start: op.start, end: op.end }
         }
         done++
       } catch (err) {
@@ -852,8 +963,34 @@ export class Controller implements Api {
       }
     }
     this.saveSyncState()
-    await this.refreshCalendar()
     return { done, failed }
+  }
+
+  /**
+   * Manual planning: blocks the user just made, moved or removed by hand go to the calendar at once,
+   * each touching only its own planner event. Auto planning leaves this to Sync.
+   */
+  private async mirror(blockIds: string[]) {
+    if (!this.manual || !blockIds.length || !this.cal.connected) return
+    const problems: string[] = []
+    await this.queueWrite(async () => {
+      for (const id of blockIds) {
+        const v = this.vault.state()
+        const known = this.synced[id]
+        const seen = this.events.find((e) => e.plannerBlockId === id)
+        const existing = known?.eventId ? { eventId: known.eventId, calendarId: known.calendarId } : seen && { eventId: seen.id, calendarId: seen.calendarId }
+        const { ops, problem } = blockOps(id, this.computePlan(v).blocks.find((b) => b.id === id), existing, this.calendar.calendars, v.preferences, v.tasks)
+        if (problem) problems.push(problem)
+        problems.push(...(await this.writeOps(ops)).failed)
+      }
+    })
+    await this.refreshCalendar()
+    if (problems.length) throw new Error(`Saved here, but not written to your calendar: ${problems.join(' ')}`)
+  }
+
+  /** The record of a check-off is kept in the calendar when it can be; the task is done either way. */
+  private async mirrorRecord(blockIds: string[]) {
+    await this.mirror(blockIds).catch((err) => console.error('[calendar]', err))
   }
 
   // --- agents -----------------------------------------------------------
@@ -1028,14 +1165,25 @@ export class Controller implements Api {
     if (this.calendar.calendars.find((c) => c.id === calendarId)?.writable === false) throw new Error(`"${ev.calendarName}" is read-only.`)
     return ev
   }
-  async editEvent(calendarId: string, eventId: string, change: { title?: string; start?: string; end?: string }): Promise<string> {
+  async createEvent(event: NewEvent) {
+    if (!this.cal.connected) throw new Error('Connect your calendar in Settings first.')
+    const problem = newEventProblem(event, this.calendar.calendars, this.vault.preferences)
+    if (problem) throw new Error(problem)
+    // All-day events are dates: no zone applies.
+    const at = (s: string) => (event.allDay ? s : toUtc(s))
+    await this.queueWrite(() => this.cal.userInsert(event.calendarId, { title: event.title.trim(), start: at(event.start), end: at(event.end), description: event.description?.trim() || undefined, allDay: event.allDay, repeat: event.repeat }))
+    await this.refreshCalendar()
+  }
+  async editEvent(calendarId: string, eventId: string, change: { title?: string; start?: string; end?: string; description?: string }): Promise<string> {
     const ev = this.editableEvent(calendarId, eventId)
-    if ((change.start || change.end) && ev.allDay) throw new Error('All-day events can only be renamed here.')
-    const start = new Date(change.start ?? ev.start).getTime()
-    const end = new Date(change.end ?? ev.end).getTime()
-    if (!(end > start)) throw new Error('The end must be after the start.')
+    const startsAt = change.start ?? ev.start
+    const endsAt = change.end ?? ev.end
+    if (!(new Date(endsAt).getTime() > new Date(startsAt).getTime())) throw new Error('The end must be after the start.')
     if (change.title !== undefined && !change.title.trim()) throw new Error('The title can’t be empty.')
-    const id = await this.cal.userUpdate(calendarId, eventId, { ...change, ...(change.start ? { start: toUtc(change.start) } : {}), ...(change.end ? { end: toUtc(change.end) } : {}) })
+    const timed = !ev.allDay
+    const times = !change.start && !change.end ? {} : timed ? { ...(change.start ? { start: toUtc(change.start) } : {}), ...(change.end ? { end: toUtc(change.end) } : {}) } : { start: startsAt, end: endsAt, allDay: true }
+    const { title, description } = change
+    const id = await this.queueWrite(() => this.cal.userUpdate(calendarId, eventId, { ...(title !== undefined ? { title } : {}), ...(description !== undefined ? { description } : {}), ...times }))
     // Its busy/free override follows it to the new id.
     const overrides = this.settings.eventAvailability ?? {}
     const old = overrides[`${calendarId}:${eventId}`]
@@ -1048,7 +1196,7 @@ export class Controller implements Api {
   }
   async deleteEvent(calendarId: string, eventId: string): Promise<void> {
     this.editableEvent(calendarId, eventId)
-    await this.cal.userRemove(calendarId, eventId)
+    await this.queueWrite(() => this.cal.userRemove(calendarId, eventId))
     await this.refreshCalendar()
   }
   async setEventAvailability(eventKey: string, value: 'busy' | 'free' | null): Promise<void> {
@@ -1080,6 +1228,7 @@ export class Controller implements Api {
       if (b.kind === 'container') this.vault.addAssignment(b.id, b.start, taskId, label)
       else if (!ids.includes(taskId)) this.pinBlock(b, [...ids, taskId])
     })
+    if (b.kind !== 'container') await this.mirror([b.id])
   }
 
   async removeTaskFromBlock(blockId: string, taskId: string) {
@@ -1091,6 +1240,7 @@ export class Controller implements Api {
       // A drawn block is also filled automatically: keep the planner from putting the task back.
       if (b.kind !== 'pinned' || b.fill) this.vault.addExclusion(b.id, b.start, taskId, label)
     })
+    if (b.kind !== 'container') await this.mirror([b.id])
   }
 
   /** Planner blocks disappear (a synced one is removed from the calendar at the next Sync); containers just stop being filled. */
@@ -1099,17 +1249,19 @@ export class Controller implements Api {
     const label = `${b.title} ${b.start.slice(0, 16).replace('T', ' ')}`
     this.mutate(() => {
       if (b.kind === 'pinned') this.vault.unpin(b.id)
-      // Its time stays empty until Re-plan, so the user can put something else there first.
-      this.vault.dismissBlock(b.id, b.start, label, b.kind === 'container' ? undefined : b.end)
+      // With auto planning its time stays empty until Re-plan, so the user can put something else there first.
+      this.vault.dismissBlock(b.id, b.start, label, b.kind === 'container' || this.manual ? undefined : b.end)
     })
+    if (b.kind !== 'container') await this.mirror([b.id])
   }
 
   async restoreBlock(block: Parameters<Api['restoreBlock']>[0]) {
     this.mutate(() => {
       this.vault.restoreBlock(block.id, block.start, `"${block.title}"`, block.end)
       if (block.kind === 'pinned')
-        this.vault.pin({ blockId: block.id, category: block.category, title: block.title, start: block.start, end: block.end, taskIds: block.chunks.map((c) => c.taskId), ...(block.fill ? { fill: true } : {}) })
+        this.vault.pin({ blockId: block.id, category: block.category, title: block.title, start: block.start, end: block.end, taskIds: block.chunks.map((c) => c.taskId), ...(block.fill ? { fill: true } : {}), ...this.ownCalendar(block) })
     })
+    if (block.kind === 'pinned') await this.mirror([block.id])
   }
 
   async closeCapture() {

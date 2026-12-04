@@ -2,11 +2,11 @@
 // Google, iCloud and Exchange calendars added in System Settings → Internet Accounts all appear here,
 // and changes sync back through macOS. Events the planner creates carry "[planner:<blockId>]" in
 // their notes; update/delete refuse any event without that tag.
-// user-update/user-delete are the only way to touch other events: the app calls them solely for an
-// edit the user made by hand in the app (never from Sync), on one occurrence, and they refuse planner events.
+// user-create/user-update/user-delete are the only way to make or touch other events: the app calls them
+// solely for something the user did by hand in the app (never from Sync), on one occurrence, and they refuse planner events.
 //
 //   status | request | calendars | events <fromISO> <toISO> | create (stdin) | update (stdin) | delete <eventId>
-//   user-update (stdin) | user-delete <eventId> | refresh [seconds]
+//   user-create (stdin) | user-update (stdin) | user-delete <eventId> | refresh [seconds]
 import EventKit
 import Foundation
 
@@ -165,6 +165,34 @@ case "delete":
   do { try store.remove(ev, span: .thisEvent, commit: true) } catch { fail("Delete failed: \(error.localizedDescription)") }
   out(["ok": true])
 
+case "user-create":
+  requireAccess()
+  let o = readStdin()
+  guard let calId = o["calendarId"] as? String, let cal = store.calendar(withIdentifier: calId) else { fail("Unknown calendar") }
+  if !cal.allowsContentModifications { fail("\"\(cal.title)\" is read-only.", code: 5) }
+  let notes = o["notes"] as? String ?? ""
+  if notes.contains(TAG) { fail("Your own events can't carry the planner tag.", code: 5) }
+  let ev = EKEvent(eventStore: store)
+  ev.calendar = cal
+  ev.title = o["title"] as? String ?? ""
+  ev.isAllDay = o["allDay"] as? Bool ?? false
+  ev.startDate = parseDate(o["start"] as? String ?? "")
+  ev.endDate = parseDate(o["end"] as? String ?? "")
+  if !notes.isEmpty { ev.notes = notes }
+  let repeats = o["repeat"] as? String ?? ""
+  switch repeats {
+  case "": break
+  case "daily": ev.addRecurrenceRule(EKRecurrenceRule(recurrenceWith: .daily, interval: 1, end: nil))
+  case "weekly": ev.addRecurrenceRule(EKRecurrenceRule(recurrenceWith: .weekly, interval: 1, end: nil))
+  case "monthly": ev.addRecurrenceRule(EKRecurrenceRule(recurrenceWith: .monthly, interval: 1, end: nil))
+  case "weekdays":
+    let days = [EKWeekday.monday, .tuesday, .wednesday, .thursday, .friday].map { EKRecurrenceDayOfWeek($0) }
+    ev.addRecurrenceRule(EKRecurrenceRule(recurrenceWith: .weekly, interval: 1, daysOfTheWeek: days, daysOfTheMonth: nil, monthsOfTheYear: nil, weeksOfTheYear: nil, daysOfTheYear: nil, setPositions: nil, end: nil))
+  default: fail("Unknown repeat: \(repeats)")
+  }
+  do { try store.save(ev, span: repeats.isEmpty ? .thisEvent : .futureEvents, commit: true) } catch { fail("Save failed: \(error.localizedDescription)") }
+  out(["id": "\(ev.eventIdentifier ?? "")|\(Int(ev.startDate.timeIntervalSince1970))"])
+
 case "user-update":
   requireAccess()
   let o = readStdin()
@@ -173,6 +201,10 @@ case "user-update":
   if let t = o["title"] as? String { ev.title = t }
   if let s = o["start"] as? String { ev.startDate = parseDate(s) }
   if let e = o["end"] as? String { ev.endDate = parseDate(e) }
+  if let n = o["notes"] as? String {
+    if n.contains(TAG) { fail("Your own events can't carry the planner tag.", code: 5) }
+    ev.notes = n
+  }
   do { try store.save(ev, span: .thisEvent, commit: true) } catch { fail("Save failed: \(error.localizedDescription)") }
   out(["id": "\(ev.eventIdentifier ?? "")|\(Int(ev.startDate.timeIntervalSince1970))"])
 
@@ -204,5 +236,5 @@ case "refresh":
   out(["changed": lastChange != nil])
 
 default:
-  fail("usage: calendar-helper status|request|calendars|events|create|update|delete|user-update|user-delete|refresh")
+  fail("usage: calendar-helper status|request|calendars|events|create|update|delete|user-create|user-update|user-delete|refresh")
 }

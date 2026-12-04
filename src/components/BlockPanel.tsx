@@ -39,7 +39,7 @@ export function BlockPanel() {
           {new Date(hold.start).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })} · {timeRange(hold.start, hold.end)}
         </div>
         <p className="mt-4 text-[11.5px] text-faint">
-          You removed a block here. The planner leaves this time empty until you Re-plan, so you can drag a task or another block into it first.
+          You removed a block here. The planner leaves this time empty until you re-plan, so you can drag a task or another block into it first.
         </p>
         <div className="mt-3">
           <Button onClick={() => void act(api.releaseHold(hold.start, hold.end), 'The planner may use this time again').then(() => selectBlock(null))}>Let the planner use it</Button>
@@ -158,12 +158,13 @@ function BlockDetail({ block, onClose }: { block: Block; onClose: () => void }) 
 
   const accepts = ACCEPTS_TASKS.has(block.kind) && !existing && !ended
   const removable = REMOVABLE.has(block.kind)
+  const manual = state.settings.planning !== 'auto'
   const removeBlock = async () => {
     const snapshot = block
     const ok = await act(api.removeBlock(block.id).then(() => true))
     if (!ok) return
     onClose()
-    useStore.getState().toast(block.kind === 'container' ? 'Calendar event no longer used for tasks' : 'Block removed; its time stays free until you Re-plan', 'info', {
+    useStore.getState().toast(block.kind === 'container' ? 'Calendar event no longer used for tasks' : manual ? 'Time block removed' : 'Block removed; its time stays free until you re-plan', 'info', {
       label: 'Undo',
       run: () => void act(api.restoreBlock(snapshot), 'Block restored')
     })
@@ -206,14 +207,16 @@ function BlockDetail({ block, onClose }: { block: Block; onClose: () => void }) 
         {block.kind === 'container' && 'Existing calendar block, filled by the planner'}
         {block.kind === 'proposed' && (isSynced(state, block) ? 'Planned · synced to calendar' : 'Planned · not yet synced')}
         {block.kind === 'topup' && 'Reserved to reach the weekly budget'}
-        {block.kind === 'pinned' && (block.fill ? `Your block: stays where you put it, filled with ${cat.label} tasks` : 'Pinned: stays where you put it')}
+        {block.kind === 'pinned' && (manual ? `Time block${state.calendar.connected ? (isSynced(state, block) ? ' · in your calendar' : ' · not in your calendar yet') : ''}` : block.fill ? `Your block: stays where you put it, filled with ${cat.label} tasks` : 'Pinned: stays where you put it')}
       </div>
 
       {block.kind !== 'container' && (
         <div className="mt-3 flex items-center gap-2">
-          <Button onClick={togglePin}>
-            {block.pinned ? <PinOff size={13} /> : <Pin size={13} />} {block.pinned ? 'Unpin' : 'Pin here'}
-          </Button>
+          {!manual && (
+            <Button onClick={togglePin}>
+              {block.pinned ? <PinOff size={13} /> : <Pin size={13} />} {block.pinned ? 'Unpin' : 'Pin here'}
+            </Button>
+          )}
           {!existing && !ended && <Duration block={block} />}
         </div>
       )}
@@ -269,7 +272,9 @@ function BlockDetail({ block, onClose }: { block: Block; onClose: () => void }) 
           <p className="mt-1.5 text-[11px] text-faint">
             {block.kind === 'container'
               ? 'Stop using this calendar event for tasks (the event itself stays).'
-              : 'Remove this block. Its time stays free until you Re-plan, and its tasks are planned elsewhere. If it was synced, the next Sync removes it from your calendar.'}
+              : manual
+                ? 'Removes the block, from your calendar too. Its tasks stay open.'
+                : 'Remove this block. Its time stays free until you re-plan, and its tasks are planned elsewhere. If it was synced, the next Sync removes it from your calendar.'}
           </p>
         </section>
       )}

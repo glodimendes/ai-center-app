@@ -1,5 +1,5 @@
 import type { CategoryPref, Task, TaskPatch } from '@shared/types'
-import { HEADING_RE, TASK_RE, parseInbox, parseTasks, splitLines } from './parser'
+import { HEADING_RE, STATUS_MARK, TASK_RE, parseInbox, parseTasks, splitLines } from './parser'
 import { nextOccurrence } from '@shared/repeat'
 import { editTokens, isoDate } from './tokens'
 
@@ -22,18 +22,20 @@ export function patchTask(
   const { lines, eol } = splitLines(text)
   const m = lines[task.line].match(TASK_RE)!
   const [, ws, marker, state, body] = m
-  const nextState = patch.done === undefined ? state : patch.done ? 'x' : ' '
-  const { done: _done, ...tokenEdit } = patch
+  const nextState = patch.status !== undefined ? STATUS_MARK[patch.status] : patch.done === undefined ? state : patch.done ? 'x' : ' '
+  const { done: _done, status: _status, ...tokenEdit } = patch
   const nextBody = Object.keys(tokenEdit).length ? editTokens(body, tokenEdit, today) : body
   lines[task.line] = `${ws}${marker} [${nextState}] ${nextBody}`
   if (!task.repeat) return lines.join(eol)
   // Checking off a repeating task: the next occurrence goes below its subtree, so the checked line keeps
   // the id that blocks and logs refer to and the block shows it done; the new copy is planned on its own.
   const end = subtreeEnd(lines, task.line, task.indent)
-  const next = patch.done && state === ' ' ? nextOccurrence(task.repeat, task.due, today) : null
+  const open = (s: string) => s === ' ' || s === '/'
+  const checked = (s: string) => s === 'x' || s === 'X'
+  const next = checked(nextState) && open(state) ? nextOccurrence(task.repeat, task.due, today) : null
   if (next) lines.splice(end, 0, `${ws}${marker} [ ] ${editTokens(nextBody, { due: next, postponed: null }, today)}`)
   // Reopening it takes back the copy that check-off added, so unchecking doesn't leave two open tasks.
-  const copy = patch.done === false && state !== ' ' ? tasks.find((t) => t.line === end) : undefined
+  const copy = open(nextState) && checked(state) ? tasks.find((t) => t.line === end) : undefined
   if (copy && !copy.done && !copy.childIds.length && copy.indent === task.indent && lines[end] === `${ws}${marker} [ ] ${editTokens(nextBody, { due: copy.due ?? null, postponed: null }, today)}`)
     lines.splice(end, 1)
   return lines.join(eol)

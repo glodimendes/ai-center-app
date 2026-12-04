@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Archive, CloudUpload } from 'lucide-react'
+import { Archive, CloudUpload, Sparkles } from 'lucide-react'
 import type { Weekday } from '@shared/types'
 import { addDays, fmtDuration, isoDate, isoWeek, weekStart } from '@shared/time'
 import { ARCHIVE_DIR } from '@shared/paths'
@@ -7,7 +7,6 @@ import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
 import { categoryOf, cx, inlineMd } from '@/lib/util'
 import { Button, Dot, Modal } from './ui'
-import { ReplanButton } from './ReplanButton'
 import { SyncDialog } from './SyncDialog'
 
 const DAYS: Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
@@ -25,6 +24,7 @@ function defaultWeekStart(now: Date) {
  */
 export function WeeklyReview({ onClose }: { onClose: () => void }) {
   const s = useStore((st) => st.state)!
+  const { openCalendar, setPlanOpen } = useStore()
   const [start, setStart] = useState(() => defaultWeekStart(new Date()))
   const week = isoWeek(start)
   const prevStart = addDays(start, -7)
@@ -210,14 +210,18 @@ export function WeeklyReview({ onClose }: { onClose: () => void }) {
           })}
         </Step>
 
-        <Step n={5} title="Re-plan and sync">
+        <Step n={5} title="Plan the week">
           <div className="flex flex-wrap items-center gap-2">
-            <ReplanButton />
-            <Button kind="primary" disabled={!s.calendar.connected} onClick={() => setSync(true)} title={s.calendar.connected ? 'Review and push planned blocks' : 'Connect your calendar in Settings'}>
-              <CloudUpload size={13} /> Sync to calendar
+            <Button kind="primary" onClick={() => (onClose(), openCalendar(isoDate(start), 'week'), setPlanOpen(true))}>
+              <Sparkles size={13} /> Plan on the calendar
             </Button>
+            {s.settings.planning === 'auto' && (
+              <Button disabled={!s.calendar.connected} onClick={() => setSync(true)} title={s.calendar.connected ? 'Review and push planned blocks' : 'Connect your calendar in Settings'}>
+                <CloudUpload size={13} /> Sync to calendar
+              </Button>
+            )}
           </div>
-          <p className="text-faint mt-2">Re-plan compares strategies; Sync shows every change before anything is written.</p>
+          <p className="text-faint mt-2">You see what would be added before anything is saved or written.</p>
         </Step>
 
         <div className="flex justify-end">

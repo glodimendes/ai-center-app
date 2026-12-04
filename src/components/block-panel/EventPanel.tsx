@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Trash2 } from 'lucide-react'
 import type { CalEvent } from '@shared/types'
-import { fmtHM, localISO, minutesOfDay } from '@shared/time'
+import { addDays, fmtHM, isoDate, localISO, minutesOfDay, parseDate } from '@shared/time'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
 import { eventAvailability, eventLock } from '@/lib/plan'
@@ -20,6 +20,9 @@ export function EventEditor({ ev }: { ev: CalEvent }) {
   const [day, setDay] = useState(dayOf(ev.start))
   const [from, setFrom] = useState(hhmm(ev.start))
   const [to, setTo] = useState(hhmm(ev.end))
+  // All-day events end at the midnight after their last day.
+  const [lastDay, setLastDay] = useState(ev.allDay ? isoDate(addDays(parseDate(ev.end), -1)) : '')
+  const [description, setDescription] = useState(ev.description ?? '')
   const [confirmDelete, setConfirmDelete] = useState(false)
   if (lock) return <p className="mt-4 text-[11.5px] text-faint">{lock}</p>
 
@@ -29,12 +32,19 @@ export function EventEditor({ ev }: { ev: CalEvent }) {
   const endSameDay = ev.allDay ? null : at(day, to)
   const end = start && endSameDay && endSameDay <= start ? localISO(new Date(new Date(endSameDay).getTime() + 86_400_000)) : endSameDay
   const timeChanged = !ev.allDay && start !== null && end !== null && (new Date(start).getTime() !== new Date(ev.start).getTime() || new Date(end).getTime() !== new Date(ev.end).getTime())
+  const daysChanged = ev.allDay && Boolean(day && lastDay) && (day !== dayOf(ev.start) || lastDay !== isoDate(addDays(parseDate(ev.end), -1)))
   const titleChanged = title.trim() !== ev.title
-  const dirty = titleChanged || timeChanged
+  const descriptionChanged = description !== (ev.description ?? '')
+  const dirty = titleChanged || timeChanged || daysChanged || descriptionChanged
 
   const save = async () => {
     if (!ev.allDay && (!start || !end)) return useStore.getState().toast('Times look like 09:30.', 'error')
-    const change = { ...(titleChanged ? { title: title.trim() } : {}), ...(timeChanged ? { start: start!, end: end! } : {}) }
+    const change = {
+      ...(titleChanged ? { title: title.trim() } : {}),
+      ...(descriptionChanged ? { description } : {}),
+      ...(timeChanged ? { start: start!, end: end! } : {}),
+      ...(daysChanged ? { start: `${day}T00:00:00`, end: `${isoDate(addDays(parseDate(lastDay), 1))}T00:00:00` } : {})
+    }
     const id = await act(api.editEvent(ev.calendarId, ev.id, change), `Saved in ${ev.calendarName}`)
     if (typeof id === 'string') selectBlock(`ev:${ev.calendarId}:${id}`)
   }
@@ -48,14 +58,22 @@ export function EventEditor({ ev }: { ev: CalEvent }) {
     <div className="mt-4">
       <div className="text-[12px] font-medium text-faint mb-1.5">Edit event</div>
       <input value={title} onChange={(e) => setTitle(e.target.value)} className={cx(field, 'w-full')} />
-      {!ev.allDay && (
-        <div className="flex items-center gap-1.5 mt-1.5">
-          <input type="date" value={day} onChange={(e) => setDay(e.target.value)} className={cx(field, 'flex-1 min-w-0')} />
-          <input value={from} onChange={(e) => setFrom(e.target.value)} className={cx(field, 'w-14 text-center')} />
-          <span className="text-faint">–</span>
-          <input value={to} onChange={(e) => setTo(e.target.value)} className={cx(field, 'w-14 text-center')} />
-        </div>
-      )}
+      <div className="flex items-center gap-1.5 mt-1.5">
+        <input type="date" value={day} onChange={(e) => setDay(e.target.value)} className={cx(field, 'flex-1 min-w-0')} />
+        {ev.allDay ? (
+          <>
+            <span className="text-faint">–</span>
+            <input type="date" value={lastDay} min={day} onChange={(e) => setLastDay(e.target.value)} className={cx(field, 'flex-1 min-w-0')} />
+          </>
+        ) : (
+          <>
+            <input value={from} onChange={(e) => setFrom(e.target.value)} className={cx(field, 'w-14 text-center')} />
+            <span className="text-faint">–</span>
+            <input value={to} onChange={(e) => setTo(e.target.value)} className={cx(field, 'w-14 text-center')} />
+          </>
+        )}
+      </div>
+      <textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Description" rows={2} className="mt-1.5 w-full px-2 py-1.5 rounded-md border border-line bg-bg text-[12.5px] resize-none" />
       <div className="flex items-center gap-2 mt-2">
         <Button kind="primary" onClick={save} disabled={!dirty}>
           Save

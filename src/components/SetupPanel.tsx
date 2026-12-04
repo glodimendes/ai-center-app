@@ -60,7 +60,7 @@ interface Step {
   action?: { label: string; run: () => void }
 }
 
-export function checklistSteps(s: AppState, openSettings: (p: SettingsPage) => void, go: (v: 'today' | 'agents') => void): Step[] {
+export function checklistSteps(s: AppState, openSettings: (p: SettingsPage) => void, go: (v: 'calendar' | 'agents') => void): Step[] {
   const c = s.setup.check
   return [
     {
@@ -73,7 +73,7 @@ export function checklistSteps(s: AppState, openSettings: (p: SettingsPage) => v
     { key: 'ai', label: 'An AI tool', done: s.agents.cli.some((x) => x.version), hint: 'Claude Code, Codex, Antigravity or Ollama, logged in.', action: { label: 'Engines & accounts', run: () => openSettings('engines') } },
     { key: 'calendar', label: 'Calendar connected', done: s.calendar.connected, hint: 'So the planner sees your free time.', action: { label: 'Connect', run: () => openSettings('calendar') } },
     { key: 'areas', label: 'Areas set', done: s.vault.preferencesFileExists, hint: 'Map your todo headings to areas and save your preferences.', action: { label: 'Set areas', run: () => openSettings('areas') } },
-    { key: 'sync', label: 'First sync', done: s.setup.synced, hint: 'Put the planned blocks into your calendar (you confirm every change).', action: { label: 'Open Today', run: () => go('today') } },
+    { key: 'sync', label: 'First time block', done: s.setup.synced, hint: 'Drag a task onto the calendar: the block is written to your calendar.', action: { label: 'Open calendar', run: () => go('calendar') } },
     { key: 'agent', label: 'Your first agent', done: s.agents.agents.some((a) => !a.builtin), hint: 'Add a sample or write your own.', action: { label: 'Agents', run: () => go('agents') } }
   ]
 }

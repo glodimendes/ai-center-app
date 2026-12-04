@@ -8,7 +8,10 @@ export interface Task {
   indent: number
   /** Title without metadata tokens (may contain inline markdown). */
   title: string
+  /** Closed: done or canceled. */
   done: boolean
+  /** The checkbox: `[ ]` todo, `[/]` doing, `[x]` done, `[-]` canceled. */
+  status?: TaskStatus
   section: string[]
   category: string
   estimateMin?: number
@@ -37,6 +40,8 @@ export interface Task {
 
 export type Timing = 'asap' | 'spread'
 
+export type TaskStatus = 'todo' | 'doing' | 'done' | 'canceled'
+
 export interface TaskPatch {
   title?: string
   estimateMin?: number | null
@@ -49,6 +54,7 @@ export interface TaskPatch {
   postponed?: string | null
   perWeek?: number | null
   done?: boolean
+  status?: TaskStatus
 }
 
 export interface Section {
@@ -194,8 +200,10 @@ export interface CalendarInfo {
   color: string
   writable: boolean
   primary?: boolean
-  /** Account the calendar belongs to (macOS: e.g. "Google", "iCloud"). */
+  /** The group it is listed under (macOS: the account, e.g. "Google", "iCloud"; Google: "My calendars" or "Other calendars"). */
   source?: string
+  /** Unticked in the service itself (Google), so it starts hidden here when first connected. */
+  unticked?: boolean
 }
 
 export interface CalEvent {
@@ -285,6 +293,8 @@ export interface Pin {
   taskIds: string[]
   /** A block the user drew: the planner also fills its free time with the area's tasks. */
   fill?: boolean
+  /** The calendar it is written to, when not the area's own. */
+  calendar?: string
 }
 
 /** Manual planning decisions for a week (stored in the weekly file). */
@@ -364,6 +374,8 @@ export interface Settings {
   /** Who answers the one-shot planning questions (Suggest estimates, Plan with a wish). */
   askEngine: ContextEngine
   calendarProvider: 'macos' | 'google'
+  /** 'manual' (default): time is planned only when asked. 'auto': the planner places tasks on its own, and Sync writes them. */
+  planning?: 'manual' | 'auto'
   /** Generate the daily brief the first time the app opens each day. */
   briefAuto: boolean
   briefEmail: boolean
@@ -381,8 +393,12 @@ export interface Settings {
   trips?: import('./zones').Trip[]
   /** Named zones for the hour columns on Today and Week, the usual one included (at most three). */
   zones?: import('./zones').NamedZone[]
-  /** Calendars hidden from Today/Week/Brief (display only). */
+  /** Calendars hidden from the calendar and Home (display only). */
   hiddenCalendars: string[]
+  /** The calendar a new event starts on, by name; unset or empty: the primary or first writable one. */
+  defaultCalendar?: string
+  /** Colours picked in the app, by calendar name (display only). */
+  calendarColors?: Record<string, string>
   /** Per-event "busy"/"free" overrides, keyed by `${calendarId}:${eventId}`. */
   eventAvailability: Record<string, 'busy' | 'free'>
   googleClientId?: string

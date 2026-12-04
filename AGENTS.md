@@ -15,14 +15,27 @@ The UI is in English. Task text is whatever language the user writes, and it mus
 
 **New direction (ROADMAP "Direction (2026-12)"):** feed → day plan → log, with outside AI tools (AionUI, Claude Code, Codex) connected through an MCP server. The in-app agent hub is to be removed in a later phase, so don't extend it.
 
-**Handoff (2026-12-03):** the MCP/feed work and time zones stage 1 are pushed and **installed**; zone-tied deadlines too, with the default zone set and old times converted. **Planned trips are committed but not pushed or installed** (`settings.trips`; `zoneOn`/`Clock`/`rewall` in `shared/zones.ts`; `Controller.followClock` rewrites in-memory times when the zone, the trips or a trip's date change; calendar writes go through `toUtc`). Checked in the dev app: a trip added, a pin stored in UTC by the trip zone, Week and Settings on screen. Not checked: Sync or a calendar event on a trip day.
+**Handoff (2026-12-03, calendar rework):** the Motion-style flow was replaced; **committed and pushed, not installed** (the maintainer asked not to install yet; the installed app still runs the zone-tied deadlines build). The maintainer will do the Google setup and the real-calendar checks later. Docs: `docs/planner.md` "Features" → Calendar, "Manual and automatic planning". What changed:
+- **One Calendar view** (`views/Calendar.tsx`; day, 3 days, week, month, agenda; Google's keys) replaces Today and Week; `store.openCalendar(day, mode)`, `viewRange` reads events outside the usual window. Layout (maintainer's feedback the same day: tasks shouldn't take the left side): a collapsible left sidebar with Create, mini-month and `CalendarList` (accounts, show/hide, show only, default for new events = `settings.defaultCalendar`, busy/free, colour, Connect); tasks in a right panel, closed by default (`useSaved`). **This layout change is typechecked only, not checked on screen.**
+- **Manual planning is the default** (`settings.planning`, undefined = manual): `plan({ placeTasks: false })` places nothing and flags deadline risk from free time; pins on any date are in the plan; blocks already synced by auto planning are pinned (`Controller.keepSynced`).
+- **Two slot types** (`NewSlot`): Event (the user's own, `createEvent`) and Time block (a pin, optionally with its own `calendar`), written at once (hard rule 4).
+- **Planning on request** (`PlanPanel`): strategies and a wish conversation (`planWish(text, thread)`); ghost blocks; Accept → `acceptBlocks` / `applyWish(wish, blocks)`.
+- **Tasks:** statuses as checkbox marks `[ ]` `[/]` `[x]` `[-]` (`Task.status`; `done` = done or canceled), List | Board (`TaskBoard`), deadline flags on the calendar, per-calendar colours (`settings.calendarColors`).
+- **Google sign-in** from the sidebar (the maintainer wants every calendar of the account, each tickable): Google's list is grouped "My calendars" / "Other calendars", and ones unticked in Google start hidden on sign-in (`CalendarInfo.unticked`). Needs the user's own OAuth desktop client (none configured yet, dev or installed). One Google account at a time; several accounts work through macOS Calendar.
+- **Repeating new events:** `NewEvent.repeat` (daily, weekdays, weekly, monthly, no end; `rrule` in `calendar/sync.ts`, `EKRecurrenceRule` in the helper). Editing and deleting stay per occurrence.
+- **Verified:** typecheck, 333 tests, build, the Swift helper compiles; in the dev app (no calendar access), **before the layout change**: week, month, agenda, create dialog (time block), mini-month, a plan accepted into blocks, a Haiku wish with ghost preview, board and a status written to the file, the Settings radio.
+- **Not verified:** the new layout, calendar list and repeat picker on screen; Google sign-in; anything that writes a calendar (new, all-day and repeating events, time blocks written/moved/removed, edit with description, macOS all-day end handling); adoption of calendar edits in manual mode; the migration from synced auto blocks; drag and drop; wish Accept; narrow windows.
+- **Dev calendar access:** the dev helper reports `denied`, but Google sign-in would work in dev and then write to the real calendar.
+- **Next:** install when asked and go through the real-calendar checks with the maintainer (look at the coming week right after the switch to manual); then what they pick from ROADMAP "Calendar and tasks" (task suggestions) or the older next steps below (entering times in another zone, logging with "Now / next", phases 2–4).
+
+**Earlier the same day:** the MCP/feed work and time zones stage 1 are pushed and **installed**; zone-tied deadlines too, with the default zone set and old times converted. **Planned trips are pushed but not installed** (`settings.trips`; `zoneOn`/`Clock`/`rewall` in `shared/zones.ts`; `Controller.followClock` rewrites in-memory times when the zone, the trips or a trip's date change; calendar writes go through `toUtc`). Checked in the dev app: a trip added, a pin stored in UTC by the trip zone, Week and Settings on screen. Not checked: Sync or a calendar event on a trip day.
 - **MCP and feed** (`docs/mcp.md`): `electron/main/mcp/` (stdio `server.ts`, a second build entry with MCP spoken by hand and no SDK; `bridge.ts` socket and offline queue; `service.ts` tool handlers and feed; `tools.ts`; `protocol.ts`; `connect.ts` setup snippets and skill), `vault/results.ts`, `shared/feed.ts`, `components/Feed.tsx`, Settings → Connect AI tools, the `workflows/agent-work-protocol.md` template. Time logged through MCP (`mcp:` block ids) is left out of Calendar Sync.
 - **Time zones** (`docs/planner.md` "Time zones"): `shared/zones.ts`; weekly YAML stores UTC once a vault has no zone-less times (one-off conversion in Settings → General); calendar events are converted on arrival; a macOS zone change is followed on the next calendar refresh; hour columns for up to three named zones (`settings.zones`, `zoneColumns`: the saved zone the Mac is in is the main column).
 - **Zone-tied deadlines:** `shared/deadline.ts` (`dueEndMs`, `dueDay`, `isOverdue`). `Task.due` stays the written date; `dueZone` is the line's `tz:` token; `dueEnd` is set only when that zone (or `settings.deadlineZone`, unset by default) ends the day other than at local midnight. Use the helpers, never compare `due` strings with today. With a default set, deadlines the app writes record the current zone; the date popover can pick another (`components/ZoneSelect.tsx`).
 - **Home:** summary line, the feed (proposals, results, overdue and due-today tasks, new tasks), brief cards only when a brief exists.
 - **Verified in the dev app:** the six MCP tools from a real Claude Haiku session, the feed, the zone columns in two zones (second one by forcing `TZ`), the one-off conversion on the dev vault, a new and an untagged deadline with a default zone. Installed app: the MCP server answers and reads tasks.
 - **Not verified:** a real macOS zone change while the app runs, Codex and AionUI over MCP, whether sessions report without being asked (one real session so far, reads only), Home with overdue tasks on screen, the deadline zone menu and Settings control on screen, keyboard triage.
-- **Next:** install planned trips when asked; entering times in another zone; logging (draw a block afterwards, timer, free-text wrap-up) with a Home "Now / next" strip; then ROADMAP phases 2–4. Offered, not decided: an MCP call log in the usage report; a line in the global `CLAUDE.md`/`AGENTS.md` files if sessions don't report on their own.
+- **Older next steps:** entering times in another zone; logging (draw a block afterwards, timer, free-text wrap-up) with a Home "Now / next" strip; then ROADMAP phases 2–4. Offered, not decided: an MCP call log in the usage report; a line in the global `CLAUDE.md`/`AGENTS.md` files if sessions don't report on their own.
 
 The planner and the agent hub are one app on `main`, pushed to the public repo `glodimendes/ai-center-app` (default branch `main`). History was rewritten once so every commit uses the GitHub noreply address, and force-pushed with the maintainer's OK; **any further force push needs their explicit OK again**. A local restore tag `pre-agent-hub-merge` marks `main` before the hub was merged. The README is written for a public audience; the planner reference lives in `docs/planner.md`. Personal sample data was replaced with neutral names in `tests/` and `docs/planner.md` (the old text is still in the public git history). License: MIT (`LICENSE`, 2026-11-22). Still open for going public: see ROADMAP "Open-source readiness".
 
@@ -118,9 +131,10 @@ The agent hub is a normal app where anyone defines the agents they need; it is *
    - Framework files (`vault/framework.ts` `TEMPLATES`): the app only *adds* a missing one (when the user chooses a folder, or on a click); it never changes an existing one.
 4. **Calendar safety:**
    - Only planner-tagged events may be changed or deleted by the planner/Sync. macOS: `[planner:<id>]` in the notes, enforced inside the Swift helper too. Google: `extendedProperties.private.aiCenterPlanner`.
-   - **Exception, user-approved 2026-11-09: the user's own hand edits.** The event panel (edit title/time, delete with confirm) and dragging an event on the grid call `Controller.editEvent` / `deleteEvent` → provider `userUpdate` / `userRemove` → helper `user-update` / `user-delete` (one occurrence; refuses planner events and read-only calendars). Never call these from Sync, the planner or any AI path.
+   - **Exception, user-approved 2026-11-09, extended 2026-12-03: what the user does by hand.** Creating an event (`Controller.createEvent` → `userInsert` → helper `user-create`), editing (title, time, days, description) or deleting one (`editEvent` / `deleteEvent` → `userUpdate` / `userRemove`; one occurrence; refuses planner events and read-only calendars). Never call these from Sync, the planner, any AI path or MCP.
+   - **Time blocks in manual planning (user-approved 2026-12-03)** are written at once when the user makes, moves, resizes or removes one, or accepts a proposal (`Controller.mirror` → `blockOps` in `calendar/sync.ts`): planner-tagged, only that block's own event. A plan proposed by the planner or AI is written only after Accept.
    - Never write to `protectedCalendars` (the calendars the user lists in Settings, e.g. birthdays or a class timetable).
-   - Sync only after the user confirms the diff dialog.
+   - In auto planning, Sync only after the user confirms the diff dialog.
    - The user's calendar edits win: a moved planner event becomes a pin, a deleted one is dismissed (`Controller.adoptCalendarEdits`).
 5. **Git commits never mention Claude**: no `Co-Authored-By: Claude` trailer and no "Claude" in messages. This applies to this repo, to the vault, and to the app's own `planner: …` commits, which use the user's identity. The maintainer asked for this explicitly.
 6. **Commit or push only when the user asks.** The repo is public: never commit vault content, real task data, settings, tokens, calendar data or personal details (`.gitignore` covers the known paths; check `git status` before committing).
@@ -142,7 +156,7 @@ The agent hub is a normal app where anyone defines the agents they need; it is *
 - **Update context** (⌘U, `electron/main/context/agent.ts`)
   - **How:** runs `codex exec -m gpt-5.6-luna` (default) or `claude -p --model claude-haiku-5-5`, inside the vault. Its short prompt points to the vault's `AGENTS.md` and both rules files rather than copying them; it also says to edit `daily-todos.md` one line at a time and never touch the app-owned folders. Claude is limited to file tools; Codex has no flag to disable its shell, so it runs in its `workspace-write` sandbox (writes confined to the vault, no network).
   - **Review:** the vault's text files are snapshotted first, then the user sees a per-file diff and chooses **Keep** (one commit) or **Undo**. Cancel, an error or quitting undoes it too. Undo reverts only the agent's own lines (`context/revert.ts`), so anything written to the same files since survives; a file where that can't be done with certainty is left as is and named in the toast. While a run is going, the app's own background writes wait (calendar-edit adoption, the auto brief, quick capture).
-- **One-shot questions** (`electron/main/context/ask.ts`): by default `claude -p --model claude-haiku-5-5 --tools '' --strict-mcp-config`, so the model sees only the prompt text and can't read or change anything; it answers JSON. Settings → `askEngine` can switch them to Codex (`codex exec -m gpt-5.6-luna -s read-only` from an empty temp folder: no writes, no network, but its shell can't be turned off). Used for **Suggest estimates** (Tasks view) and **Plan with a wish** (Re-plan dialog). Results are shown for approval; nothing is written without a click.
+- **One-shot questions** (`electron/main/context/ask.ts`): by default `claude -p --model claude-haiku-5-5 --tools '' --strict-mcp-config`, so the model sees only the prompt text and can't read or change anything; it answers JSON. Settings → `askEngine` can switch them to Codex (`codex exec -m gpt-5.6-luna -s read-only` from an empty temp folder: no writes, no network, but its shell can't be turned off). Used for **Suggest estimates** (Tasks view) and **wishes** (the calendar's Plan panel). Results are shown for approval; nothing is written without a click.
 - **Agents** the user defines run through `agent-hub.ts` and the supervisor under their own permission, with review and approvals as above.
 - **Everything else is deterministic code, not AI:** planning, re-planning, the rest of the Brief screen, sync diff, logging, budgets, routing suggestions.
 
@@ -182,14 +196,17 @@ shared/                 zones.ts, deadline.ts (time zones), feed.ts (MCP feed ty
                         NO_AREA), repeat.ts (repeat rules: next occurrence, earliest plannable day), route.ts (rankAgents),
                         chains.ts (group runs into handoff chains)
 src/                    React 19 + Tailwind 4 + zustand
-  views/                Brief (Home), Today, Week, Tasks, Alerts, Inbox, Docs, Review, Chat, Agents, Settings (+ settings/*: areas,
-                        strategy, heading map, brief prompt, DayRules), Capture
-  components/           TimeGrid (own grid: drag, resize, draw), BlockPanel (+ block-panel/: event editing, block tools),
-                        TaskRow, RepeatPicker, NewBlock, ReplanButton (Re-plan options dialog), CalendarFilter, SyncDialog,
-                        DocEditor (Milkdown), WeeklyReview (Review → "Review & plan the week"), Shutdown (Today → Wrap up),
-                        EstimateSuggestions (Tasks), MessageActions (Hand over), Setup (first run), SetupPanel (vault check, Home checklist), Inline (approval/review cards),
-                        ui (Button, Header, Modal, Popover in a portal, useEscape)
-  lib/                  markdown.tsx + mdparse.ts (chat Markdown), greeting.ts, util.ts, taskSort.ts
+  views/                Brief (Home), Calendar (day, 3 days, week, month, agenda), Tasks, Alerts, Inbox, Docs, Review, Chat,
+                        Agents, Settings (+ settings/*: areas, strategy, heading map, brief prompt, DayRules), Capture
+  components/           TimeGrid (own grid: drag, resize, draw), MonthGrid, Agenda, MiniMonth, TaskPane, DueFlag,
+                        CalendarFilter (CalendarList), NewSlot (event | time block), PlanPanel (planning on request and
+                        its conversation), BlockPanel (+ block-panel/: event editing, block tools), TaskRow, TaskBoard,
+                        RepeatPicker, SyncDialog, DocEditor (Milkdown), WeeklyReview (Review → "Review & plan the week"),
+                        Shutdown (Calendar → Wrap up), EstimateSuggestions (Tasks), MessageActions (Hand over), Setup (first
+                        run), SetupPanel (vault check, Home checklist), Inline (approval/review cards), ui (Button, Header,
+                        Modal, Popover in a portal, useEscape)
+  lib/                  markdown.tsx + mdparse.ts (chat Markdown), calendar.ts (ranges, due flags, what a preview adds),
+                        taskGroups.ts (statuses, board), greeting.ts, util.ts, taskSort.ts
 tests/                  vitest: vault, scheduler, sync, brief, context, inbox, agents, markdown, routing, chains. sample/ = synthetic
                         files (committed); fixtures/ = copies of real vault files (gitignored, optional: their tests skip when absent)
 scripts/cdp.mjs         screenshot / eval in the running app over the DevTools protocol (`CDP_PORT`, default 9333)
@@ -221,7 +238,7 @@ Data flow: the main process computes `AppState` (vault + calendar + plan + brief
 ## Verify your changes
 
 ```bash
-npm test              # 317 tests (fixed zone, see vitest.config.ts); must stay green (2 skip on a fresh clone without tests/fixtures/)
+npm test              # 333 tests (fixed zone, see vitest.config.ts); must stay green (2 skip on a fresh clone without tests/fixtures/)
 npm run typecheck
 npm run build && npx electron . --remote-debugging-port=9333 &   # runs against .dev-vault
 node scripts/cdp.mjs /tmp/shot.png "document.body.innerText.slice(0,300)"   # screenshot + eval in renderer

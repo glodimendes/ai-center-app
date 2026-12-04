@@ -17,7 +17,7 @@ import { SetupChecklist, SetupNotice } from '@/components/SetupPanel'
 /** Home: what needs a decision, then what the day's brief says. */
 export function Brief() {
   const s = useStore((st) => st.state)!
-  const { go, setDay, selectBlock } = useStore()
+  const { go, openCalendar, selectBlock } = useStore()
   const today = isoDate(new Date())
   const [brief, setBrief] = useState<BriefData | null>(null)
   const [progress, setProgress] = useState<string[]>([])
@@ -80,11 +80,11 @@ export function Brief() {
           {s.brief.running ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />}
         </Button>
         {toLog.length > 0 && (
-          <Button kind="ghost" onClick={() => (setDay(today), selectBlock(toLog[0].id), go('today'))} className="text-accent" title="Blocks from today that have ended and aren't logged yet">
+          <Button kind="ghost" onClick={() => (openCalendar(today, 'day'), selectBlock(toLog[0].id))} className="text-accent" title="Blocks from today that have ended and aren't logged yet">
             {toLog.length} block{toLog.length > 1 ? 's' : ''} to log
           </Button>
         )}
-        <Button onClick={() => (setDay(today), go('today'))}>Open Today</Button>
+        <Button onClick={() => openCalendar(today, 'day')}>Open calendar</Button>
       </Header>
       <div className="flex-1 overflow-y-auto">
         <div className="max-w-5xl mx-auto px-6 @max-3xl:px-4 py-8 flex flex-col gap-6">

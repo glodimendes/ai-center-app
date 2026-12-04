@@ -160,7 +160,12 @@ describe('calendarEdits (your calendar edits win)', () => {
   }
   const ev = (id: string, blockId: string, start: string, end: string) => ({ id, calendarId: 'study', calendarName: 'Study Schedule', title: 'Thesis', start, end, allDay: false, plannerBlockId: blockId })
   const events = [ev('e1', 'b-moved', '2026-11-11T10:00:00+01:00', '2026-11-11T11:30:00+01:00'), ev('e2', 'b-same', '2026-11-11T14:00:00+01:00', '2026-11-11T15:00:00+01:00')]
-  const out = calendarEdits(synced, events, from, ['study'], at)
+  const out = calendarEdits(synced, events, { from, to: new Date(2026, 10, 30) }, ['study'], at)
+
+  it('says nothing about a block beyond the window that was read', () => {
+    const far = { 'b-far': { eventId: 'e7', calendarId: 'study', start: '2027-02-01T09:00:00', end: '2027-02-01T10:00:00' } }
+    expect(calendarEdits(far, [], { from, to: new Date(2026, 10, 30) }, ['study'], at)).toEqual({ deleted: [], moved: [], forget: [] })
+  })
 
   it('pins a block moved or resized in the calendar, compared as instants', () => {
     expect(out.moved.map((m) => m.blockId)).toEqual(['b-moved'])

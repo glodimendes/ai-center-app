@@ -55,7 +55,7 @@ export function alertItems(warnings: PlanWarning[], tasks: Task[]): AlertItem[] 
 }
 
 export function Alerts() {
-  const { state, go, setDay, selectBlock } = useStore()
+  const { state, go, day, openCalendar, selectBlock } = useStore()
   const s = state!
   const [area, setArea] = useState<string | null>(null)
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
@@ -67,8 +67,7 @@ export function Alerts() {
   const showInPlan = (taskId: string) => {
     const b = s.plan.blocks.find((x) => x.chunks.some((c) => c.taskId === taskId) && new Date(x.end) > new Date())
     if (!b) return
-    setDay(b.start.slice(0, 10))
-    go('today')
+    openCalendar(b.start.slice(0, 10), 'day')
     selectBlock(b.id)
   }
   const due = (task: Task, iso: string | null) => act(api.patchTask(task.id, { due: iso }), iso ? `Deadline moved to ${iso}` : 'Deadline removed')
@@ -150,7 +149,7 @@ export function Alerts() {
                         {item.warnings[0].category && <Dot color={categoryOf(s, item.warnings[0].category).color} />}
                         <span className="flex-1 text-[12.5px]">{item.warnings[0].message}</span>
                         {(g.key === 'budget' || g.key === 'training') && <Small onClick={() => go('settings')}>Open Settings</Small>}
-                        {g.key === 'conflict' && <Small onClick={() => go('week')}>Open Week</Small>}
+                        {g.key === 'conflict' && <Small onClick={() => openCalendar(day, 'week')}>Open week</Small>}
                       </div>
                     )
                   )}

@@ -15,8 +15,9 @@ export function categoryOf(state: AppState, key: string): CategoryPref {
   return cats.find((c) => c.key === key) ?? cats.find((c) => c.key === 'other') ?? cats[0]
 }
 
+/** The colour picked in the app, else the calendar's own. */
 export function calendarColor(state: AppState, name: string): string | undefined {
-  return state.calendar.calendars.find((c) => c.name === name)?.color
+  return state.settings.calendarColors?.[name] ?? state.calendar.calendars.find((c) => c.name === name)?.color
 }
 
 /** Minimal inline markdown: **bold**, `code`, [text](url). Returns safe HTML. */

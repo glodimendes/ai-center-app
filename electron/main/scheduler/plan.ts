@@ -38,6 +38,11 @@ export interface PlanInput {
   eventAvailability?: Record<string, 'busy' | 'free'>
   /** Shuffle: a different but still deterministic arrangement (score jitter ±15%, seeded tie-breaks). */
   seed?: number
+  /**
+   * False (manual planning): events, pins, holds and breaks only. No task gets new time, and a deadline
+   * is at risk when the free working time before it can't hold what is still unblocked.
+   */
+  placeTasks?: boolean
 }
 
 const MIN = 60_000
@@ -88,7 +93,8 @@ export function plan(input: PlanInput): Plan {
   for (const t of tasks) if (t.id !== baseTaskId(t.id)) sessionsOf.set(baseTaskId(t.id), [...(sessionsOf.get(baseTaskId(t.id)) ?? []), t])
   /** One session per habit per day: base task id → days that have one. */
   const habitDays = new Map<string, Set<string>>()
-  const anchorFuture = Boolean(previous) && input.anchorFuture !== false
+  const placing = input.placeTasks !== false
+  const anchorFuture = placing && Boolean(previous) && input.anchorFuture !== false
   const slot = prefs.slotMinutes * MIN
   const nowMs = Math.ceil(now.getTime() / slot) * slot
   const today = startOfDay(now)
@@ -206,9 +212,10 @@ export function plan(input: PlanInput): Plan {
   for (const p of Object.values(weeks).flatMap((w) => w.pins)) {
     const s = new Date(p.start).getTime()
     const e = new Date(p.end).getTime()
-    // A pin deleted in the calendar is excluded too (moved first, then deleted); its tasks go back to the pool.
-    if (e <= today.getTime() || s >= horizonEnd || excluded.has(p.blockId)) continue
-    const block: Working = { id: p.blockId, kind: 'pinned', category: p.category, title: p.title, start: p.start, end: p.end, calendarName: catOf(p.category).calendar, chunks: [], pinned: true, s, e, free: 0 }
+    // Pins before today or past the horizon are kept too: the calendar shows any date.
+    // A pin deleted in the calendar is excluded (moved first, then deleted); its tasks go back to the pool.
+    if (excluded.has(p.blockId)) continue
+    const block: Working = { id: p.blockId, kind: 'pinned', category: p.category, title: p.title, start: p.start, end: p.end, calendarName: p.calendar ?? catOf(p.category).calendar, chunks: [], pinned: true, s, e, free: 0 }
     let cap = (e - Math.max(s, nowMs)) / MIN
     for (const pid of p.taskIds) {
       const id = e > nowMs ? resolve(pid, s) : pid
@@ -583,19 +590,41 @@ export function plan(input: PlanInput): Plan {
   const warnFor = (t: Task) => {
     const c = catOf(t.category)
     const rem = remaining.get(t.id)!
-    if (rem > 0) {
+    if (placing && rem > 0) {
       const detail = `Doesn't fit in the next ${prefs.horizonDays} days: ${rem} min left unplanned.`
       warnings.push({ kind: 'unscheduled', taskId: t.id, category: c.key, detail, message: `“${t.title}” doesn't fit in the next ${prefs.horizonDays} days (${rem} min left).` })
     }
     if (isStale(t)) {
-      const detail = `${daysOverdue(t)} days overdue (due ${dueText(t)}), so it's planned last. Reschedule or drop it?`
-      warnings.push({ kind: 'stale', taskId: t.id, category: c.key, detail, message: `“${t.title}” is ${daysOverdue(t)} days overdue: planned last. Reschedule or drop it?` })
+      const last = placing ? ', so it\'s planned last' : ''
+      const detail = `${daysOverdue(t)} days overdue (due ${dueText(t)})${last}. Reschedule or drop it?`
+      warnings.push({ kind: 'stale', taskId: t.id, category: c.key, detail, message: `“${t.title}” is ${daysOverdue(t)} days overdue${placing ? ': planned last' : ''}. Reschedule or drop it?` })
     } else if (t.due) {
       const dueEnd = dueEndMs(t)
       const base = { kind: 'deadline' as const, taskId: t.id, category: c.key }
       if (dueEnd <= nowMs) warnings.push({ ...base, level: 'overdue', detail: `Overdue since ${dueText(t)}.`, message: `“${t.title}” is overdue (due ${dueText(t)}).` })
-      else if (rem > 0 || (taskFinish[t.id] ?? 0) > dueEnd)
-        warnings.push({ ...base, level: 'risk', detail: `The plan doesn't finish it before its deadline (${dueText(t)}).`, message: `“${t.title}” won't be done before its deadline (${dueText(t)}).` })
+      else if (placing ? rem > 0 || (taskFinish[t.id] ?? 0) > dueEnd : short.has(t.id))
+        warnings.push({ ...base, level: 'risk', detail: placing ? `The plan doesn't finish it before its deadline (${dueText(t)}).` : `Not enough free working time left before its deadline (${dueText(t)}).`, message: `“${t.title}” won't be done before its deadline (${dueText(t)}).` })
+    }
+  }
+
+  /** Manual planning: tasks whose unblocked time, with everything due before them, no longer fits in the free working time. */
+  const short = new Set<string>()
+  const findShort = () => {
+    let needed = 0
+    for (const t of queue.filter((x) => x.due && !isStale(x) && dueEndMs(x) > nowMs && dueEndMs(x) <= horizonEnd).sort((a, b) => dueEndMs(a) - dueEndMs(b))) {
+      needed += Math.max(0, remaining.get(t.id)!)
+      let free = 0
+      for (const day of days) {
+        if (day.getTime() >= dueEndMs(t)) break
+        const win = dayWindow(day)
+        if (!win || win.s >= Math.min(win.e, dueEndMs(t))) continue
+        free += Math.min(dailyMax(day), freeIn({ s: win.s, e: Math.min(win.e, dueEndMs(t)) }, 0).reduce((sum, f) => sum + (f.e - f.s) / MIN, 0))
+      }
+      if (remaining.get(t.id)! > 0 && needed > free) {
+        short.add(t.id)
+        // Already flagged: it must not make every later deadline look lost too.
+        needed -= Math.max(0, remaining.get(t.id)!)
+      }
     }
   }
 
@@ -623,14 +652,19 @@ export function plan(input: PlanInput): Plan {
 
   // Training first, like appointments; breaks float around it; deadlines due within the guard window;
   // then reserved hours claim their windows; then everything else.
-  for (const t of queue) if (t.category === tc.key) placeTask(t)
-  placeBreaks()
-  for (const t of queue) if (t.category !== tc.key && isGuarded(t)) placeTask(t)
-  reserveGridHours()
-  for (const t of queue) if (t.category !== tc.key && !isGuarded(t)) placeTask(t)
-  // Days with 0 grid hours for an area aren't closed to it: tasks still left (any area, and Other),
-  // in the same priority order, may use time no area with hours that day took.
-  if (prefs.allocation.enabled) for (const t of queue) if (t.category !== tc.key && remaining.get(t.id)! > 0) placeTask(t, true)
+  if (placing) {
+    for (const t of queue) if (t.category === tc.key) placeTask(t)
+    placeBreaks()
+    for (const t of queue) if (t.category !== tc.key && isGuarded(t)) placeTask(t)
+    reserveGridHours()
+    for (const t of queue) if (t.category !== tc.key && !isGuarded(t)) placeTask(t)
+    // Days with 0 grid hours for an area aren't closed to it: tasks still left (any area, and Other),
+    // in the same priority order, may use time no area with hours that day took.
+    if (prefs.allocation.enabled) for (const t of queue) if (t.category !== tc.key && remaining.get(t.id)! > 0) placeTask(t, true)
+  } else {
+    placeBreaks()
+    findShort()
+  }
   for (const t of queue) warnFor(t)
 
   // --- weekly budgets -----------------------------------------------------------
@@ -638,7 +672,7 @@ export function plan(input: PlanInput): Plan {
   for (const c of prefs.categories) {
     for (const week of weeksInHorizon) {
       const weekDays = days.filter((d) => isoWeek(d) === week)
-      const min = c.budget?.minHours
+      const min = placing ? c.budget?.minHours : undefined
       if (min !== undefined) {
         for (const day of weekDays) {
           let need = min * 60 - weekMinutes(week, c.key)

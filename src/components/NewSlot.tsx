@@ -1,0 +1,288 @@
+import { useState } from 'react'
+import type { EventRepeat } from '@shared/api'
+import { NO_AREA, noAreaCategory } from '@shared/categories'
+import { addDays, fmtHM, isoDate, minutesOfDay, parseDate, toHM } from '@shared/time'
+import { api } from '@/lib/api'
+import { act, useStore } from '@/store/app'
+import { cx } from '@/lib/util'
+import { Button, Dot, Modal } from './ui'
+
+export interface SlotDraft {
+  start: string
+  end: string
+}
+
+const input = 'h-7 px-2 rounded-md border border-line bg-bg text-[12.5px] outline-none focus:border-accent'
+const TYPE_KEY = 'new-slot-type'
+type Kind = 'event' | 'block'
+
+function lastKind(): Kind {
+  try {
+    return localStorage.getItem(TYPE_KEY) === 'block' ? 'block' : 'event'
+  } catch {
+    return 'event'
+  }
+}
+
+/**
+ * A new slot on the calendar. An event is a real event of your own; a time block holds tasks and is
+ * the app's to manage. Both are written to the calendar as soon as they are made.
+ */
+export function NewSlot({ draft, onClose }: { draft: SlotDraft; onClose: () => void }) {
+  const state = useStore((s) => s.state)!
+  const selectBlock = useStore((s) => s.selectBlock)
+  const prefs = state.vault.preferences
+  const manual = state.settings.planning !== 'auto'
+  const writable = state.calendar.calendars.filter((c) => c.writable && !prefs.protectedCalendars.some((p) => c.name.toLowerCase().startsWith(p.toLowerCase())))
+  const eventsPossible = state.calendar.connected && writable.length > 0
+
+  const [kind, setKind] = useState<Kind>(() => (eventsPossible ? lastKind() : 'block'))
+  const [day, setDay] = useState(draft.start.slice(0, 10))
+  const [lastDay, setLastDay] = useState(draft.start.slice(0, 10))
+  const [allDay, setAllDay] = useState(false)
+  const [from, setFrom] = useState(fmtHM(minutesOfDay(new Date(draft.start))))
+  const [to, setTo] = useState(fmtHM(minutesOfDay(new Date(draft.end)) || 24 * 60 - 15))
+
+  // event
+  const [eventTitle, setEventTitle] = useState('')
+  const [description, setDescription] = useState('')
+  const [repeat, setRepeat] = useState<EventRepeat | ''>('')
+  const [calendarId, setCalendarId] = useState((writable.find((c) => c.name === state.settings.defaultCalendar) ?? writable.find((c) => c.primary) ?? writable[0])?.id ?? '')
+
+  // time block
+  const areas = [...prefs.categories.filter((c) => c.key !== 'other'), noAreaCategory(prefs.categories)]
+  const [area, setArea] = useState(areas[0]?.key ?? NO_AREA)
+  const cat = areas.find((c) => c.key === area)
+  const defaultTitle = (key: string) => {
+    if (key === NO_AREA) return ''
+    const c = areas.find((x) => x.key === key)
+    return c ? (c.containers[0] ?? c.label) : 'Block'
+  }
+  const [blockTitle, setBlockTitle] = useState(defaultTitle(area))
+  const [titleEdited, setTitleEdited] = useState(false)
+  const [blockCalendar, setBlockCalendar] = useState('')
+  const [tasks, setTasks] = useState<string[]>([])
+  const [fill, setFill] = useState(true)
+  const openIds = new Set(state.vault.tasks.filter((t) => !t.done).map((t) => t.id))
+  const candidates = state.vault.tasks.filter((t) => !t.done && !t.childIds.some((id) => openIds.has(id)) && (area === NO_AREA || t.category === area))
+
+  const whole = kind === 'event' && allDay
+  const timesOk = Boolean(from && to && toHM(to) > toHM(from))
+  const valid = Boolean(day) && (whole ? lastDay >= day : timesOk) && (kind === 'event' ? Boolean(eventTitle.trim() && calendarId) : true)
+
+  const pick = (k: Kind) => {
+    setKind(k)
+    try {
+      localStorage.setItem(TYPE_KEY, k)
+    } catch {
+      /* per-device convenience only */
+    }
+  }
+
+  const create = async () => {
+    if (!valid) return
+    if (kind === 'event') {
+      const base = { calendarId, title: eventTitle, description, repeat: repeat || undefined }
+      const event = whole
+        ? { ...base, allDay: true, start: `${day}T00:00:00`, end: `${isoDate(addDays(parseDate(lastDay), 1))}T00:00:00` }
+        : { ...base, start: `${day}T${from}:00`, end: `${day}T${to}:00` }
+      // The dialog stays when the calendar refuses, so nothing typed is lost.
+      if (await act(api.createEvent(event).then(() => true), 'Event added to your calendar')) onClose()
+      return
+    }
+    const blockId = `pin:${Date.now().toString(36)}`
+    onClose()
+    selectBlock(blockId)
+    await act(
+      api.pin({
+        blockId,
+        category: area,
+        title: blockTitle.trim() || defaultTitle(area) || 'Block',
+        start: `${day}T${from}:00`,
+        end: `${day}T${to}:00`,
+        taskIds: tasks,
+        ...(blockCalendar && blockCalendar !== cat?.calendar ? { calendar: blockCalendar } : {}),
+        ...(!manual && fill && area !== NO_AREA ? { fill: true } : {})
+      })
+    )
+  }
+
+  return (
+    <Modal onClose={onClose} width="max-w-md">
+      <form
+        className="p-5 flex flex-col gap-3 text-[12.5px]"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void create()
+        }}
+      >
+        <div className="flex rounded-lg bg-sunken p-0.5">
+          {(
+            [
+              ['event', 'Event'],
+              ['block', 'Time block']
+            ] as const
+          ).map(([k, label]) => (
+            <button
+              type="button"
+              key={k}
+              disabled={k === 'event' && !eventsPossible}
+              onClick={() => pick(k)}
+              title={k === 'event' ? (eventsPossible ? 'A real event in your calendar' : 'Connect a calendar you can write to first') : 'Time set aside for tasks'}
+              className={cx('flex-1 h-7 rounded-md font-medium disabled:opacity-40', kind === k ? 'bg-panel shadow-sm' : 'text-muted')}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {kind === 'event' ? (
+          <input autoFocus className="h-9 px-2 rounded-md border border-line bg-bg text-[14px] outline-none focus:border-accent" placeholder="Add title" value={eventTitle} onChange={(e) => setEventTitle(e.target.value)} />
+        ) : (
+          <>
+            <div className="flex flex-wrap gap-1">
+              {areas.map((c) => (
+                <button
+                  type="button"
+                  key={c.key}
+                  onClick={() => {
+                    setArea(c.key)
+                    setTasks([])
+                    setBlockCalendar('')
+                    if (!titleEdited) setBlockTitle(defaultTitle(c.key))
+                  }}
+                  className={cx('flex items-center gap-1.5 px-2 h-6 rounded-full border text-[11.5px]', area === c.key ? 'border-accent bg-accent-soft' : 'border-line text-muted hover:bg-sunken')}
+                >
+                  <Dot color={c.color} /> {c.label}
+                </button>
+              ))}
+            </div>
+            <input
+              autoFocus
+              className="h-9 px-2 rounded-md border border-line bg-bg text-[14px] outline-none focus:border-accent"
+              value={blockTitle}
+              placeholder={area === NO_AREA ? 'e.g. Doctor, Errands, Call' : 'Title'}
+              onChange={(e) => {
+                setBlockTitle(e.target.value)
+                setTitleEdited(true)
+              }}
+            />
+          </>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2">
+          <input type="date" className={input} value={day} onChange={(e) => (setDay(e.target.value), e.target.value > lastDay && setLastDay(e.target.value))} />
+          {whole ? (
+            <>
+              <span className="text-faint">to</span>
+              <input type="date" className={input} value={lastDay} min={day} onChange={(e) => setLastDay(e.target.value)} />
+            </>
+          ) : (
+            <>
+              <input type="time" step={900} className={input} value={from} onChange={(e) => setFrom(e.target.value)} />
+              <span className="text-faint">–</span>
+              <input type="time" step={900} className={input} value={to} onChange={(e) => setTo(e.target.value)} />
+            </>
+          )}
+          {kind === 'event' && (
+            <label className="flex items-center gap-1.5 ml-1">
+              <input type="checkbox" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} /> All day
+            </label>
+          )}
+        </div>
+
+        {kind === 'event' ? (
+          <>
+            <select className={cx(input, 'w-fit')} value={repeat} onChange={(e) => setRepeat(e.target.value as EventRepeat | '')}>
+              <option value="">Does not repeat</option>
+              <option value="daily">Daily</option>
+              <option value="weekdays">Every weekday (Monday to Friday)</option>
+              <option value="weekly">Weekly on {day ? parseDate(day).toLocaleDateString('en-GB', { weekday: 'long' }) : 'this day'}</option>
+              <option value="monthly">Monthly on day {day ? parseDate(day).getDate() : ''}</option>
+            </select>
+            <label className="flex items-center gap-2">
+              <Dot color={writable.find((c) => c.id === calendarId)?.color ?? '#94a3b8'} />
+              <select className={cx(input, 'flex-1 min-w-0')} value={calendarId} onChange={(e) => setCalendarId(e.target.value)}>
+                {writable.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                    {c.source ? ` · ${c.source}` : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <textarea className="px-2 py-1.5 rounded-md border border-line bg-bg text-[12.5px] resize-none outline-none focus:border-accent" rows={3} placeholder="Description (optional)" value={description} onChange={(e) => setDescription(e.target.value)} />
+          </>
+        ) : (
+          <>
+            <label className="flex items-center gap-2">
+              <span className="text-muted shrink-0">Calendar</span>
+              <select className={cx(input, 'flex-1 min-w-0')} value={blockCalendar} onChange={(e) => setBlockCalendar(e.target.value)}>
+                <option value="">{cat?.calendar ?? 'The area’s calendar'} (this area’s)</option>
+                {writable
+                  .filter((c) => c.name !== cat?.calendar)
+                  .map((c) => (
+                    <option key={c.id} value={c.name}>
+                      {c.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <div className="flex flex-col gap-1">
+              <select
+                className={input}
+                value=""
+                onChange={(e) => {
+                  const t = state.vault.tasks.find((x) => x.id === e.target.value)
+                  if (!t) return
+                  setTasks([...tasks, t.id])
+                  if (!titleEdited && area === NO_AREA) setBlockTitle(t.title.replace(/\*\*|`/g, ''))
+                }}
+              >
+                <option value="">Add a task…</option>
+                {candidates
+                  .filter((t) => !tasks.includes(t.id))
+                  .map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.title.replace(/\*\*|`/g, '')}
+                    </option>
+                  ))}
+              </select>
+              {tasks.map((id) => (
+                <div key={id} className="flex items-center gap-2 px-1">
+                  <span className="flex-1 min-w-0 truncate">{state.vault.tasks.find((t) => t.id === id)?.title.replace(/\*\*|`/g, '')}</span>
+                  <button type="button" onClick={() => setTasks(tasks.filter((x) => x !== id))} className="text-faint hover:text-danger">
+                    Remove
+                  </button>
+                </div>
+              ))}
+            </div>
+            {!manual && area !== NO_AREA && (
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={fill} onChange={(e) => setFill(e.target.checked)} /> Fill the rest with {cat?.label ?? 'this area'}’s tasks automatically
+              </label>
+            )}
+          </>
+        )}
+
+        <p className="text-[11px] text-faint">
+          {kind === 'event'
+            ? 'Written to your calendar now, as your own event.'
+            : !state.calendar.connected
+              ? 'Kept in the app until a calendar is connected.'
+              : manual
+                ? 'Written to your calendar now, as a time block the app manages.'
+                : 'Written to your calendar at the next Sync.'}
+        </p>
+        <div className="flex gap-2 justify-end">
+          <Button kind="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <button type="submit" disabled={!valid} className="inline-flex items-center gap-1.5 px-3 h-7 rounded-md text-[12.5px] font-medium bg-accent text-white hover:opacity-90 disabled:opacity-40">
+            Save
+          </button>
+        </div>
+      </form>
+    </Modal>
+  )
+}

@@ -44,6 +44,27 @@ export interface Wish {
 
 export type PlanVariant = 'balanced' | 'deadlines' | 'deep' | 'light'
 
+/** The calendar's planning conversation so far. */
+export interface WishThread {
+  said: string[]
+  /** The proposal on screen, not saved yet. */
+  wish?: Wish
+}
+
+/** How a new event repeats, from its start date on, with no end. */
+export type EventRepeat = 'daily' | 'weekdays' | 'weekly' | 'monthly'
+
+/** A new event of the user's own. All-day: `start` and `end` are dates at midnight, end exclusive. */
+export interface NewEvent {
+  calendarId: string
+  title: string
+  start: string
+  end: string
+  allDay?: boolean
+  description?: string
+  repeat?: EventRepeat
+}
+
 export interface PlanMetrics {
   workHours: number
   deepHours: number
@@ -142,9 +163,11 @@ export interface Api {
   setCalendarVisible(calendarName: string, visible: boolean): Promise<void>
   setCalendarBusy(calendarName: string, busy: boolean): Promise<void>
   setEventAvailability(eventKey: string, value: 'busy' | 'free' | null): Promise<void>
+  /** A real event the user makes by hand, written at once. Never to a protected or read-only calendar. */
+  createEvent(event: NewEvent): Promise<void>
   /** The user's own hand edit of one of their events (one occurrence). Never planner, protected or read-only calendars. */
   /** Returns the event's id afterwards (it can change when a macOS event moves). */
-  editEvent(calendarId: string, eventId: string, change: { title?: string; start?: string; end?: string }): Promise<string>
+  editEvent(calendarId: string, eventId: string, change: { title?: string; start?: string; end?: string; description?: string }): Promise<string>
   deleteEvent(calendarId: string, eventId: string): Promise<void>
   // block editing
   addTaskToBlock(blockId: string, taskId: string): Promise<void>
@@ -170,9 +193,11 @@ export interface Api {
   /** Marks tasks added outside the app as reviewed. */
   acknowledgeTasks(ids: string[]): Promise<void>
   /** Claude Haiku or Codex (settings.askEngine) turns a sentence into a Wish; previewed as a plan, nothing is saved. */
-  planWish(text: string): Promise<{ wish: Wish; changes: string[]; option: PlanOption }>
-  /** Saves a previewed wish into the weeks it touches and re-plans. */
-  applyWish(wish: Wish): Promise<void>
+  planWish(text: string, thread?: WishThread): Promise<{ wish: Wish; changes: string[]; option: PlanOption }>
+  /** Saves a previewed wish into the weeks it touches. `blocks`: the previewed blocks the user accepts (manual planning). */
+  applyWish(wish: Wish, blocks?: Block[]): Promise<void>
+  /** Manual planning: turns previewed blocks into the user's own time blocks and writes them to the calendar. */
+  acceptBlocks(blocks: Block[]): Promise<void>
   /** Removes a date rule (e.g. from a wish) from a week. */
   removeWeekRule(week: string, ruleId: string): Promise<void>
   // docs
@@ -188,6 +213,8 @@ export interface Api {
   connectCalendar(): Promise<void>
   disconnectCalendar(): Promise<void>
   refreshCalendar(): Promise<void>
+  /** The dates on screen (YYYY-MM-DD, inclusive): events outside the usual window are read too. */
+  viewRange(first: string, last: string): Promise<void>
   /** With `day` (YYYY-MM-DD) the diff covers that one day only; otherwise the whole syncDays window. */
   syncPreview(day?: string): Promise<{ ops: SyncOp[]; problems: string[] }>
   syncApply(ops: SyncOp[]): Promise<{ done: number; failed: string[] }>
@@ -270,10 +297,10 @@ export const API_METHODS: Record<ApiMethod, true> = {
   getState: true, convertTimes: true, feedAccept: true, feedDismiss: true, feedResult: true, feedAddSuggested: true, connectInfo: true, installSkill: true, checkSetup: true, applySetup: true, runAgent: true, capture: true, cancelRun: true, allowRun: true, saveProfiles: true, saveSources: true, addSampleAgent: true, connectGmail: true, chatSend: true, chatModels: true, chatSetModel: true, chatFiles: true, chooseFiles: true, saveAttachment: true, centralSend: true, startGoal: true, stopGoal: true, resumeGoal: true, chatReset: true, track: true, chatSetFolder: true, chatSetExtraFolders: true, chooseFolder: true, disconnectGmail: true, previewSource: true, testProfile: true, saveAgent: true, agentModels: true, deleteAgent: true, agentMemory: true, saveAgentMemory: true, setRoutinePaused: true, removeRoutine: true,undoRemember: true, organizeAgents: true, approveAction: true, rejectAction: true, patchTask: true, addTask: true, deleteTask: true, indentTask: true, addSubtask: true, reorderTask: true,
   completeTask: true, skipOccurrence: true, addInbox: true, inboxToTask: true, removeInbox: true, replan: true, planOption: true,
   applyPlanOption: true, pin: true, unpin: true, logBlock: true, unlog: true, getBrief: true, generateBrief: true, getBriefPrompt: true,
-  saveBriefPrompt: true, setCalendarVisible: true, setCalendarBusy: true, setEventAvailability: true, editEvent: true, deleteEvent: true,
+  saveBriefPrompt: true, setCalendarVisible: true, setCalendarBusy: true, setEventAvailability: true, createEvent: true, acceptBlocks: true, editEvent: true, deleteEvent: true,
   addTaskToBlock: true, removeTaskFromBlock: true, removeBlock: true, postponeBlock: true, restoreBlock: true, releaseHold: true,
   listDocs: true, readDoc: true, writeDoc: true, savePreferences: true, saveSettings: true, chooseVault: true, revealVault: true,
-  connectCalendar: true, disconnectCalendar: true, refreshCalendar: true, syncPreview: true, syncApply: true, closeCapture: true,
+  connectCalendar: true, disconnectCalendar: true, refreshCalendar: true, viewRange: true, syncPreview: true, syncApply: true, closeCapture: true,
   contextUpdate: true, contextCancel: true, contextKeep: true, contextUndo: true,
   setDayPick: true, setWeekGrid: true, setWeekNotes: true, archiveDone: true, suggestEstimates: true, applyEstimates: true, acknowledgeTasks: true, planWish: true, applyWish: true, removeWeekRule: true
 }

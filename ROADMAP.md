@@ -8,7 +8,7 @@ AI Center becomes **feed → day plan → log**, plus **one MCP server** that ev
 
 | Reference | Taken | Left out |
 |---|---|---|
-| Macro | One ranked feed to triage; outside agents and CLIs connected through MCP; results linked to tasks | Mail client, chat, docs, CRM, team collaboration |
+| Macro | One ranked feed to triage; outside agents and CLIs connected through MCP; results linked to tasks; a Google-Calendar-style calendar; task statuses and a board | Mail client, chat, docs, CRM, team collaboration, guests, booking links |
 | Woday | Mac-native and local; morning summary; quick launcher; MCP | Its own notes editor (Obsidian stays the main notes app) |
 | Motion | Structure suggested from priorities and deadlines | Auto-placement as the default |
 
@@ -21,6 +21,8 @@ AI Center becomes **feed → day plan → log**, plus **one MCP server** that ev
 4. **Remove the hub:** keep `engines/` and profiles for the planner's own one-shot AI; delete the rest.
 
 **Progress (2026-12-03):** phase 1 done. Added along the way: time zones (UTC storage, labelled hour columns, deadlines that end in a zone). Planned trips done (each date has one zone; a coming travel date takes the arrival zone, today follows the computer). Still open there: entering times in another zone. A leaner Home is done; its "Now / next" strip comes with phase 3.
+
+**Calendar and tasks (2026-12-03):** decided and built: manual planning is the default, auto-placement a setting; Today and Week became one Calendar (day, 3 days, week, month, agenda); events and time blocks made by hand are written at once; planning on request in a panel with a conversation; statuses, board and deadline flags. Also: Google sign-in from the calendar sidebar and repeating new events. Still open: checks against a real calendar; changing or ending a whole series; several direct Google accounts (offered, not asked for). Task ideas offered, not picked: a task detail panel; "planned for" and blocked vs estimated time on rows; quick create in plain text from the tokens; saved views; a projects view with progress; keyboard triage with bulk changes; calendar actions in ⌘K; a timeline by deadline.
 
 **Later:** an embedded AionUI tab with "Ask an agent about this" on tasks, feed items and blocks; phone capture; a prep note linked to a calendar event.
 

@@ -294,6 +294,22 @@ export function Settings() {
           )}
           {page === 'schedule' && (
             <>
+            <Card title="Who plans" desc="The rules below shape a plan either way.">
+              {(
+                [
+                  ['manual', 'Me (recommended)', 'Nothing is placed on its own. You make events and time blocks, which go to your calendar at once; the calendar’s Plan panel proposes more when you ask.'],
+                  ['auto', 'The planner', 'Tasks are placed automatically and re-planned each morning; Sync writes the blocks after you review them.']
+                ] as const
+              ).map(([key, label, hint]) => (
+                <label key={key} className="flex items-start gap-2 py-1 text-[12.5px]">
+                  <input type="radio" className="mt-0.5" checked={(s.settings.planning ?? 'manual') === key} onChange={() => act(api.saveSettings({ planning: key }))} />
+                  <span>
+                    {label}
+                    <span className="block text-[11.5px] text-faint">{hint}</span>
+                  </span>
+                </label>
+              ))}
+            </Card>
             <Card title="Working hours & rules" desc="The scheduler only places work inside these hours (training uses its own windows).">
               <div className="grid grid-cols-7 @max-5xl:grid-cols-4 @max-2xl:grid-cols-2 gap-2">
                 {DAYS.map((d) => {
@@ -331,7 +347,7 @@ export function Settings() {
             <Card title="Day rules" desc="Rules for some days, e.g. a lighter half-day or no evening work. Change them here whenever your routine changes; the planner applies them on the next re-plan.">
               <DayRules prefs={prefs} setPrefs={setPrefs} />
             </Card>
-            <Card title="Planning rules" desc="How the planner fills your days. The plan stays put during the day; it's fully re-planned each morning (from 04:00), when these settings change, or when you click Re-plan.">
+            <Card title="Planning rules" desc="How the planner fills your days, when you ask it to plan or when it plans on its own.">
               <div className="grid grid-cols-4 @max-4xl:grid-cols-2 gap-3 text-[12px]">
                 <Dur label="Max work / weekday" value={prefs.dailyMaxMinutes.weekday} onChange={(v) => setPrefs({ ...prefs, dailyMaxMinutes: { ...prefs.dailyMaxMinutes, weekday: v } })} />
                 <Dur label="Max work / weekend day" value={prefs.dailyMaxMinutes.weekend} onChange={(v) => setPrefs({ ...prefs, dailyMaxMinutes: { ...prefs.dailyMaxMinutes, weekend: v } })} />
