@@ -1,7 +1,7 @@
-// Time zones. Inside the app every timestamp is a wall-clock string in the computer's current zone
-// (`2026-11-09T08:30:00`). What is stored is UTC (`…Z`), converted at the edges: when a file is read or
+// Time zones. Inside the app every timestamp is a wall-clock string (`2026-11-09T08:30:00`) in the zone of
+// its date: the computer's current zone, except future dates covered by a planned trip. What is stored is UTC (`…Z`), converted at the edges: when a file is read or
 // written and when calendar events arrive. Dates without a time are never converted.
-import { localISO } from './time'
+import { isoDate, localISO } from './time'
 
 const ZONED_RE = /(Z|[+-]\d{2}:?\d{2})$/
 
@@ -30,11 +30,65 @@ export function instantIn(wall: string, zone: string): Date {
   return new Date(valid.length ? Math.min(...valid.map(([, at]) => at)) : asUtc - before * 60_000)
 }
 
-/** Any stored or incoming timestamp as the current zone's wall clock. One without a zone already is. */
-export const toWall = (s: string) => (isZoned(s) ? localISO(new Date(s)) : s)
+/** From this date on the user is in `zone`; going back is another trip. */
+export interface Trip {
+  from: string
+  zone: string
+}
 
-/** A current-zone wall clock (or an already zoned timestamp) as stored: UTC. */
-export const toUtc = (s: string) => `${new Date(s).toISOString().slice(0, 19)}Z`
+let trips: Trip[] = []
+
+/** Settings: the planned trips, set in both processes whenever they change. */
+export function setTrips(list: Trip[] = []) {
+  trips = [...list].sort((a, b) => a.from.localeCompare(b.from))
+}
+
+/** What wall-clock strings mean: the computer's zone, the date it is, and the trips planned. */
+export interface Clock {
+  zone: string
+  today: string
+  trips: Trip[]
+}
+
+export const clockNow = (): Clock => ({ zone: currentZone(), today: isoDate(new Date()), trips })
+
+const ahead = (c: Clock) => c.trips.filter((t) => t.from > c.today)
+
+/** True while the same strings stand for the same moments under both. */
+export const sameClock = (a: Clock, b: Clock) => a.zone === b.zone && JSON.stringify(ahead(a)) === JSON.stringify(ahead(b))
+
+/** The zone a date's times are in. Today and the past follow the computer: a trip only says what's coming. */
+export const zoneOn = (date: string, clock = clockNow()) => ahead(clock).filter((t) => t.from <= date).pop()?.zone ?? clock.zone
+
+/** An instant as the clock in `zone`. */
+export const wallIn = (at: Date, zone: string) => (sameZone(zone, currentZone()) ? localISO(at) : new Date(at.getTime() + offsetAt(zone, at.getTime()) * 60_000).toISOString().slice(0, 16) + ':00')
+
+const offsetText = (min: number) => `${min < 0 ? '-' : '+'}${String(Math.floor(Math.abs(min) / 60)).padStart(2, '0')}:${String(Math.abs(min) % 60).padStart(2, '0')}`
+
+/** An instant as the wall clock of the date it falls on. */
+function wallAt(at: Date): string {
+  const clock = clockNow()
+  if (!ahead(clock).length) return localISO(at)
+  const zones = [clock.zone, ...ahead(clock).map((t) => t.zone)]
+  const walls = zones.map((zone) => ({ zone, wall: wallIn(at, zone) }))
+  const fits = walls.filter((w) => sameZone(zoneOn(w.wall.slice(0, 10), clock), w.zone))
+  // Flying east a few hours belong to two dates: the arrival one (the later clock) wins.
+  if (fits.length) return fits.map((w) => w.wall).sort().pop()!
+  // Flying west a few hours belong to none: the departure clock, with its offset so the moment survives.
+  const left = walls.sort((a, b) => a.wall.localeCompare(b.wall)).pop()!
+  return `${left.wall.slice(0, 19)}${offsetText(offsetAt(left.zone, at.getTime()))}`
+}
+
+/** Any stored or incoming timestamp as the app's wall clock. One without a zone already is. */
+export const toWall = (s: string) => (isZoned(s) ? wallAt(new Date(s)) : s)
+
+const instantOf = (s: string, clock: Clock) => (isZoned(s) ? new Date(s) : instantIn(s, zoneOn(s.slice(0, 10), clock)))
+
+/** An app wall clock (or an already zoned timestamp) as stored: UTC. */
+export const toUtc = (s: string) => `${instantOf(s, clockNow()).toISOString().slice(0, 19)}Z`
+
+/** A wall clock written under another clock (zone changed, trips edited, a trip's date arrived). */
+export const rewall = (s: string, from: Clock) => (sameClock(from, clockNow()) ? s : wallAt(instantOf(s, from)))
 
 /** How times written without a zone are to be read: `zone` up to and including `until`, `after` later. */
 export interface ZoneHistory {
@@ -70,13 +124,14 @@ export function zoneColumns(zones: NamedZone[], here: string): { own: NamedZone;
 
 export const cityOf = (zone: string) => zone.slice(zone.lastIndexOf('/') + 1).replace(/_/g, ' ')
 
-/** Minutes `zone` is ahead of this computer's zone at an instant. */
-export const aheadOf = (zone: string, at: Date) => offsetAt(zone, at.getTime()) + at.getTimezoneOffset()
+/** Minutes `zone` is ahead of `home` at an instant. */
+export const aheadOf = (zone: string, at: Date, home = currentZone()) => offsetAt(zone, at.getTime()) - offsetAt(home, at.getTime())
 
-/** The clock in `zone` at an instant, and how many dates it is away from the date here (-1, 0, 1). */
-export function clockIn(zone: string, at: Date): { time: string; dayShift: number } {
+/** The clock in `zone` at an instant, and how many dates it is away from the date in `home` (-1, 0, 1). */
+export function clockIn(zone: string, at: Date, home = currentZone()): { time: string; dayShift: number } {
   const there = new Date(at.getTime() + offsetAt(zone, at.getTime()) * 60_000)
-  const here = Date.UTC(at.getFullYear(), at.getMonth(), at.getDate())
+  const base = new Date(at.getTime() + offsetAt(home, at.getTime()) * 60_000)
+  const here = Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate())
   const thatDay = Date.UTC(there.getUTCFullYear(), there.getUTCMonth(), there.getUTCDate())
   return { time: there.toISOString().slice(11, 16), dayShift: Math.round((thatDay - here) / 86_400_000) }
 }

@@ -13,7 +13,7 @@ import { FeedService } from './mcp/service'
 import { importQueue, startBridge } from './mcp/bridge'
 import { connectInfo, installSkill } from './mcp/connect'
 import type { ResultStatus } from '@shared/feed'
-import { currentZone, instantIn, toWall, type ZoneHistory } from '@shared/zones'
+import { clockNow, currentZone, isZoned, rewall, sameClock, setTrips, toUtc, toWall, type Clock, type ZoneHistory } from '@shared/zones'
 import { GoogleCalendar } from './calendar/google'
 import { MacCalendar } from './calendar/macos'
 import type { CalendarProvider } from './calendar/provider'
@@ -98,11 +98,15 @@ export class Controller implements Api {
   /** Task ids already known (created by the app, or reviewed); others are new from outside. Null until seeded. */
   private seenTasks: Set<string> | null = null
   private lastCacheText = ''
+  /** The clock the plan, synced blocks and events held in memory are written in. */
+  private clock!: Clock
 
   constructor(
     private broadcast: (state: AppState) => void,
     private emit: (channel: string, payload: unknown) => void
   ) {
+    setTrips(this.settings.trips)
+    this.clock = clockNow()
     this.loadPlanCache()
     this.loadSyncState()
     this.openVault()
@@ -162,9 +166,10 @@ export class Controller implements Api {
       if (!existsSync(this.planCacheFile())) return
       const c = JSON.parse(readFileSync(this.planCacheFile(), 'utf8'))
       if (c.vaultPath !== this.settings.vaultPath) return
-      if (c.plan) c.plan.blocks = c.plan.blocks.map((b: Plan['blocks'][number]) => moveZone(b, c.zone))
-      // Written in another zone: what's ahead is planned again for the local clock.
-      if (c.zone && c.zone !== currentZone()) this.forceFull = true
+      const from = savedClock(c)
+      if (c.plan && from) c.plan.blocks = c.plan.blocks.map((b: Plan['blocks'][number]) => moveClock(b, from))
+      // Written under another clock: what's ahead is planned again.
+      if (from && !sameClock(from, this.clock)) this.forceFull = true
       Object.assign(this, { lastPlan: c.plan, lastFullDay: c.fullDay, lastPrefsHash: c.prefsHash, variant: c.variant ?? { key: 'balanced' } })
     } catch {
       /* start fresh */
@@ -214,7 +219,8 @@ export class Controller implements Api {
       if (!existsSync(this.syncStateFile())) return
       const c = JSON.parse(readFileSync(this.syncStateFile(), 'utf8'))
       if (c.vaultPath !== this.settings.vaultPath) return
-      this.synced = Object.fromEntries(Object.entries((c.synced ?? {}) as Controller['synced']).map(([id, x]) => [id, moveZone(x, c.zone)]))
+      const from = savedClock(c)
+      this.synced = Object.fromEntries(Object.entries((c.synced ?? {}) as Controller['synced']).map(([id, x]) => [id, from ? moveClock(x, from) : x]))
       this.dismissed = c.dismissed ?? []
     } catch {
       /* start fresh */
@@ -226,7 +232,7 @@ export class Controller implements Api {
     const cutoff = isoDate(addDays(new Date(), -7))
     this.dismissed = this.dismissed.filter((id) => (id.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? '9999') >= cutoff)
     try {
-      writeFileSync(this.syncStateFile(), JSON.stringify({ vaultPath: this.settings.vaultPath, zone: currentZone(), synced: this.synced, dismissed: this.dismissed }))
+      writeFileSync(this.syncStateFile(), JSON.stringify({ vaultPath: this.settings.vaultPath, clock: this.clock, synced: this.synced, dismissed: this.dismissed }))
     } catch {
       /* best effort */
     }
@@ -275,7 +281,7 @@ export class Controller implements Api {
       this.forceFull = false
     }
     this.lastPlan = p
-    const cache = JSON.stringify({ vaultPath: this.settings.vaultPath, zone: currentZone(), plan: p, fullDay: this.lastFullDay, prefsHash: this.lastPrefsHash, variant: this.variant })
+    const cache = JSON.stringify({ vaultPath: this.settings.vaultPath, clock: this.clock, plan: p, fullDay: this.lastFullDay, prefsHash: this.lastPrefsHash, variant: this.variant })
     if (cache !== this.lastCacheText) {
       this.lastCacheText = cache
       void writeFile(this.planCacheFile(), cache).catch(() => {}) // cache is best effort
@@ -430,6 +436,7 @@ export class Controller implements Api {
   }
 
   async getState(): Promise<AppState> {
+    this.followClock()
     const t0 = performance.now()
     const vault = this.vault.state()
     const t1 = performance.now()
@@ -714,6 +721,11 @@ export class Controller implements Api {
     const googleChanged = next.googleClientId !== this.settings.googleClientId || next.googleClientSecret !== this.settings.googleClientSecret
     this.settings = next
     saveSettings(next)
+    if ('trips' in patch) {
+      setTrips(next.trips)
+      // Events outside the old fetch are read again too.
+      if (this.followClock()) void this.refreshCalendar()
+    }
     // Deadlines moved, so the plan is built again.
     if ('deadlineZone' in patch) this.forceFull = true
     if (vaultChanged) {
@@ -751,22 +763,26 @@ export class Controller implements Api {
     this.push()
   }
 
-  /** macOS changed zone while the app was open (a trip): move to it without a restart. */
-  private followZone() {
+  /**
+   * macOS changed zone while the app was open, a trip was edited, or its date arrived: what's held in
+   * memory is rewritten for the new clock, before anything compares it with the calendar.
+   */
+  private followClock(): boolean {
     const zone = systemZone()
-    const from = currentZone()
-    if (fixedZone || !zone || zone === from) return
-    process.env.TZ = zone
-    if (this.lastPlan) this.lastPlan = { ...this.lastPlan, blocks: this.lastPlan.blocks.map((b) => moveZone(b, from)) }
-    this.synced = Object.fromEntries(Object.entries(this.synced).map(([id, x]) => [id, moveZone(x, from)]))
-    this.events = this.events.map((e) => (e.allDay ? e : moveZone(e, from)))
+    if (!fixedZone && zone && zone !== currentZone()) process.env.TZ = zone
+    const from = this.clock
+    this.clock = clockNow()
+    if (sameClock(from, this.clock)) return false
+    if (this.lastPlan) this.lastPlan = { ...this.lastPlan, blocks: this.lastPlan.blocks.map((b) => moveClock(b, from)) }
+    this.synced = Object.fromEntries(Object.entries(this.synced).map(([id, x]) => [id, moveClock(x, from)]))
+    this.events = this.events.map((e) => (e.allDay ? e : moveClock(e, from)))
     this.forceFull = true
     this.saveSyncState()
-    this.push()
+    return true
   }
 
   async refreshCalendar() {
-    this.followZone()
+    if (this.followClock()) this.push()
     if (this.cal === this.mac && this.mac.connected === false) await this.mac.check().catch(() => {})
     if (!this.cal.connected) return
     try {
@@ -775,8 +791,10 @@ export class Controller implements Api {
       const from = addDays(weekStart(new Date()), -7)
       const to = addDays(startOfDay(new Date()), prefs.horizonDays + 7)
       const events = await metrics.time('calendar', () => this.cal.events(calendars, from, to), { provider: this.cal.kind })
-      // Calendars answer in UTC or their own zone; everything inside the app is this computer's wall clock.
-      this.events = events.map((e) => ({ ...e, start: toWall(e.start), end: toWall(e.end) }))
+      // Calendars answer in UTC or their own zone; inside the app a time is the wall clock of its date.
+      // All-day events are dates: a trip must not move them.
+      const read = (e: CalEvent) => (e.allDay ? { ...e, start: localISOIfZoned(e.start), end: localISOIfZoned(e.end) } : { ...e, start: toWall(e.start), end: toWall(e.end) })
+      this.events = events.map(read)
       if (!this.context.running) this.adoptCalendarEdits(from, calendars.map((c) => c.id))
       this.calendar = { provider: this.cal.kind, connected: true, configured: true, calendars, lastRefresh: new Date().toISOString() }
     } catch (err) {
@@ -808,11 +826,16 @@ export class Controller implements Api {
   }
 
   async syncApply(ops: SyncOp[]) {
+    // The preview's times belong to the clock it was built in.
+    if (this.followClock()) {
+      this.push()
+      return { done: 0, failed: ['The time zone changed since this preview. Preview again.'] }
+    }
     const failed: string[] = []
     let done = 0
     for (const op of ops) {
       try {
-        const ev = { title: op.title, start: op.start, end: op.end, description: op.description }
+        const ev = { title: op.title, start: toUtc(op.start), end: toUtc(op.end), description: op.description }
         if (op.op === 'create') {
           const eventId = await this.cal.insert(op.calendarId!, op.blockId, ev)
           this.synced[op.blockId] = { eventId, calendarId: op.calendarId!, start: op.start, end: op.end }
@@ -1012,7 +1035,7 @@ export class Controller implements Api {
     const end = new Date(change.end ?? ev.end).getTime()
     if (!(end > start)) throw new Error('The end must be after the start.')
     if (change.title !== undefined && !change.title.trim()) throw new Error('The title can’t be empty.')
-    const id = await this.cal.userUpdate(calendarId, eventId, change)
+    const id = await this.cal.userUpdate(calendarId, eventId, { ...change, ...(change.start ? { start: toUtc(change.start) } : {}), ...(change.end ? { end: toUtc(change.end) } : {}) })
     // Its busy/free override follows it to the new id.
     const overrides = this.settings.eventAvailability ?? {}
     const old = overrides[`${calendarId}:${eventId}`]
@@ -1117,11 +1140,11 @@ function systemZone(): string | undefined {
   }
 }
 
-/** App data saved while the computer was in another zone, moved to this one's wall clock. */
-function moveZone<T extends { start: string; end: string }>(x: T, from: string | undefined): T {
-  if (!from || from === currentZone()) return x
-  const move = (s: string) => toWall(instantIn(s, from).toISOString())
-  return { ...x, start: move(x.start), end: move(x.end) }
-}
+/** The clock app data was saved in; older files only name the zone. */
+const savedClock = (c: { clock?: Clock; zone?: string }): Clock | undefined => c.clock ?? (c.zone ? { zone: c.zone, today: '', trips: [] } : undefined)
+
+const moveClock = <T extends { start: string; end: string }>(x: T, from: Clock): T => ({ ...x, start: rewall(x.start, from), end: rewall(x.end, from) })
+
+const localISOIfZoned = (s: string) => (isZoned(s) ? localISO(new Date(s)) : s)
 
 const doneTitle = (title: string) => `✓ ${title.replace(/\*\*|`/g, '')}`

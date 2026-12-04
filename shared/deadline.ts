@@ -2,7 +2,7 @@
 // from Settings, else wherever the computer is. `dueEnd` holds the moment, only when it differs from
 // midnight here, so tasks without zones behave as plain dates.
 import { addDays, isoDate, localISO, parseDate } from './time'
-import { instantIn } from './zones'
+import { instantIn, wallIn, zoneOn } from './zones'
 
 export interface Deadline {
   due?: string
@@ -18,11 +18,13 @@ export function isZone(zone: string): boolean {
   }
 }
 
-/** When `due` ends in `zone`, as this computer's clock; undefined when that is simply midnight here. */
+/** When `due` ends in `zone`, on the clock of that date; undefined when that is simply its midnight. */
 export function deadlineEnd(due: string, zone: string): string | undefined {
   const next = addDays(parseDate(due), 1)
   const end = instantIn(`${isoDate(next)}T00:00:00`, zone)
-  return end.getTime() === next.getTime() ? undefined : localISO(end)
+  const midnight = localISO(next)
+  const wall = wallIn(end, zoneOn(due))
+  return wall === midnight ? undefined : wall
 }
 
 export const dueEndMs = (t: Deadline) => (t.dueEnd ? new Date(t.dueEnd) : addDays(parseDate(t.due!), 1)).getTime()

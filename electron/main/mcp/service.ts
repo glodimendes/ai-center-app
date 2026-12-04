@@ -7,6 +7,7 @@ import { dueDay, isOverdue } from '@shared/deadline'
 import { LOGGED_PREFIX, type FeedState, type Proposal, type ResultStatus } from '@shared/feed'
 import { PRIORITIES_FILE, PROJECTS_DIR, PROTOCOL_FILE, START_FILE } from '@shared/paths'
 import { fmtDuration, isoDate, localISO } from '@shared/time'
+import { currentZone, zoneOn } from '@shared/zones'
 import type { AppState } from '@shared/api'
 import type { VaultService } from '../vault/service'
 import { PROTOCOL_STEPS } from './protocol'
@@ -162,6 +163,7 @@ export class FeedService {
     const late = (t: (typeof open)[number]) => dueDay(t) < date || (date === isoDate(new Date()) && isOverdue(t))
     return {
       date,
+      ...(zoneOn(date) !== currentZone() ? { timeZone: zoneOn(date) } : {}),
       events: s.events.filter((e) => !hidden.has(e.calendarName) && !e.plannerBlockId && e.start.slice(0, 10) === date).map((e) => ({ title: e.title, start: e.start, end: e.end, allDay: e.allDay, calendar: e.calendarName })),
       blocks: s.plan.blocks.filter((b) => b.start.slice(0, 10) === date).map((b) => ({ title: b.title, kind: b.kind, start: b.start, end: b.end, tasks: b.chunks.map((c) => byId.get(c.taskId)?.title ?? c.taskId) })),
       overdue: open.filter(late).map(brief),

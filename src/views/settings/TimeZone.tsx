@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { cityOf, currentZone, MAX_ZONES, sameZone, type NamedZone } from '@shared/zones'
+import { addDays, isoDate } from '@shared/time'
+import { cityOf, currentZone, MAX_ZONES, sameZone, type NamedZone, type Trip } from '@shared/zones'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
 import { Button } from '@/components/ui'
@@ -29,6 +30,15 @@ export function TimeZoneSettings() {
     const free = ['Europe/London', 'America/New_York', 'Asia/Tokyo', 'UTC'].find((c) => !list.some((z) => sameZone(z.zone, c)))!
     saveZones([...list, { zone: free, label: '' }])
   }
+  const trips = settings.trips ?? []
+  const today = isoDate(new Date())
+  const saveTrips = (list: Trip[]) => void act(api.saveSettings({ trips: [...list].sort((a, b) => a.from.localeCompare(b.from)) }))
+  const addTrip = () => {
+    const last = trips[trips.length - 1]
+    const from = isoDate(addDays(new Date(), 7))
+    const free = [settings.deadlineZone, ...zones.map((z) => z.zone), 'Europe/London', 'America/New_York'].find((c) => c && !sameZone(c, last?.zone ?? currentZone()))!
+    saveTrips([...trips, { from: last && last.from >= from ? isoDate(addDays(new Date(`${last.from}T12:00:00`), 7)) : from, zone: free }])
+  }
   const select = (value: string, onChange: (v: string) => void) => <ZoneSelect value={value} onChange={onChange} />
   return (
     <div className="text-[12.5px]">
@@ -51,6 +61,27 @@ export function TimeZoneSettings() {
           Add a time zone
         </Button>
       )}
+      <div className="mt-4">Planned trips</div>
+      <p className="text-muted mt-1">From each date on, coming days are planned and shown in that zone; going back is another trip. Today always follows this computer.</p>
+      {trips.map((t, i) => (
+        <div key={`${i}-${t.from}-${t.zone}`} className="flex flex-wrap items-center gap-2 mt-2">
+          From
+          <input
+            type="date"
+            defaultValue={t.from}
+            onBlur={(e) => e.target.value && e.target.value !== t.from && saveTrips(trips.map((x) => (x === t ? { ...x, from: e.target.value } : x)))}
+            className="h-7 rounded-md border border-line bg-panel text-[12px] px-1"
+          />
+          in {select(t.zone, (zone) => saveTrips(trips.map((x) => (x === t ? { ...x, zone } : x))))}
+          {t.from <= today && <span className="text-muted">(started: this computer's zone counts)</span>}
+          <Button kind="ghost" onClick={() => saveTrips(trips.filter((x) => x !== t))}>
+            Remove
+          </Button>
+        </div>
+      ))}
+      <Button className="mt-2" onClick={addTrip}>
+        Add a trip
+      </Button>
       <div className="flex flex-wrap items-center gap-2 mt-4">
         Deadlines without a zone end at midnight in
         <ZoneSelect value={settings.deadlineZone ?? ''} empty="wherever this computer is" onChange={(deadlineZone) => void act(api.saveSettings({ deadlineZone }))} />

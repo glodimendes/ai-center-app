@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { addDays, fmtHM, localISO, minutesOfDay, parseDate } from '@shared/time'
-import { aheadOf, clockIn, currentZone, zoneColumns } from '@shared/zones'
+import { aheadOf, cityOf, clockIn, currentZone, instantIn, sameZone, zoneColumns, zoneOn } from '@shared/zones'
 import { useStore } from '@/store/app'
 import { cx } from '@/lib/util'
 
@@ -89,23 +89,22 @@ export function TimeGrid({ days, items, allDay = [], startHour = 0, endHour = 24
   const [now, setNow] = useState(new Date())
   const hours = Array.from({ length: endHour - startHour }, (_, i) => startHour + i)
   const saved = useStore((st) => st.state?.settings.zones)
-  const { own, extra } = zoneColumns(saved ?? [], currentZone())
-  const gutter = extra.length ? (extra.length + 1) * ZONE_PX : 56
-  // One hour column serves every day shown, so it follows today (else the first day); days whose
-  // difference isn't the same (a daylight-saving change in between) say so under their date.
+  // One hour column serves every day shown, so it follows today (else the first day), in that date's zone.
   const refDay = days.includes(localISO(now).slice(0, 10)) ? localISO(now).slice(0, 10) : days[0]
-  const instant = (day: string, hour: number) => {
-    const d = parseDate(day)
-    d.setHours(hour)
-    return d
-  }
-  const shifted = (day: string) =>
-    extra.flatMap((z) => {
-      const ahead = aheadOf(z.zone, instant(day, 12))
-      if (ahead === aheadOf(z.zone, instant(refDay, 12))) return []
+  const home = zoneOn(refDay)
+  const { own, extra } = zoneColumns(saved ?? [], home)
+  const gutter = extra.length ? (extra.length + 1) * ZONE_PX : 56
+  const instant = (day: string, hour: number) => instantIn(`${day}T${fmtHM(hour * 60)}:00`, zoneOn(day))
+  // Days whose clock or difference isn't that of the column (a trip, a daylight-saving change) say so under their date.
+  const shifted = (day: string) => {
+    if (!sameZone(zoneOn(day), home)) return [`${cityOf(zoneOn(day))} time`]
+    return extra.flatMap((z) => {
+      const ahead = aheadOf(z.zone, instant(day, 12), home)
+      if (ahead === aheadOf(z.zone, instant(refDay, 12), home)) return []
       const h = Math.abs(ahead) / 60
       return [`${z.label} ${ahead < 0 ? '−' : '+'}${h}h`]
     })
+  }
   const zoneNames = extra.length > 0 && (
     <>
       {[...extra, own].map(({ zone, label }, i) => (
@@ -205,6 +204,9 @@ export function TimeGrid({ days, items, allDay = [], startHour = 0, endHour = 24
           {zoneNames && days.length === 1 && (
             <div className="flex border-b border-line py-1">{zoneNames}</div>
           )}
+          {days.length === 1 && !sameZone(zoneOn(days[0]), currentZone()) && (
+            <div className="border-b border-line py-1 text-center text-[11px] text-warn">Planned trip: shown in {cityOf(zoneOn(days[0]))} time</div>
+          )}
           {days.length > 1 && (
             <div className="flex border-b border-line">
               <div className="shrink-0 sticky left-0 bg-bg flex items-end pb-1" style={{ width: gutter }}>
@@ -255,7 +257,7 @@ export function TimeGrid({ days, items, allDay = [], startHour = 0, endHour = 24
             {extra.map((z, i) =>
               hours.map((h) => {
                 if (h === startHour) return null
-                const c = clockIn(z.zone, instant(refDay, h))
+                const c = clockIn(z.zone, instant(refDay, h), home)
                 return (
                   <div key={`${i}-${h}`} className="absolute text-center text-[10.5px] text-faint/80 -translate-y-1/2" style={{ top: (h - startHour) * HOUR_PX, left: i * ZONE_PX, width: ZONE_PX }}>
                     {c.time}

@@ -114,7 +114,7 @@ export function Settings() {
                 Commit each change to the vault's git history (authored by you) so everything can be undone
               </label>
             </Card>
-            <Card title="Time zone" desc="Times are stored in UTC and shown in this computer's zone, daylight saving included. Change zone in macOS; past work, pins and calendar events keep the real moment, while working hours and day rules follow the local clock.">
+            <Card title="Time zone" desc="Times are stored in UTC and shown in this computer's zone (coming days in a planned trip's), daylight saving included. Change zone in macOS; past work, pins and calendar events keep the real moment, while working hours and day rules follow the local clock.">
               <TimeZoneSettings />
             </Card>
             <Card title="Vault setup" desc="The framework AI Center works on: the entry point AI tools read first, the rules they follow, and your context and task files. Checked at every start, so after every update. Missing files can be added; existing files are never changed.">

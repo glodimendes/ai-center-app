@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { AppState } from '@shared/api'
+import { setTrips } from '@shared/zones'
 import { api } from '@/lib/api'
 
 export type View = 'brief' | 'today' | 'week' | 'tasks' | 'alerts' | 'inbox' | 'docs' | 'review' | 'chat' | 'agents' | 'settings'
@@ -66,7 +67,11 @@ export const useStore = create<Store>((set, get) => ({
     const key = target === 'central' ? '_central' : target
     set({ drafts: { ...drafts, [key]: `${drafts[key] ? `${drafts[key]}\n\n` : ''}${quoted}\n\n` }, origins: { ...origins, [key]: origin }, chatTarget: key === '_central' ? 'central' : key, view: 'chat' })
   },
-  setState: (state) => set({ state }),
+  setState: (state) => {
+    // Dates in a planned trip are read in its zone, here as in the main process.
+    setTrips(state.settings.trips)
+    set({ state })
+  },
   go: (view) => set({ view }),
   setDay: (day) => set({ day, selectedBlockId: null }),
   selectBlock: (selectedBlockId) => set({ selectedBlockId }),

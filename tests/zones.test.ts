@@ -1,13 +1,17 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { localISO } from '../shared/time'
 import { deadlineEnd, dueDay, isOverdue } from '../shared/deadline'
 import { editTokens, parseTokens } from '../electron/main/vault/tokens'
-import { aheadOf, clockIn, instantIn, legacyToUtc, toUtc, toWall, zoneColumns } from '../shared/zones'
+import { aheadOf, clockIn, clockNow, instantIn, legacyToUtc, rewall, setTrips, toUtc, toWall, zoneColumns, zoneOn } from '../shared/zones'
 import { hasNaiveTimes, parseWeekly, serializeWeekly } from '../electron/main/vault/weekly'
 
 const at = (wall: string, zone: string) => instantIn(wall, zone).toISOString().slice(0, 16)
 const inZone = (zone: string) => (process.env.TZ = zone)
-afterEach(() => inZone('Europe/Zurich'))
+afterEach(() => {
+  inZone('Europe/Zurich')
+  setTrips([])
+  vi.useRealTimers()
+})
 
 describe('time zones', () => {
   it('follows each zone\'s rules, summer time and odd offsets included', () => {
@@ -93,5 +97,45 @@ describe('time zones', () => {
     expect(editTokens('Submit due:2027-01-31 tz:Europe/Zurich ~2h', { due: null }, today)).toBe('Submit ~2h')
     expect(editTokens('Submit due:2027-01-31', { dueZone: 'Europe/Zurich' }, today)).toBe('Submit due:2027-01-31 tz:Europe/Zurich')
     expect(editTokens('Submit due:2027-01-31 tz:Europe/Zurich', { title: 'Hand in' }, today)).toBe('Hand in due:2027-01-31 tz:Europe/Zurich')
+  })
+})
+
+describe('planned trips', () => {
+  const home = () => {
+    inZone('America/Sao_Paulo')
+    vi.useFakeTimers({ now: new Date('2027-02-01T12:00:00') })
+    setTrips([{ from: '2027-02-10', zone: 'Europe/Zurich' }, { from: '2027-02-24', zone: 'America/Sao_Paulo' }])
+  }
+
+  it('reads and writes each coming date in its zone, today and the past in the computer\'s', () => {
+    home()
+    expect(['2027-02-01', '2027-02-09', '2027-02-10', '2027-02-23', '2027-02-24'].map((d) => zoneOn(d))).toEqual(['America/Sao_Paulo', 'America/Sao_Paulo', 'Europe/Zurich', 'Europe/Zurich', 'America/Sao_Paulo'])
+    expect(toUtc('2027-02-09T09:00:00')).toBe('2027-02-09T12:00:00Z')
+    expect(toUtc('2027-02-11T09:00:00')).toBe('2027-02-11T08:00:00Z')
+    expect(toWall('2027-02-11T08:00:00Z')).toBe('2027-02-11T09:00:00')
+  })
+
+  it('keeps the moment in the hours that fall on two dates or on none', () => {
+    home()
+    expect(toWall('2027-02-10T01:00:00Z')).toBe('2027-02-10T02:00:00')
+    const between = toWall('2027-02-24T01:00:00Z')
+    expect(toUtc(between)).toBe('2027-02-24T01:00:00Z')
+  })
+
+  it('rewrites held times when trips change or a trip\'s date arrives', () => {
+    home()
+    const before = clockNow()
+    setTrips([])
+    expect(rewall('2027-02-11T09:00:00', before)).toBe('2027-02-11T05:00:00')
+    setTrips(before.trips)
+    // The date arrived with the computer still at home: the same moment, on the home clock.
+    vi.setSystemTime(new Date('2027-02-11T01:00:00'))
+    expect(rewall('2027-02-11T09:00:00', before)).toBe('2027-02-11T05:00:00')
+  })
+
+  it('ends a zoned deadline on the clock of its date', () => {
+    home()
+    expect(deadlineEnd('2027-02-05', 'Europe/Zurich')).toBe('2027-02-05T20:00:00')
+    expect(deadlineEnd('2027-02-12', 'Europe/Zurich')).toBeUndefined()
   })
 })

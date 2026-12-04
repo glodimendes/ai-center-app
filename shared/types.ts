@@ -377,6 +377,8 @@ export interface Settings {
   sources?: import('./agents').SourceDef[]
   /** The zone deadlines without a `tz:` end in; unset: wherever the computer is. */
   deadlineZone?: string
+  /** Planned trips: from each date on, future days are planned and shown in that zone. */
+  trips?: import('./zones').Trip[]
   /** Named zones for the hour columns on Today and Week, the usual one included (at most three). */
   zones?: import('./zones').NamedZone[]
   /** Calendars hidden from Today/Week/Brief (display only). */
