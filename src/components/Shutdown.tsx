@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Check, Moon } from 'lucide-react'
+import { Check, Loader2, Moon, Sparkles } from 'lucide-react'
 import type { Block, LogStatus, Task } from '@shared/types'
+import type { WrapProposal } from '@shared/api'
 import { addDays, fmtDuration, fmtHM, isoDate, minutesOfDay } from '@shared/time'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
 import { blockMinutes, blockTitle, logFor, pinFromBlock } from '@/lib/plan'
-import { categoryOf, cx, inlineMd } from '@/lib/util'
+import { askerName, categoryOf, cx, inlineMd } from '@/lib/util'
 import { Button, Dot, Modal } from './ui'
 
 const hm = (iso: string) => fmtHM(minutesOfDay(new Date(iso)))
@@ -45,6 +46,8 @@ export function Shutdown({ onClose }: { onClose: () => void }) {
             </div>
           )}
         </section>
+
+        <InOwnWords />
 
         <section>
           <h3 className="text-[13px] font-semibold mb-1.5">Still open from today</h3>
@@ -89,6 +92,87 @@ export function Shutdown({ onClose }: { onClose: () => void }) {
         </div>
       </div>
     </Modal>
+  )
+}
+
+/** Say what you did; the proposed entries are logged only on Accept. */
+function InOwnWords() {
+  const s = useStore((st) => st.state)!
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [proposal, setProposal] = useState<WrapProposal | null>(null)
+  const [skip, setSkip] = useState<Set<number>>(new Set())
+  const [done, setDone] = useState<Set<number>>(new Set())
+  const read = async () => {
+    setBusy(true)
+    const p = await act(api.planWrapUp(text))
+    setBusy(false)
+    if (!p) return
+    setProposal(p)
+    setSkip(new Set())
+    setDone(new Set())
+  }
+  const flip = (set: Set<number>, i: number) => new Set(set.has(i) ? [...set].filter((x) => x !== i) : [...set, i])
+  const chosen = proposal?.entries.flatMap(({ finished: _, ...e }, i) => (skip.has(i) ? [] : [{ ...e, markDone: done.has(i) }])) ?? []
+  const accept = async () => {
+    if (!(await act(api.applyWrapUp(chosen).then(() => true), `Logged ${chosen.length} ${chosen.length === 1 ? 'entry' : 'entries'}`))) return
+    setProposal(null)
+    setText('')
+  }
+  return (
+    <section>
+      <h3 className="text-[13px] font-semibold mb-1.5">In your own words</h3>
+      <textarea
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        rows={3}
+        placeholder="What did you do today? e.g. Report from 9 to 11, then an hour of email. Finished the slides after lunch."
+        className="w-full px-2 py-1.5 rounded-md border border-line bg-bg text-[12.5px] resize-none outline-none focus:border-accent"
+      />
+      <div className="flex items-center gap-2 mt-1.5">
+        <Button onClick={() => void read()} disabled={busy || !text.trim()}>
+          {busy ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} {proposal ? 'Read again' : 'Propose entries'}
+        </Button>
+        <span className="text-faint">Asks {askerName(s.settings.askEngine)}. Nothing is saved until you accept.</span>
+      </div>
+      {proposal && (
+        <div className="mt-2 flex flex-col divide-y divide-line/60">
+          {proposal.entries.map((e, i) => {
+            const task = s.vault.tasks.find((t) => t.id === e.taskIds[0])
+            return (
+              <div key={i} className={cx('flex flex-wrap items-center gap-2 py-1.5', skip.has(i) && 'opacity-50')}>
+                <input type="checkbox" checked={!skip.has(i)} onChange={() => setSkip(flip(skip, i))} title="Log this entry" />
+                <span className="w-24 shrink-0 text-muted whitespace-nowrap">
+                  {hm(e.start)}–{hm(e.end)}
+                </span>
+                <Dot color={categoryOf(s, e.category).color} />
+                <span className="flex-1 min-w-32">
+                  <span className="font-medium">{e.title}</span>
+                  {task && <span className="text-faint"> · {task.title.replace(/\*\*|`/g, '')}</span>}
+                </span>
+                {task && !task.perWeek && (
+                  <label className="flex items-center gap-1.5 text-muted">
+                    <input type="checkbox" disabled={skip.has(i)} checked={done.has(i)} onChange={() => setDone(flip(done, i))} />
+                    Mark task done{e.finished && ' (sounds finished)'}
+                  </label>
+                )}
+              </div>
+            )
+          })}
+          {!proposal.entries.length && <p className="text-faint py-1.5">Nothing to log in that.</p>}
+          {proposal.dropped.map((d) => (
+            <p key={d} className="text-warn py-1.5">Left out: {d}</p>
+          ))}
+          {chosen.length > 0 && (
+            <div className="pt-2">
+              <Button kind="primary" onClick={() => void accept()}>
+                Accept {chosen.length} {chosen.length === 1 ? 'entry' : 'entries'}
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
   )
 }
 

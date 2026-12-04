@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { AlertTriangle, Inbox, Loader2, Mail, Plus, RefreshCw, Sparkles } from 'lucide-react'
 import type { BriefData } from '@shared/types'
 import { addDays, fmtDuration, isoDate } from '@shared/time'
+import { isAppOnlyLog } from '@shared/record'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
 import { blockMinutes, logFor } from '@/lib/plan'
@@ -12,6 +13,7 @@ import { inline } from '@/lib/markdown'
 import { cx, inlineMd } from '@/lib/util'
 import { Button, Header } from '@/components/ui'
 import { Feed } from '@/components/Feed'
+import { NowNext } from '@/components/NowNext'
 import { SetupChecklist, SetupNotice } from '@/components/SetupPanel'
 
 /** Home: what needs a decision, then what the day's brief says. */
@@ -43,7 +45,7 @@ export function Brief() {
   }, [s, today])
 
   const trainingKey = s.vault.preferences.training.category
-  const work = items.blocks.filter((b) => b.kind !== 'break' && b.category !== trainingKey && b.category !== NO_AREA)
+  const work = items.blocks.filter((b) => b.kind !== 'break' && !isAppOnlyLog(b.id) && b.category !== trainingKey && b.category !== NO_AREA)
   const plannedMin = work.reduce((a, b) => a + blockMinutes(b), 0)
   const busyMin = items.events.reduce((a, e) => a + (new Date(e.end).getTime() - new Date(e.start).getTime()) / 60000, 0)
   const training = items.blocks.filter((b) => b.category === trainingKey)
@@ -104,6 +106,7 @@ export function Brief() {
           <SetupNotice />
           <SetupChecklist />
           <div className="text-[13px] text-muted">{summary.join(' · ')}</div>
+          <NowNext />
           <Feed due={[...overdue, ...dueToday].filter((t) => !s.newTaskIds.includes(t.id))} />
 
           {(attention || priorities) && (

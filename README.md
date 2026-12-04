@@ -14,7 +14,7 @@ A macOS desktop app that organizes your week from a folder of plain Markdown not
 | | |
 |---|---|
 | **Home** | A greeting, today's timeline, planned hours per area, deadlines, and an optional AI-written daily brief. Until you are set up, a short checklist of what is left. |
-| **Calendar** | Day, 3 days, week, month and agenda. Create events or time blocks, drag tasks onto time, see deadlines, log what you actually did, and ask for a plan ("keep Friday afternoon free"). |
+| **Calendar** | Day, 3 days, week, month and agenda. Create events or time blocks, drag tasks onto time, see deadlines, log what you actually did (a timer, a past slot, or the day in your own words), and ask for a plan ("keep Friday afternoon free"). |
 | **Tasks / Inbox** | Your task file as a list or a board with statuses; a quick-capture shortcut (⌘⇧Space) for raw thoughts. |
 | **Chat** | A central conversation (tag agents with `@`) and one conversation per agent. Answers render tables and lists; **Hand over** sends a whole answer, one section or a selection to another agent, with a suggested best fit. |
 | **Agents** | Create and edit agents, add examples (a coordinator, a task automator, a routine coach, an email triager), see what is running, waiting and what it cost. |

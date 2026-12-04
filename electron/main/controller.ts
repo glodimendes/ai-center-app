@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import type { Api, AppState, EstimateSuggestion, NewEvent, PlanOption, PlanVariant, Wish, WishThread } from '@shared/api'
 import type { Block, CalEvent, CalendarStatus, ContextResult, Plan, Settings, SyncOp, Task, VaultState } from '@shared/types'
 import { NO_AREA, noAreaCategory } from '@shared/categories'
+import { RECORDED_PREFIX, isAppOnlyLog, recordLog, type TimeRecord, type Timer } from '@shared/record'
 import { addDays, isoDate, isoWeek, localISO, parseDate, startOfDay, weekStart } from '@shared/time'
 import { nextOccurrence } from '@shared/repeat'
 import { AGENTS_DIR, briefFile } from '@shared/paths'
@@ -33,6 +34,7 @@ import { checkFramework, ensureFrameworkDirs, missingFiles } from './vault/frame
 import { GmailAuth } from './gmail-auth'
 import type { AccountProfile, Action, AgentDef, SourceDef } from '@shared/agents'
 import { askJson } from './context/ask'
+import { sanitizeWrap, wrapPrompt } from './context/wrapup'
 import { describeWish, focusPins, sanitizeWish, weeksWithWish, wishPrompt } from './scheduler/wish'
 import { BRIEF_FORMAT, DEFAULT_BRIEF_TEMPLATE, runBrief } from './context/brief'
 
@@ -116,6 +118,7 @@ export class Controller implements Api {
     this.clock = clockNow()
     this.loadPlanCache()
     this.loadSyncState()
+    this.loadTimer()
     this.openVault()
     this.mcp = startBridge(app.getPath('userData'), this.feed.call)
     void importQueue(app.getPath('userData'), this.feed.call).catch((err) => console.error('[mcp]', err))
@@ -512,6 +515,7 @@ export class Controller implements Api {
       newTaskIds: this.newTaskIds(vault),
       agents: this.agents.state(),
       feed: this.feed.feed(),
+      timer: this.timer,
       setup: { check: { ...checkFramework(this.settings.vaultPath), added: this.setupAdded }, synced: Object.keys(this.synced).length > 0 }
     }
     // Speed of building the state that every change pushes; its size (an extra serialisation) is measured on every 20th build only.
@@ -728,6 +732,90 @@ export class Controller implements Api {
   }
   async unlog(blockId: string, start: string) {
     this.mutate(() => this.vault.unlog(blockId, start))
+  }
+
+  // --- recorded time -------------------------------------------------------
+  private timerFile = () => join(app.getPath('userData'), 'timer.json')
+  private timer: Timer | null = null
+
+  private loadTimer() {
+    try {
+      const t = JSON.parse(readFileSync(this.timerFile(), 'utf8')) as Timer
+      if (!Number.isNaN(Date.parse(t.startedAt))) this.timer = t
+    } catch {
+      /* no timer running */
+    }
+  }
+
+  private setTimer(t: Timer | null) {
+    writeFileSync(this.timerFile(), JSON.stringify(t))
+    this.timer = t
+    this.push()
+  }
+
+  async timerStart(init: Parameters<Api['timerStart']>[0] = {}) {
+    if (this.timer) throw new Error('A timer is already running.')
+    this.setTimer({ startedAt: new Date().toISOString(), category: init.category ?? NO_AREA, title: init.title ?? '', taskIds: init.taskIds ?? [] })
+  }
+
+  async timerStop(record: TimeRecord) {
+    if (!this.timer) throw new Error('No timer is running.')
+    this.writeRecord(`${RECORDED_PREFIX}timer:${Date.parse(this.timer.startedAt)}`, record)
+    this.setTimer(null)
+  }
+
+  async timerCancel() {
+    this.setTimer(null)
+  }
+
+  async recordTime(record: TimeRecord) {
+    this.writeRecord(`${RECORDED_PREFIX}${Date.now().toString(36)}`, record)
+  }
+
+  async planWrapUp(text: string) {
+    if (!text.trim()) throw new Error('Say what you did first.')
+    const v = this.vault.state()
+    const now = new Date()
+    const today = isoDate(now)
+    const logged = Object.values(v.weeks)
+      .flatMap((w) => w.log)
+      .filter((l) => l.start.slice(0, 10) === today && l.status !== 'skipped' && l.actualMin > 0)
+      .map((l) => ({ title: l.title, start: l.start, end: localISO(new Date(new Date(l.start).getTime() + l.actualMin * 60_000)) }))
+    const done = new Set(Object.values(v.weeks).flatMap((w) => w.log.map((l) => l.blockId)))
+    const blocks = this.currentPlan().blocks.filter((b) => b.start.slice(0, 10) === today && b.kind !== 'break' && !done.has(b.id))
+    const hidden = new Set(this.settings.hiddenCalendars ?? [])
+    const events = this.events.filter((e) => !e.allDay && !e.plannerBlockId && !hidden.has(e.calendarName) && e.start.slice(0, 10) === today)
+    // Today's tasks first, so the cap never cuts the ones most likely meant.
+    const todays = new Set(blocks.flatMap((b) => b.chunks.map((c) => c.taskId)))
+    const tasks = v.tasks.filter((t) => !t.done).sort((a, b) => Number(todays.has(b.id)) - Number(todays.has(a.id))).slice(0, 120)
+    const prompt = wrapPrompt(text.trim(), v.preferences, now, { planned: [...blocks, ...events], logged }, tasks)
+    return sanitizeWrap(await askJson<unknown>(this.settings.askEngine, prompt), v.preferences, now, logged, tasks)
+  }
+
+  async applyWrapUp(entries: Parameters<Api['applyWrapUp']>[0]) {
+    const stamp = Date.now().toString(36)
+    const done = new Set<string>()
+    entries.forEach(({ markDone, start, end, category, title, taskIds }, i) => {
+      this.writeRecord(`${RECORDED_PREFIX}wrap:${stamp}:${i}`, { start, end, category, title, taskIds })
+      if (markDone && taskIds[0]) done.add(taskIds[0])
+    })
+    // The entry is the record of the work, so no extra check-off block. A habit's line always stays open.
+    this.mutate(() => {
+      for (const id of done) {
+        const t = this.vault.state().tasks.find((x) => x.id === id)
+        if (t && !t.done && !t.perWeek) this.vault.patchTask(id, { done: true }, `complete "${t.title}"`)
+      }
+    })
+  }
+
+  private writeRecord(blockId: string, r: TimeRecord) {
+    if (new Date(r.end).getTime() > Date.now() + 60_000) throw new Error('Time can only be logged once it has passed.')
+    const v = this.vault.state()
+    const tasks = r.taskIds.flatMap((id) => v.tasks.find((t) => t.id === id) ?? [])
+    const area = v.preferences.categories.find((c) => c.key === r.category)
+    const title = r.title.trim() || tasks[0]?.title.replace(/\*\*|`/g, '') || area?.label || 'Time'
+    const { entry, pin } = recordLog(blockId, { ...r, category: area?.key ?? NO_AREA, title, taskIds: tasks.map((t) => t.id) })
+    this.mutate(() => this.vault.logBlock(entry, pin))
   }
 
   // --- brief ---------------------------------------------------------------
@@ -1246,6 +1334,12 @@ export class Controller implements Api {
   /** Planner blocks disappear (a synced one is removed from the calendar at the next Sync); containers just stop being filled. */
   async removeBlock(blockId: string) {
     const b = this.blockById(blockId)
+    // Recorded time is nothing but its entry: no slot to keep free, nothing in a calendar.
+    if (isAppOnlyLog(b.id))
+      return void this.mutate(() => {
+        this.vault.unpin(b.id)
+        this.vault.unlog(b.id, b.start)
+      })
     const label = `${b.title} ${b.start.slice(0, 16).replace('T', ' ')}`
     this.mutate(() => {
       if (b.kind === 'pinned') this.vault.unpin(b.id)

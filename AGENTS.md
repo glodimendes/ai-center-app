@@ -11,7 +11,15 @@ AI Center (formerly AI Center Planner) is a macOS Electron app with two parts th
 
 The UI is in English. Task text is whatever language the user writes, and it must be kept verbatim.
 
-## State (2026-12-03)
+## State (2026-12-04)
+
+**Handoff (2026-12-04, logging):** the logging part of ROADMAP phase 3 is built and committed, **not pushed, not installed**. Docs: `docs/planner.md` "Logging time".
+- **Recorded time stays in the app** (maintainer's choice): `shared/record.ts` (`log:` ids, `isAppOnlyLog` covers `mcp:` too, `recordLog`); Sync and `mirror` skip it; drawn with `GridItem.look: 'record'`; removing it is unpin + unlog.
+- **Timer** (app data `timer.json`, `AppState.timer`; `components/Timer.tsx`, `NowNext.tsx` on Home, a button on a running block); stopping opens `NewSlot` in its **Log time** mode, which is also a new tab for past slots.
+- **Wrap-up in words:** `context/wrapup.ts` (prompt, `sanitizeWrap`), `planWrapUp` / `applyWrapUp`, in `Shutdown.tsx`. Entries are a list in the dialog, not ghost chips; "Mark task done" is never pre-ticked.
+- **Verified:** typecheck, 338 tests, build; in the dev app: timer across a restart and midnight, stop dialog, a Haiku wrap-up accepted with one task checked off, the calendar look and entry panel, a past slot logged, remove and Undo.
+- **Not verified:** picking a task or area in the stop dialog by hand, the timer button on a running block, month and agenda with recorded time, narrow windows, Codex for the wrap-up, anything with a connected calendar.
+- **Next:** ROADMAP phase 2 (modular feed and brief); push and install only when asked.
 
 **New direction (ROADMAP "Direction (2026-12)"):** feed → day plan → log, with outside AI tools (AionUI, Claude Code, Codex) connected through an MCP server. The in-app agent hub is to be removed in a later phase, so don't extend it.
 
@@ -156,6 +164,7 @@ The agent hub is a normal app where anyone defines the agents they need; it is *
 - **Update context** (⌘U, `electron/main/context/agent.ts`)
   - **How:** runs `codex exec -m gpt-5.6-luna` (default) or `claude -p --model claude-haiku-5-5`, inside the vault. Its short prompt points to the vault's `AGENTS.md` and both rules files rather than copying them; it also says to edit `daily-todos.md` one line at a time and never touch the app-owned folders. Claude is limited to file tools; Codex has no flag to disable its shell, so it runs in its `workspace-write` sandbox (writes confined to the vault, no network).
   - **Review:** the vault's text files are snapshotted first, then the user sees a per-file diff and chooses **Keep** (one commit) or **Undo**. Cancel, an error or quitting undoes it too. Undo reverts only the agent's own lines (`context/revert.ts`), so anything written to the same files since survives; a file where that can't be done with certainty is left as is and named in the toast. While a run is going, the app's own background writes wait (calendar-edit adoption, the auto brief, quick capture).
+- **Wrap-up in your own words** (`context/wrapup.ts`): a one-shot question that turns the account into time entries; validated in code, written only after Accept.
 - **One-shot questions** (`electron/main/context/ask.ts`): by default `claude -p --model claude-haiku-5-5 --tools '' --strict-mcp-config`, so the model sees only the prompt text and can't read or change anything; it answers JSON. Settings → `askEngine` can switch them to Codex (`codex exec -m gpt-5.6-luna -s read-only` from an empty temp folder: no writes, no network, but its shell can't be turned off). Used for **Suggest estimates** (Tasks view) and **wishes** (the calendar's Plan panel). Results are shown for approval; nothing is written without a click.
 - **Agents** the user defines run through `agent-hub.ts` and the supervisor under their own permission, with review and approvals as above.
 - **Everything else is deterministic code, not AI:** planning, re-planning, the rest of the Brief screen, sync diff, logging, budgets, routing suggestions.
@@ -187,7 +196,7 @@ electron/main/
                         usage.ts (window limits, budget check, run totals), runner.ts (prompts, handoff packets);
                         engines/ (types, process: spawn+stream+timeout+profile env, claude-cli, codex-cli, ollama, command,
                         models), profiles.ts (account profiles; default = each CLI's own login)
-  context/              agent.ts (Update context run + vault snapshot), session.ts (Update context: snapshot, diff, Keep/Undo),
+  context/              wrapup.ts (the wrap-up in the user's words: prompt, validation), agent.ts (Update context run + vault snapshot), session.ts (Update context: snapshot, diff, Keep/Undo),
                         revert.ts (undo only the agent's lines), brief.ts (daily brief prompt + runner),
                         ask.ts (one-shot Haiku question, no tools, JSON answer: estimates, wishes)
 electron/preload/       window.api.call / onState / onProgress / onBriefProgress
@@ -238,7 +247,7 @@ Data flow: the main process computes `AppState` (vault + calendar + plan + brief
 ## Verify your changes
 
 ```bash
-npm test              # 333 tests (fixed zone, see vitest.config.ts); must stay green (2 skip on a fresh clone without tests/fixtures/)
+npm test              # 338 tests (fixed zone, see vitest.config.ts); must stay green (2 skip on a fresh clone without tests/fixtures/)
 npm run typecheck
 npm run build && npx electron . --remote-debugging-port=9333 &   # runs against .dev-vault
 node scripts/cdp.mjs /tmp/shot.png "document.body.innerText.slice(0,300)"   # screenshot + eval in renderer

@@ -1,5 +1,5 @@
 import type { EventRepeat } from '@shared/api'
-import { LOGGED_PREFIX } from '@shared/feed'
+import { isAppOnlyLog } from '@shared/record'
 import type { Block, CalEvent, CalendarInfo, Preferences, SyncOp, Task } from '@shared/types'
 import { addDays, fmtDuration, parseDate, startOfDay } from '@shared/time'
 
@@ -56,7 +56,7 @@ export function blockOps(
   prefs: Preferences,
   tasks: Task[]
 ): { ops: SyncOp[]; problem?: string } {
-  if (blockId.startsWith(LOGGED_PREFIX)) return { ops: [] }
+  if (isAppOnlyLog(blockId)) return { ops: [] }
   const old = existing && calendars.find((c) => c.id === existing.calendarId)
   if (old && isProtected(old.name, prefs)) return { ops: [], problem: `"${old.name}" is protected; the app never changes it.` }
   const removal = (): SyncOp => ({ op: 'delete', blockId, title: block?.title ?? '', start: block?.start ?? '', end: block?.end ?? '', calendarName: old?.name ?? '', calendarId: existing!.calendarId, eventId: existing!.eventId })
@@ -97,7 +97,7 @@ export function buildSyncDiff(
   const problems: string[] = []
   const ops: SyncOp[] = []
 
-  const desired = blocks.filter((b) => SYNCED_KINDS.has(b.kind) && !b.id.startsWith(LOGGED_PREFIX) && inWindow(b.start))
+  const desired = blocks.filter((b) => SYNCED_KINDS.has(b.kind) && !isAppOnlyLog(b.id) && inWindow(b.start))
   const existing = new Map(events.filter((e) => e.plannerBlockId && inWindow(e.start)).map((e) => [e.plannerBlockId!, e]))
 
   for (const b of desired) {

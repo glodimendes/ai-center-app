@@ -1,4 +1,5 @@
 import { dueEndMs } from '@shared/deadline'
+import { isAppOnlyLog } from '@shared/record'
 import type { AppState } from '@shared/api'
 import type { Block, CalEvent, LogEntry, Pin, Task } from '@shared/types'
 import { diffMin, isoDate, isoWeek, localISO } from '@shared/time'
@@ -78,6 +79,8 @@ export function gridItems(state: AppState, days: string[]): { items: GridItem[];
     const cat = categoryOf(state, b.category)
     const logged = logFor(state, b)
     const tasks = b.chunks.map((c) => taskTitle.get(c.taskId)).filter(Boolean)
+    // Time recorded in the app only reads like a finished task, not like something that takes the slot.
+    const record = Boolean(logged) && isAppOnlyLog(b.id)
     items.push({
       id: b.id,
       start: b.start,
@@ -85,10 +88,11 @@ export function gridItems(state: AppState, days: string[]): { items: GridItem[];
       title: blockTitle(b),
       subtitle: tasks.length ? tasks.join(' · ') : b.kind === 'topup' ? `Reserved for ${cat.label.toLowerCase()} budget` : undefined,
       color: cat.color,
-      look: b.kind === 'container' || b.kind === 'pinned' || isSynced(state, b) ? 'solid' : 'dashed',
+      look: record ? 'record' : b.kind === 'container' || b.kind === 'pinned' || isSynced(state, b) ? 'solid' : 'dashed',
       draggable: b.kind !== 'container' && !logged,
       acceptsTasks: ACCEPTS_TASKS.has(b.kind) && !logged && new Date(b.end).getTime() > Date.now(),
-      dim: Boolean(logged),
+      dim: Boolean(logged) && !record,
+      done: Boolean(logged) && logged!.status !== 'skipped',
       badge: logged ? <span className="text-[10px] text-ok font-semibold">{logged.status === 'skipped' ? 'skip' : '✓'}</span> : undefined
     })
   }

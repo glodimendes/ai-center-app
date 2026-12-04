@@ -73,7 +73,7 @@ export function MonthGrid({ days, month, items, allDay, flags, selectedId, onSel
                 >
                   <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: i.color }} />
                   <span className="text-muted tabular-nums @max-4xl:hidden">{i.start.slice(11, 16)}</span>
-                  <span className="truncate">{i.title}</span>
+                  <span className={cx('truncate', i.done && 'line-through text-muted')}>{i.title}</span>
                 </button>
               ))}
               {total > room && (

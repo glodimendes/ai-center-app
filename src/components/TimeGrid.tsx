@@ -13,10 +13,12 @@ export interface GridItem {
   title: string
   subtitle?: ReactNode
   color: string
-  /** 'solid' = planner block, 'outline' = calendar event, 'dashed' = proposed/unsynced. */
-  look: 'solid' | 'outline' | 'dashed'
+  /** 'solid' = planner block, 'outline' = calendar event, 'dashed' = proposed/unsynced, 'record' = time logged in the app only. */
+  look: 'solid' | 'outline' | 'dashed' | 'record'
   draggable?: boolean
   dim?: boolean
+  /** Logged: struck through, as a finished task. */
+  done?: boolean
   badge?: ReactNode
   /** Tasks dragged from the list may be dropped onto this item (onDropTaskOnBlock). */
   acceptsTasks?: boolean
@@ -356,7 +358,7 @@ export function TimeGrid({ days, items, allDay = [], flags, startHour = 0, endHo
                         className={cx(
                           'absolute rounded-md px-1.5 py-1 overflow-hidden text-[11.5px] leading-tight border',
                           p.draggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
-                          p.look === 'outline' && 'bg-panel',
+                          (p.look === 'outline' || p.look === 'record') && 'bg-panel',
                           p.look === 'dashed' && 'border-dashed',
                           selectedId === p.id && 'ring-2 ring-accent z-10',
                           dropOn === p.id && 'ring-2 ring-accent ring-offset-1 z-20',
@@ -369,13 +371,13 @@ export function TimeGrid({ days, items, allDay = [], flags, startHour = 0, endHo
                           left: `calc(${p.col * width}% + 2px)`,
                           width: `calc(${width}% - 4px)`,
                           transform: dragging && drag.dDay ? `translateX(${drag.dDay * 100 * p.cols}%)` : undefined,
-                          background: p.look === 'outline' ? undefined : p.color + (p.look === 'dashed' ? '1a' : '2e'),
-                          borderColor: p.color + (p.look === 'solid' ? '66' : '99'),
+                          background: p.look === 'outline' || p.look === 'record' ? undefined : p.color + (p.look === 'dashed' ? '1a' : '2e'),
+                          borderColor: p.color + (p.look === 'solid' ? '66' : p.look === 'record' ? '4d' : '99'),
                           borderLeft: `3px solid ${p.color}`
                         }}
                       >
                         <div className="flex items-start gap-1">
-                          <div className="font-medium truncate flex-1">{p.title}</div>
+                          <div className={cx('font-medium truncate flex-1', p.done && 'line-through text-muted')}>{p.title}</div>
                           {p.badge}
                         </div>
                         {p.height > 30 && (

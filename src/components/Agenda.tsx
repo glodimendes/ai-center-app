@@ -49,7 +49,7 @@ export function Agenda({ days, items, allDay, flags, selectedId, onSelect, onOpe
                 <span className="w-24 shrink-0 text-muted tabular-nums">
                   {i.start.slice(11, 16)}–{i.end.slice(11, 16)}
                 </span>
-                <span className="truncate">{i.title}</span>
+                <span className={cx('truncate', i.done && 'line-through text-muted')}>{i.title}</span>
               </button>
             ))}
             {r.due.map((t) => (

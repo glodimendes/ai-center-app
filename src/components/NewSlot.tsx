@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { EventRepeat } from '@shared/api'
 import { NO_AREA, noAreaCategory } from '@shared/categories'
+import type { Timer } from '@shared/record'
 import { addDays, fmtHM, isoDate, minutesOfDay, parseDate, toHM } from '@shared/time'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
@@ -10,11 +11,13 @@ import { Button, Dot, Modal } from './ui'
 export interface SlotDraft {
   start: string
   end: string
+  /** The running timer being stopped: the slot is the time it measured, to be named and logged. */
+  timer?: Timer
 }
 
 const input = 'h-7 px-2 rounded-md border border-line bg-bg text-[12.5px] outline-none focus:border-accent'
 const TYPE_KEY = 'new-slot-type'
-type Kind = 'event' | 'block'
+type Kind = 'event' | 'block' | 'log'
 
 function lastKind(): Kind {
   try {
@@ -26,7 +29,8 @@ function lastKind(): Kind {
 
 /**
  * A new slot on the calendar. An event is a real event of your own; a time block holds tasks and is
- * the app's to manage. Both are written to the calendar as soon as they are made.
+ * the app's to manage. Both are written to the calendar as soon as they are made. A slot that has
+ * passed can instead be logged as time spent, which stays in the app; stopping the timer is that too.
  */
 export function NewSlot({ draft, onClose }: { draft: SlotDraft; onClose: () => void }) {
   const state = useStore((s) => s.state)!
@@ -36,7 +40,11 @@ export function NewSlot({ draft, onClose }: { draft: SlotDraft; onClose: () => v
   const writable = state.calendar.calendars.filter((c) => c.writable && !prefs.protectedCalendars.some((p) => c.name.toLowerCase().startsWith(p.toLowerCase())))
   const eventsPossible = state.calendar.connected && writable.length > 0
 
-  const [kind, setKind] = useState<Kind>(() => (eventsPossible ? lastKind() : 'block'))
+  const timer = draft.timer
+  const past = new Date(draft.end).getTime() <= Date.now()
+  const [kind, setKind] = useState<Kind>(() => (timer || past ? 'log' : eventsPossible ? lastKind() : 'block'))
+  // A timer may run past midnight; a drawn slot never does.
+  const overnight = draft.end.slice(0, 10) > draft.start.slice(0, 10)
   const [day, setDay] = useState(draft.start.slice(0, 10))
   const [lastDay, setLastDay] = useState(draft.start.slice(0, 10))
   const [allDay, setAllDay] = useState(false)
@@ -51,27 +59,28 @@ export function NewSlot({ draft, onClose }: { draft: SlotDraft; onClose: () => v
 
   // time block
   const areas = [...prefs.categories.filter((c) => c.key !== 'other'), noAreaCategory(prefs.categories)]
-  const [area, setArea] = useState(areas[0]?.key ?? NO_AREA)
+  const [area, setArea] = useState(timer ? (areas.some((c) => c.key === timer.category) ? timer.category : NO_AREA) : (areas[0]?.key ?? NO_AREA))
   const cat = areas.find((c) => c.key === area)
   const defaultTitle = (key: string) => {
     if (key === NO_AREA) return ''
     const c = areas.find((x) => x.key === key)
     return c ? (c.containers[0] ?? c.label) : 'Block'
   }
-  const [blockTitle, setBlockTitle] = useState(defaultTitle(area))
-  const [titleEdited, setTitleEdited] = useState(false)
+  const [blockTitle, setBlockTitle] = useState(timer ? timer.title || defaultTitle(area) : defaultTitle(area))
+  const [titleEdited, setTitleEdited] = useState(Boolean(timer?.title))
   const [blockCalendar, setBlockCalendar] = useState('')
-  const [tasks, setTasks] = useState<string[]>([])
+  const [tasks, setTasks] = useState<string[]>(timer?.taskIds ?? [])
   const [fill, setFill] = useState(true)
   const openIds = new Set(state.vault.tasks.filter((t) => !t.done).map((t) => t.id))
   const candidates = state.vault.tasks.filter((t) => !t.done && !t.childIds.some((id) => openIds.has(id)) && (area === NO_AREA || t.category === area))
 
   const whole = kind === 'event' && allDay
-  const timesOk = Boolean(from && to && toHM(to) > toHM(from))
+  const timesOk = Boolean(from && to && ((kind === 'log' && overnight) || toHM(to) > toHM(from)))
   const valid = Boolean(day) && (whole ? lastDay >= day : timesOk) && (kind === 'event' ? Boolean(eventTitle.trim() && calendarId) : true)
 
   const pick = (k: Kind) => {
     setKind(k)
+    if (k === 'log') return
     try {
       localStorage.setItem(TYPE_KEY, k)
     } catch {
@@ -88,6 +97,14 @@ export function NewSlot({ draft, onClose }: { draft: SlotDraft; onClose: () => v
         : { ...base, start: `${day}T${from}:00`, end: `${day}T${to}:00` }
       // The dialog stays when the calendar refuses, so nothing typed is lost.
       if (await act(api.createEvent(event).then(() => true), 'Event added to your calendar')) onClose()
+      return
+    }
+    if (kind === 'log') {
+      const endDay = overnight ? isoDate(addDays(parseDate(day), 1)) : day
+      // Time on a task counts for its area when none was picked.
+      const category = area === NO_AREA ? (state.vault.tasks.find((t) => t.id === tasks[0])?.category ?? area) : area
+      const record = { category, title: blockTitle.trim(), start: `${day}T${from}:00`, end: `${endDay}T${to}:00`, taskIds: tasks }
+      if (await act((timer ? api.timerStop(record) : api.recordTime(record)).then(() => true), 'Time logged')) onClose()
       return
     }
     const blockId = `pin:${Date.now().toString(36)}`
@@ -116,11 +133,13 @@ export function NewSlot({ draft, onClose }: { draft: SlotDraft; onClose: () => v
           void create()
         }}
       >
-        <div className="flex rounded-lg bg-sunken p-0.5">
+        {timer && <div className="text-[15px] font-semibold">Stop the timer</div>}
+        <div className={cx('flex rounded-lg bg-sunken p-0.5', timer && 'hidden')}>
           {(
             [
               ['event', 'Event'],
-              ['block', 'Time block']
+              ['block', 'Time block'],
+              ...(past ? [['log', 'Log time'] as const] : [])
             ] as const
           ).map(([k, label]) => (
             <button
@@ -128,7 +147,7 @@ export function NewSlot({ draft, onClose }: { draft: SlotDraft; onClose: () => v
               key={k}
               disabled={k === 'event' && !eventsPossible}
               onClick={() => pick(k)}
-              title={k === 'event' ? (eventsPossible ? 'A real event in your calendar' : 'Connect a calendar you can write to first') : 'Time set aside for tasks'}
+              title={k === 'log' ? 'What you did, kept in the app' : k === 'block' ? 'Time set aside for tasks' : eventsPossible ? 'A real event in your calendar' : 'Connect a calendar you can write to first'}
               className={cx('flex-1 h-7 rounded-md font-medium disabled:opacity-40', kind === k ? 'bg-panel shadow-sm' : 'text-muted')}
             >
               {label}
@@ -161,7 +180,7 @@ export function NewSlot({ draft, onClose }: { draft: SlotDraft; onClose: () => v
               autoFocus
               className="h-9 px-2 rounded-md border border-line bg-bg text-[14px] outline-none focus:border-accent"
               value={blockTitle}
-              placeholder={area === NO_AREA ? 'e.g. Doctor, Errands, Call' : 'Title'}
+              placeholder={kind === 'log' ? 'What was it?' : area === NO_AREA ? 'e.g. Doctor, Errands, Call' : 'Title'}
               onChange={(e) => {
                 setBlockTitle(e.target.value)
                 setTitleEdited(true)
@@ -179,9 +198,9 @@ export function NewSlot({ draft, onClose }: { draft: SlotDraft; onClose: () => v
             </>
           ) : (
             <>
-              <input type="time" step={900} className={input} value={from} onChange={(e) => setFrom(e.target.value)} />
+              <input type="time" step={kind === 'log' ? 60 : 900} className={input} value={from} onChange={(e) => setFrom(e.target.value)} />
               <span className="text-faint">–</span>
-              <input type="time" step={900} className={input} value={to} onChange={(e) => setTo(e.target.value)} />
+              <input type="time" step={kind === 'log' ? 60 : 900} className={input} value={to} onChange={(e) => setTo(e.target.value)} />
             </>
           )}
           {kind === 'event' && (
@@ -215,7 +234,7 @@ export function NewSlot({ draft, onClose }: { draft: SlotDraft; onClose: () => v
           </>
         ) : (
           <>
-            <label className="flex items-center gap-2">
+            <label className={cx('flex items-center gap-2', kind === 'log' && 'hidden')}>
               <span className="text-muted shrink-0">Calendar</span>
               <select className={cx(input, 'flex-1 min-w-0')} value={blockCalendar} onChange={(e) => setBlockCalendar(e.target.value)}>
                 <option value="">{cat?.calendar ?? 'The area’s calendar'} (this area’s)</option>
@@ -236,7 +255,7 @@ export function NewSlot({ draft, onClose }: { draft: SlotDraft; onClose: () => v
                   const t = state.vault.tasks.find((x) => x.id === e.target.value)
                   if (!t) return
                   setTasks([...tasks, t.id])
-                  if (!titleEdited && area === NO_AREA) setBlockTitle(t.title.replace(/\*\*|`/g, ''))
+                  if (!titleEdited && (area === NO_AREA || kind === 'log')) setBlockTitle(t.title.replace(/\*\*|`/g, ''))
                 }}
               >
                 <option value="">Add a task…</option>
@@ -257,7 +276,7 @@ export function NewSlot({ draft, onClose }: { draft: SlotDraft; onClose: () => v
                 </div>
               ))}
             </div>
-            {!manual && area !== NO_AREA && (
+            {kind === 'block' && !manual && area !== NO_AREA && (
               <label className="flex items-center gap-2">
                 <input type="checkbox" checked={fill} onChange={(e) => setFill(e.target.checked)} /> Fill the rest with {cat?.label ?? 'this area'}’s tasks automatically
               </label>
@@ -266,7 +285,9 @@ export function NewSlot({ draft, onClose }: { draft: SlotDraft; onClose: () => v
         )}
 
         <p className="text-[11px] text-faint">
-          {kind === 'event'
+          {kind === 'log'
+            ? 'Kept in the app: it shows on this calendar as done, not in your other calendars.'
+            : kind === 'event'
             ? 'Written to your calendar now, as your own event.'
             : !state.calendar.connected
               ? 'Kept in the app until a calendar is connected.'
@@ -275,11 +296,18 @@ export function NewSlot({ draft, onClose }: { draft: SlotDraft; onClose: () => v
                 : 'Written to your calendar at the next Sync.'}
         </p>
         <div className="flex gap-2 justify-end">
+          {timer && (
+            <span className="mr-auto">
+              <Button kind="danger" onClick={() => void act(api.timerCancel(), 'Timer discarded').then(onClose)}>
+                Discard
+              </Button>
+            </span>
+          )}
           <Button kind="ghost" onClick={onClose}>
-            Cancel
+            {timer ? 'Keep running' : 'Cancel'}
           </Button>
           <button type="submit" disabled={!valid} className="inline-flex items-center gap-1.5 px-3 h-7 rounded-md text-[12.5px] font-medium bg-accent text-white hover:opacity-90 disabled:opacity-40">
-            Save
+            {kind === 'log' ? 'Log' : 'Save'}
           </button>
         </div>
       </form>

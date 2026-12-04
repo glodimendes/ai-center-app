@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Check, Minus, Pin, PinOff, Plus, Trash2, X } from 'lucide-react'
 import type { Block, LogStatus, Task } from '@shared/types'
+import { isAppOnlyLog } from '@shared/record'
 import { fmtDuration, fmtHM, minutesOfDay } from '@shared/time'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
 import { ACCEPTS_TASKS, REMOVABLE, blockMinutes, blockTitle, eventKey, heldSlots, holdKey, isSynced, logFor, pinFromBlock } from '@/lib/plan'
 import { categoryOf, cx, inlineMd, parseMinutes } from '@/lib/util'
 import { Button, Dot } from './ui'
+import { TimerControl } from './Timer'
 import { EventEditor, EventAvailability } from './block-panel/EventPanel'
 import { PostponeBlock, Duration, AddTask } from './block-panel/BlockTools'
 
@@ -94,6 +96,8 @@ function BlockDetail({ block, onClose }: { block: Block; onClose: () => void }) 
   const [taskState, setTaskState] = useState<Record<string, { done: boolean; remaining: string }>>({})
   const ended = new Date(block.end).getTime() <= Date.now()
   const started = new Date(block.start).getTime() <= Date.now()
+  // Time logged after the fact: the entry is the whole block.
+  const record = Boolean(existing) && isAppOnlyLog(block.id)
 
   useEffect(() => {
     setTaskState(Object.fromEntries(tasks.map(({ task }) => [task.id, { done: task.done, remaining: task.estimateMin ? String(task.estimateMin) : '' }])))
@@ -161,9 +165,11 @@ function BlockDetail({ block, onClose }: { block: Block; onClose: () => void }) 
   const manual = state.settings.planning !== 'auto'
   const removeBlock = async () => {
     const snapshot = block
+    const entry = existing
     const ok = await act(api.removeBlock(block.id).then(() => true))
     if (!ok) return
     onClose()
+    if (record) return useStore.getState().toast('Logged time removed', 'info', { label: 'Undo', run: () => void act(api.logBlock(entry!, pinFromBlock(snapshot, snapshot.start, snapshot.end)), 'Restored') })
     useStore.getState().toast(block.kind === 'container' ? 'Calendar event no longer used for tasks' : manual ? 'Time block removed' : 'Block removed; its time stays free until you re-plan', 'info', {
       label: 'Undo',
       run: () => void act(api.restoreBlock(snapshot), 'Block restored')
@@ -175,7 +181,7 @@ function BlockDetail({ block, onClose }: { block: Block; onClose: () => void }) 
   useEffect(() => {
     if (!removable) return
     const onKey = (e: KeyboardEvent) => {
-      if ((e.key !== 'Delete' && e.key !== 'Backspace') || e.metaKey || e.ctrlKey || e.altKey) return
+      if ((e.key !== 'Delete' && e.key !== 'Backspace') || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('[data-modal]')) return
       const el = document.activeElement as HTMLElement | null
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return
       e.preventDefault()
@@ -196,7 +202,7 @@ function BlockDetail({ block, onClose }: { block: Block; onClose: () => void }) 
       <div className="flex items-center gap-2 text-[11.5px] text-muted">
         <Dot color={cat.color} /> {cat.label}
         <span>·</span>
-        <span>{block.calendarName}</span>
+        <span>{record ? 'Logged time' : block.calendarName}</span>
       </div>
       <div className="text-[15px] font-semibold mt-1">{blockTitle(block)}</div>
       <div className="text-muted text-[12px] mt-0.5">
@@ -207,10 +213,11 @@ function BlockDetail({ block, onClose }: { block: Block; onClose: () => void }) 
         {block.kind === 'container' && 'Existing calendar block, filled by the planner'}
         {block.kind === 'proposed' && (isSynced(state, block) ? 'Planned · synced to calendar' : 'Planned · not yet synced')}
         {block.kind === 'topup' && 'Reserved to reach the weekly budget'}
-        {block.kind === 'pinned' && (manual ? `Time block${state.calendar.connected ? (isSynced(state, block) ? ' · in your calendar' : ' · not in your calendar yet') : ''}` : block.fill ? `Your block: stays where you put it, filled with ${cat.label} tasks` : 'Pinned: stays where you put it')}
+        {record && 'Kept in the app, not in your other calendars'}
+        {block.kind === 'pinned' && !record && (manual ? `Time block${state.calendar.connected ? (isSynced(state, block) ? ' · in your calendar' : ' · not in your calendar yet') : ''}` : block.fill ? `Your block: stays where you put it, filled with ${cat.label} tasks` : 'Pinned: stays where you put it')}
       </div>
 
-      {block.kind !== 'container' && (
+      {block.kind !== 'container' && !record && (
         <div className="mt-3 flex items-center gap-2">
           {!manual && (
             <Button onClick={togglePin}>
@@ -218,6 +225,11 @@ function BlockDetail({ block, onClose }: { block: Block; onClose: () => void }) 
             </Button>
           )}
           {!existing && !ended && <Duration block={block} />}
+        </div>
+      )}
+      {started && !ended && !record && (
+        <div className="mt-3">
+          <TimerControl init={{ title: blockTitle(block), category: block.category, taskIds: tasks.filter((t) => !t.task.done).map((t) => t.task.id) }} />
         </div>
       )}
       {!existing && !ended && tasks.some(({ task }) => !task.done) && <PostponeBlock block={block} />}
@@ -238,7 +250,7 @@ function BlockDetail({ block, onClose }: { block: Block; onClose: () => void }) 
                   </button>
                   <div className="flex-1 min-w-0">
                     <div className={cx('text-[12.5px] [overflow-wrap:anywhere]', st.done && 'line-through text-muted')} dangerouslySetInnerHTML={{ __html: inlineMd(task.title) }} />
-                    <div className="text-[11px] text-faint">{fmtDuration(chunk.minutes)} planned here</div>
+                    {!record && <div className="text-[11px] text-faint">{fmtDuration(chunk.minutes)} planned here</div>}
                     {!st.done && started && (
                       <label className="flex items-center gap-1.5 mt-1 text-[11px] text-muted">
                         Still needs
@@ -267,10 +279,12 @@ function BlockDetail({ block, onClose }: { block: Block; onClose: () => void }) 
       {removable && (
         <section className="mt-5">
           <Button kind="danger" onClick={removeBlock} title="Delete / Backspace">
-            <Trash2 size={13} /> Remove block
+            <Trash2 size={13} /> {record ? 'Remove entry' : 'Remove block'}
           </Button>
           <p className="mt-1.5 text-[11px] text-faint">
-            {block.kind === 'container'
+            {record
+              ? 'Removes this logged time. Its tasks stay as they are.'
+              : block.kind === 'container'
               ? 'Stop using this calendar event for tasks (the event itself stays).'
               : manual
                 ? 'Removes the block, from your calendar too. Its tasks stay open.'
@@ -334,7 +348,7 @@ function BlockDetail({ block, onClose }: { block: Block; onClose: () => void }) 
           <Button kind="primary" onClick={save}>
             {existing ? 'Update log' : 'Save log'}
           </Button>
-          {existing && (
+          {existing && !record && (
             <Button kind="ghost" onClick={() => act(api.unlog(block.id, block.start), 'Log removed')}>
               Remove log
             </Button>
