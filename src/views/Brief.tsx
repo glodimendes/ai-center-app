@@ -1,4 +1,5 @@
 import { NO_AREA } from '@shared/categories'
+import { dueDay, isOverdue } from '@shared/deadline'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { AlertTriangle, Inbox, Loader2, Mail, Plus, RefreshCw, Sparkles } from 'lucide-react'
 import type { BriefData } from '@shared/types'
@@ -51,10 +52,10 @@ export function Brief() {
   const weekEnd = isoDate(addDays(new Date(), 7))
   const open = s.vault.tasks.filter((t) => !t.done && t.due && !t.dueFromParent)
   const staleCutoff = isoDate(addDays(new Date(), -s.vault.preferences.staleOverdueDays))
-  const staleIds = new Set(open.filter((t) => t.due! < staleCutoff).map((t) => t.id))
-  const overdue = open.filter((t) => t.due! < today && !staleIds.has(t.id))
-  const dueToday = open.filter((t) => t.due === today)
-  const dueWeek = open.filter((t) => t.due! > today && t.due! <= weekEnd)
+  const staleIds = new Set(open.filter((t) => dueDay(t) < staleCutoff).map((t) => t.id))
+  const overdue = open.filter((t) => isOverdue(t) && !staleIds.has(t.id))
+  const dueToday = open.filter((t) => dueDay(t) === today && !isOverdue(t))
+  const dueWeek = open.filter((t) => dueDay(t) > today && dueDay(t) <= weekEnd)
 
   const codex = (name: RegExp) => brief?.codex?.sections.find((x) => name.test(x.title))
   const attention = codex(/email|attention/i)

@@ -11,7 +11,9 @@ import { AGENT_OUTPUT_DIR, BRIEF_PROMPT_FILE, CONTEXT_DIR, DECISIONS_DIR, INBOX_
 import { DEFAULT_PREFERENCES, parsePreferences, serializePreferences } from './preferences'
 import { parseResult, patchResult, serializeResult } from './results'
 import { hasNaiveTimes, parseWeekly, serializeWeekly } from './weekly'
-import { legacyToUtc, toWall, type ZoneHistory } from '@shared/zones'
+import { currentZone, legacyToUtc, toWall, type ZoneHistory } from '@shared/zones'
+import { deadlineEnd, isZone } from '@shared/deadline'
+import { editTokens, parseTokens } from './tokens'
 import { VaultGit } from './git'
 
 const DOC_GROUPS: [string, string][] = [
@@ -34,6 +36,8 @@ export class VaultService {
   onExternalChange: (relPath: string) => void = () => {}
   /** What the app itself last wrote per file: the watcher event that write causes is not news. */
   private ownWrites = new Map<string, string>()
+  /** Settings: the zone for deadlines that name none. While set, deadlines the app writes record theirs. */
+  deadlineZone: () => string | undefined = () => undefined
   readonly git: VaultGit
 
   constructor(
@@ -89,6 +93,11 @@ export class VaultService {
     const todos = this.read(TODOS_FILE)
     if (todos === null) errors.push(`${TODOS_FILE} not found.`)
     const { tasks, sections } = todos ? parseTasks(todos, TODOS_FILE, prefs.categories, today) : { tasks: [], sections: [] }
+    const fallback = this.deadlineZone()
+    for (const t of tasks) {
+      const zone = t.dueZone ?? fallback
+      if (t.due && zone && isZone(zone)) t.dueEnd = deadlineEnd(t.due, zone)
+    }
     const inboxText = this.read(INBOX_FILE)
     return {
       vaultPath: this.root,
@@ -159,13 +168,28 @@ export class VaultService {
   }
 
   // --- tasks ---------------------------------------------------------------
+  /** A new deadline records the zone it was made in. */
+  private zoned(body: string): string {
+    const t = parseTokens(body, new Date())
+    return this.deadlineZone() && t.due && !t.dueZone ? editTokens(body, { dueZone: currentZone() }, new Date()) : body
+  }
+
   patchTask(taskId: string, patch: TaskPatch, label: string) {
     const prefs = this.preferences
-    this.update(TODOS_FILE, (t) => patchTask(t, TODOS_FILE, taskId, patch, prefs.categories, new Date()), label)
+    this.update(
+      TODOS_FILE,
+      (text) => {
+        const task = parseTasks(text, TODOS_FILE, prefs.categories, new Date()).tasks.find((t) => t.id === taskId)
+        // Moving an existing deadline keeps its zone; giving a line its first one records the current zone.
+        const fresh = this.deadlineZone() && patch.due && patch.dueZone === undefined && task && (!task.due || task.dueFromParent)
+        return patchTask(text, TODOS_FILE, taskId, fresh ? { ...patch, dueZone: currentZone() } : patch, prefs.categories, new Date())
+      },
+      label
+    )
   }
 
   addTask(section: string[], body: string) {
-    this.update(TODOS_FILE, (t) => insertTask(t, section, body), `add "${body}"`)
+    this.update(TODOS_FILE, (t) => insertTask(t, section, this.zoned(body)), `add "${body}"`)
   }
 
   indentTask(taskId: string, dir: 'in' | 'out', title: string) {
@@ -180,7 +204,7 @@ export class VaultService {
 
   addSubtask(parentId: string, body: string, parentTitle: string) {
     const prefs = this.preferences
-    this.update(TODOS_FILE, (t) => addSubtask(t, TODOS_FILE, parentId, body, prefs.categories, new Date()), `add "${body}" under "${parentTitle}"`)
+    this.update(TODOS_FILE, (t) => addSubtask(t, TODOS_FILE, parentId, this.zoned(body), prefs.categories, new Date()), `add "${body}" under "${parentTitle}"`)
   }
 
   deleteTask(taskId: string, title: string) {

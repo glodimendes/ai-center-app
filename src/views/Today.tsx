@@ -1,3 +1,4 @@
+import { isOverdue } from '@shared/deadline'
 import { useMemo, useState } from 'react'
 import { SORTS } from '@/lib/taskSort'
 import { AlertTriangle, ChevronLeft, ChevronRight, CloudUpload, ListChecks, Moon, RefreshCw, SlidersHorizontal } from 'lucide-react'
@@ -249,7 +250,7 @@ const SHOW: { key: string; label: string; test: (t: Task, s: AppState) => boolea
   { key: 'all', label: 'All open', test: () => true },
   { key: 'planned', label: 'Planned', test: (t, s) => Boolean(s.plan.taskFinish[t.id]) },
   { key: 'unplanned', label: 'Not planned', test: (t, s) => !s.plan.taskFinish[t.id] },
-  { key: 'overdue', label: 'Overdue', test: (t) => Boolean(t.due && t.due < isoDate(new Date())) },
+  { key: 'overdue', label: 'Overdue', test: (t) => isOverdue(t) },
   { key: 'due', label: 'With deadline', test: (t) => Boolean(t.due) },
   { key: 'noest', label: 'No estimate', test: (t) => !t.estimateMin },
   { key: 'high', label: 'High or urgent', test: (t) => t.priority === 'high' || t.priority === 'urgent' },

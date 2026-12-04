@@ -13,6 +13,10 @@ export interface Task {
   category: string
   estimateMin?: number
   due?: string
+  /** The zone the deadline ends in (`tz:` on the line); without one the default from Settings applies. */
+  dueZone?: string
+  /** When it ends on this computer's clock, if its zone makes that other than midnight (shared/deadline.ts). */
+  dueEnd?: string
   /** Original deadline style so edits keep the user's phrasing. */
   dueStyle?: 'iso' | 'by-slash' | 'by-dot'
   priority: Priority
@@ -37,6 +41,8 @@ export interface TaskPatch {
   title?: string
   estimateMin?: number | null
   due?: string | null
+  /** null: drop the line's own zone and follow the default. */
+  dueZone?: string | null
   priority?: Priority
   timing?: Timing | null
   repeat?: string | null
@@ -369,6 +375,8 @@ export interface Settings {
   profiles?: import('./agents').AccountProfile[]
   /** Data sources agents may read (Settings → Data sources). */
   sources?: import('./agents').SourceDef[]
+  /** The zone deadlines without a `tz:` end in; unset: wherever the computer is. */
+  deadlineZone?: string
   /** Named zones for the hour columns on Today and Week, the usual one included (at most three). */
   zones?: import('./zones').NamedZone[]
   /** Calendars hidden from Today/Week/Brief (display only). */

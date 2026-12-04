@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Check, ChevronDown, ChevronRight, FileText, Inbox, Plus, X } from 'lucide-react'
 import { defaultSection, type Proposal, type ResultItem } from '@shared/feed'
 import type { Task } from '@shared/types'
-import { isoDate } from '@shared/time'
+import { dueDay, endClock, isOverdue } from '@shared/deadline'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
 import { Markdown } from '@/lib/markdown'
@@ -147,7 +147,7 @@ export function Feed({ due }: { due: Task[] }) {
           <div className="flex items-center gap-2 text-[13px]">
             <Dot color={categoryOf(s, t.category).color} />
             <button onClick={() => go('tasks')} className="flex-1 min-w-0 truncate text-left" dangerouslySetInnerHTML={{ __html: inlineMd(t.title) }} />
-            <span className={cx('text-[10.5px] whitespace-nowrap', t.due! < isoDate(new Date()) ? 'text-danger' : 'text-faint')}>{relDay(t.due!)}</span>
+            <span className={cx('text-[10.5px] whitespace-nowrap', isOverdue(t) ? 'text-danger' : 'text-faint')}>{`${relDay(dueDay(t))} ${endClock(t)}`.trim()}</span>
             <Button onClick={() => act(api.completeTask(t.id))}>
               <Check size={12} /> Done
             </Button>
@@ -161,7 +161,7 @@ export function Feed({ due }: { due: Task[] }) {
           <div className="flex items-center gap-2 text-[13px]">
             <Dot color={categoryOf(s, t.category).color} />
             <span className="flex-1 truncate" dangerouslySetInnerHTML={{ __html: inlineMd(t.title) }} />
-            <span className="text-[10.5px] text-faint truncate">{t.due ? relDay(t.due) : t.section.at(-1)}</span>
+            <span className="text-[10.5px] text-faint truncate">{t.due ? relDay(dueDay(t)) : t.section.at(-1)}</span>
             <Button kind="ghost" onClick={() => act(api.acknowledgeTasks([t.id]))}>
               Keep
             </Button>

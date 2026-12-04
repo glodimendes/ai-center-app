@@ -1,3 +1,4 @@
+import { dueEndMs } from '@shared/deadline'
 import type { AppState } from '@shared/api'
 import type { Block, CalEvent, LogEntry, Pin, Task } from '@shared/types'
 import { diffMin, isoWeek, localISO } from '@shared/time'
@@ -142,7 +143,7 @@ export function projection(state: AppState, tasks: Task[]) {
       continue
     }
     if (!finish || f > finish) finish = f
-    if (t.due && f.slice(0, 10) > t.due) late++
+    if (t.due && new Date(f).getTime() > dueEndMs(t)) late++
   }
   return { finish, late, unplanned, open: leaves.length }
 }

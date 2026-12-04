@@ -124,6 +124,7 @@ export class Controller implements Api {
     this.vault = new VaultService(this.settings.vaultPath, () => this.settings.autoCommit, () => this.push())
     if (chosen) this.setupAdded = this.addMissingFramework()
     this.loadSeenTasks()
+    this.vault.deadlineZone = () => this.settings.deadlineZone || undefined
     this.vault.onExternalChange = (p) => this.agents?.fileChanged(p)
     this.vault.onOwnTaskIds = (ids) => {
       if (!ids.length || !this.seenTasks) return
@@ -713,6 +714,8 @@ export class Controller implements Api {
     const googleChanged = next.googleClientId !== this.settings.googleClientId || next.googleClientSecret !== this.settings.googleClientSecret
     this.settings = next
     saveSettings(next)
+    // Deadlines moved, so the plan is built again.
+    if ('deadlineZone' in patch) this.forceFull = true
     if (vaultChanged) {
       this.lastPlan = null
       this.openVault(true)

@@ -95,6 +95,7 @@ export function parseTasks(
       estimateMin: tokens.estimateMin,
       due: inheritDue ? parent!.due : tokens.due,
       dueStyle: tokens.dueStyle,
+      dueZone: inheritDue ? parent!.dueZone : tokens.dueZone,
       priority: tokens.priority ?? 'medium',
       timing: inheritTiming ? parent!.timing : tokens.timing,
       repeat: tokens.repeat,

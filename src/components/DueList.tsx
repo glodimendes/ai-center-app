@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Check, ChevronDown, ChevronRight } from 'lucide-react'
 import type { Task } from '@shared/types'
+import { dueDay, dueText, endClock, isOverdue } from '@shared/deadline'
 import { addDays, isoDate, parseDate } from '@shared/time'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
@@ -15,9 +16,9 @@ const lateLabel = (n: number) => (n === 1 ? 'yesterday' : n < 14 ? `${n} days la
 export function DueList({ tasks }: { tasks: Task[] }) {
   const today = isoDate(new Date())
   const [showAllLate, setShowAllLate] = useState(false)
-  const late = tasks.filter((t) => t.due! < today).sort((a, b) => a.due!.localeCompare(b.due!))
+  const late = tasks.filter((t) => isOverdue(t)).sort((a, b) => dueDay(a).localeCompare(dueDay(b)))
   const upcoming = new Map<string, Task[]>()
-  for (const t of tasks.filter((t) => t.due! >= today).sort((a, b) => a.due!.localeCompare(b.due!))) upcoming.set(t.due!, [...(upcoming.get(t.due!) ?? []), t])
+  for (const t of tasks.filter((t) => !isOverdue(t)).sort((a, b) => dueDay(a).localeCompare(dueDay(b)))) upcoming.set(dueDay(t), [...(upcoming.get(dueDay(t)) ?? []), t])
   if (!tasks.length) return <p className="text-[12.5px] text-faint">Nothing due. Enjoy the quiet.</p>
   const lateShown = showAllLate ? late : late.slice(0, 5)
 
@@ -61,7 +62,8 @@ function Group({ title, sub, count, tone, children }: { title: string; sub?: str
 
 function Row({ task, today }: { task: Task; today: string }) {
   const s = useStore((st) => st.state)!
-  const n = task.due! < today ? daysLate(task.due!, today) : 0
+  const late = isOverdue(task)
+  const n = late ? daysLate(dueDay(task), today) : 0
   const tomorrow = isoDate(addDays(parseDate(today), 1))
   return (
     <div className="group flex items-center gap-3 px-3 py-2 hover:bg-sunken/50">
@@ -96,8 +98,8 @@ function Row({ task, today }: { task: Task; today: string }) {
             />
           </label>
         </span>
-        <span className={cx('text-[11.5px] whitespace-nowrap px-2 h-5 rounded-full grid place-items-center', n ? 'bg-danger/10 text-danger' : 'text-faint')} title={`Due ${task.due}`}>
-          {n ? `${lateLabel(n)} · ${fmtDay(task.due!)}` : ''}
+        <span className={cx('text-[11.5px] whitespace-nowrap px-2 h-5 rounded-full grid place-items-center', late ? 'bg-danger/10 text-danger' : 'text-faint')} title={`Due ${dueText(task)}`}>
+          {!late ? endClock(task) : n ? `${lateLabel(n)} · ${fmtDay(dueDay(task))}` : `ended ${endClock(task)}`}
         </span>
       </div>
     </div>

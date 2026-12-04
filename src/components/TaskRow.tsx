@@ -1,3 +1,6 @@
+import { dueDay, dueEndMs, dueText, endClock, isOverdue } from '@shared/deadline'
+import { currentZone } from '@shared/zones'
+import { ZoneSelect } from '@/components/ZoneSelect'
 import { useEffect, useState } from 'react'
 import { ArrowDown, ArrowUp, Calendar, Check, IndentDecrease, IndentIncrease, ListPlus, Clock, Flag, GripVertical, MoveHorizontal, Repeat, Trash2, Zap } from 'lucide-react'
 import type { Priority, Task } from '@shared/types'
@@ -41,13 +44,16 @@ export function TaskRow({
   const finish = state.plan.taskFinish[task.id]
   const firstBlock = state.plan.blocks.find((b) => b.chunks.some((c) => c.taskId === task.id) && new Date(b.end) > new Date())
   const atRisk = state.plan.warnings.some((w) => w.taskId === task.id && w.kind === 'deadline')
-  const late = Boolean(finish && task.due && finish.slice(0, 10) > task.due)
+  const late = Boolean(finish && task.due && new Date(finish).getTime() > dueEndMs(task))
   const habitDone = task.perWeek ? (state.vault.weeks[isoWeek(new Date())]?.log ?? []).filter((l) => l.status !== 'skipped' && (l.taskIds ?? []).includes(task.id)).length : 0
   const habitMet = Boolean(task.perWeek && habitDone >= task.perWeek)
-  const overdue = task.due && task.due < isoDate(new Date())
+  const overdue = isOverdue(task)
+  // Chosen in the date popover; it goes with the next date picked there.
+  const [zone, setZone] = useState<string>()
+  const pickDue = (due: string) => patch(zone ? { due, dueZone: zone } : { due })
   // Lists with the section line (Today, Alerts) are narrow: the title gets the room, metadata shrinks.
   const compact = Boolean(showSection)
-  const overdueDays = overdue ? Math.round((new Date(isoDate(new Date()) + 'T00:00:00').getTime() - new Date(task.due + 'T00:00:00').getTime()) / 86_400_000) : 0
+  const overdueDays = overdue ? Math.round((new Date(isoDate(new Date()) + 'T00:00:00').getTime() - new Date(dueDay(task) + 'T00:00:00').getTime()) / 86_400_000) : 0
   const postponed = !task.done && task.postponed && task.postponed > isoDate(new Date()) ? task.postponed : null
 
   const patch = (p: Parameters<typeof api.patchTask>[1]) => act(api.patchTask(task.id, p))
@@ -211,9 +217,9 @@ export function TaskRow({
           <button
             onClick={() => setPop(pop === 'due' ? null : 'due')}
             className={cx('h-5 px-0.5 text-[10.5px] whitespace-nowrap', overdue && !task.done ? 'text-danger font-semibold' : atRisk ? 'text-warn' : 'text-faint')}
-            title={`${overdue ? `Overdue since ${task.due}` : `Due ${task.due}${atRisk ? ' (at risk: the plan finishes after it)' : ''}`}${task.dueFromParent ? ', from the parent task' : ''}`}
+            title={`${overdue ? `Overdue since ${dueText(task)}` : `Due ${dueText(task)}${atRisk ? ' (at risk: the plan finishes after it)' : ''}`}${task.dueFromParent ? ', from the parent task' : ''}`}
           >
-            {overdue && !task.done ? `${overdueDays}d` : relDay(task.due!)}
+            {overdue && !task.done ? (overdueDays ? `${overdueDays}d` : 'late') : relDay(dueDay(task))}
           </button>
         ) : (
           <button
@@ -222,10 +228,10 @@ export function TaskRow({
               'flex items-center gap-1 px-1.5 h-5 rounded text-[11px] whitespace-nowrap',
               task.due ? (overdue && !task.done ? 'bg-danger/10 text-danger' : atRisk ? 'bg-warn-soft text-warn' : 'bg-sunken text-muted') : 'text-faint hidden group-hover:flex'
             )}
-            title={`${atRisk ? 'At risk: the plan finishes after this deadline' : 'Deadline'}${task.dueFromParent ? ' (from the parent task; pick a date to give this one its own)' : ''}`}
+            title={`${atRisk ? 'At risk: the plan finishes after this deadline' : 'Deadline'}${task.dueEnd ? ` ${dueText(task)}` : ''}${task.dueFromParent ? ' (from the parent task; pick a date to give this one its own)' : ''}`}
           >
             <Calendar size={11} className={task.dueFromParent ? 'opacity-50' : undefined} />
-            {task.due ? relDay(task.due) : 'Due'}
+            {task.due ? `${relDay(dueDay(task))} ${endClock(task)}`.trim() : 'Due'}
           </button>
         )}
         {pop === 'due' && (
@@ -234,16 +240,29 @@ export function TaskRow({
               type="date"
               autoFocus
               defaultValue={task.due}
-              onChange={(e) => e.target.value && (patch({ due: e.target.value }), setPop(null))}
+              onChange={(e) => e.target.value && (pickDue(e.target.value), setPop(null))}
               className="w-full px-2 h-7 rounded border border-line bg-bg text-[12px]"
             />
+            {(state.settings.deadlineZone || task.dueZone) && (
+              <label className="block mt-2 text-[11px] text-faint">
+                Ends at midnight in
+                <ZoneSelect
+                  className="w-full mt-0.5"
+                  value={zone ?? task.dueZone ?? (task.due && !task.dueFromParent ? (state.settings.deadlineZone ?? currentZone()) : currentZone())}
+                  onChange={(v) => {
+                    setZone(v)
+                    if (task.due && !task.dueFromParent) void patch({ dueZone: v })
+                  }}
+                />
+              </label>
+            )}
             <div className="flex gap-1 mt-2">
               {[0, 1, 7].map((d) => {
                 const date = new Date()
                 date.setDate(date.getDate() + d)
                 const iso = isoDate(date)
                 return (
-                  <button key={d} onClick={() => (patch({ due: iso }), setPop(null))} className="flex-1 h-6 rounded border border-line text-[11px] hover:bg-sunken">
+                  <button key={d} onClick={() => (pickDue(iso), setPop(null))} className="flex-1 h-6 rounded border border-line text-[11px] hover:bg-sunken">
                     {d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : '+1 week'}
                   </button>
                 )

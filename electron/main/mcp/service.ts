@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { NO_AREA } from '@shared/categories'
+import { dueDay, isOverdue } from '@shared/deadline'
 import { LOGGED_PREFIX, type FeedState, type Proposal, type ResultStatus } from '@shared/feed'
 import { PRIORITIES_FILE, PROJECTS_DIR, PROTOCOL_FILE, START_FILE } from '@shared/paths'
 import { fmtDuration, isoDate, localISO } from '@shared/time'
@@ -157,13 +158,14 @@ export class FeedService {
     const hidden = new Set(s.settings.hiddenCalendars ?? [])
     const byId = new Map(s.vault.tasks.map((t) => [t.id, t]))
     const open = s.vault.tasks.filter((t) => !t.done && t.due && !t.dueFromParent)
-    const brief = (t: (typeof open)[number]) => ({ id: t.id, title: t.title, heading: t.section.join(' › '), due: t.due })
+    const brief = (t: (typeof open)[number]) => ({ id: t.id, title: t.title, heading: t.section.join(' › '), due: t.due, dueZone: t.dueZone, endsHere: t.dueEnd })
+    const late = (t: (typeof open)[number]) => dueDay(t) < date || (date === isoDate(new Date()) && isOverdue(t))
     return {
       date,
       events: s.events.filter((e) => !hidden.has(e.calendarName) && !e.plannerBlockId && e.start.slice(0, 10) === date).map((e) => ({ title: e.title, start: e.start, end: e.end, allDay: e.allDay, calendar: e.calendarName })),
       blocks: s.plan.blocks.filter((b) => b.start.slice(0, 10) === date).map((b) => ({ title: b.title, kind: b.kind, start: b.start, end: b.end, tasks: b.chunks.map((c) => byId.get(c.taskId)?.title ?? c.taskId) })),
-      overdue: open.filter((t) => t.due! < date).map(brief),
-      due: open.filter((t) => t.due === date).map(brief)
+      overdue: open.filter(late).map(brief),
+      due: open.filter((t) => dueDay(t) === date && !late(t)).map(brief)
     }
   }
 

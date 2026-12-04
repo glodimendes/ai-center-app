@@ -3,8 +3,7 @@ import { cityOf, currentZone, MAX_ZONES, sameZone, type NamedZone } from '@share
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
 import { Button } from '@/components/ui'
-
-const ZONES = Intl.supportedValuesOf('timeZone')
+import { ZoneSelect } from '@/components/ZoneSelect'
 
 /** The current zone, and the one-off conversion of times written before zones were stored. */
 export function TimeZoneSettings() {
@@ -30,14 +29,7 @@ export function TimeZoneSettings() {
     const free = ['Europe/London', 'America/New_York', 'Asia/Tokyo', 'UTC'].find((c) => !list.some((z) => sameZone(z.zone, c)))!
     saveZones([...list, { zone: free, label: '' }])
   }
-  const select = (value: string, onChange: (v: string) => void) => (
-    <select value={value} onChange={(e) => onChange(e.target.value)} className="h-7 rounded-md border border-line bg-panel text-[12px] px-1">
-      {/* The system's list uses some old names (Asia/Calcutta): a saved zone missing from it must still show as itself. */}
-      {(ZONES.includes(value) ? ZONES : [value, ...ZONES]).map((z) => (
-        <option key={z}>{z}</option>
-      ))}
-    </select>
-  )
+  const select = (value: string, onChange: (v: string) => void) => <ZoneSelect value={value} onChange={onChange} />
   return (
     <div className="text-[12.5px]">
       <div className="flex flex-wrap items-center gap-2">
@@ -59,6 +51,11 @@ export function TimeZoneSettings() {
           Add a time zone
         </Button>
       )}
+      <div className="flex flex-wrap items-center gap-2 mt-4">
+        Deadlines without a zone end at midnight in
+        <ZoneSelect value={settings.deadlineZone ?? ''} empty="wherever this computer is" onChange={(deadlineZone) => void act(api.saveSettings({ deadlineZone }))} />
+      </div>
+      <p className="text-muted mt-1">With a zone chosen here, each new deadline records the zone you are in (or the one you pick in its date menu) as `tz:` on the task line.</p>
       {naive ? (
         <div className="mt-3">
           <p className="text-warn mb-2">Some weekly files hold times without a zone. Say where they were written, once; until then they are read as this computer's zone.</p>

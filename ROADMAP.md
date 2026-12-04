@@ -20,6 +20,8 @@ AI Center becomes **feed → day plan → log**, plus **one MCP server** that ev
 3. **Logging and planner:** blocks and logs without a task; timer; free-text wrap-up; schedule prompts as validated plan edits (extends `scheduler/wish.ts`); weekly structure suggestions; auto-placement as a setting (default decided when this phase starts).
 4. **Remove the hub:** keep `engines/` and profiles for the planner's own one-shot AI; delete the rest.
 
+**Progress (2026-12-03):** phase 1 done. Added along the way: time zones (UTC storage, labelled hour columns, deadlines that end in a zone). Still open there: planned trips (each date has one zone; a travel date takes the arrival zone) and entering times in another zone. A leaner Home is done; its "Now / next" strip comes with phase 3.
+
 **Later:** an embedded AionUI tab with "Ask an agent about this" on tasks, feed items and blocks; phone capture; a prep note linked to a calendar event.
 
 ## Open-source readiness: what is left

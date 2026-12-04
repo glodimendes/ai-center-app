@@ -3,6 +3,7 @@ import { WEEKDAYS, addDays, atMinutes, isoDate, isoWeek, localISO, startOfDay, t
 import { earliestFor } from '@shared/repeat'
 import { baseTaskId, expandHabits } from './habits'
 import { NO_AREA, noAreaCategory } from '@shared/categories'
+import { dueDay, dueEndMs, dueText } from '@shared/deadline'
 
 // Deterministic Motion-style planner. Pure: same input, same plan.
 //
@@ -460,7 +461,7 @@ export function plan(input: PlanInput): Plan {
 
   // --- tasks ------------------------------------------------------------------
   const order = new Map(tasks.map((t, i) => [t.id, i]))
-  const daysOverdue = (t: Task) => (t.due ? Math.round((today.getTime() - new Date(t.due + 'T00:00:00').getTime()) / DAY) : -Infinity)
+  const daysOverdue = (t: Task) => (t.due ? Math.round((today.getTime() - new Date(dueDay(t) + 'T00:00:00').getTime()) / DAY) : -Infinity)
   const isStale = (t: Task) => daysOverdue(t) > prefs.staleOverdueDays
   const st = prefs.strategy
   // Guarded: due within N days (or recently overdue) → first, earliest deadline first, may exceed grid hours.
@@ -485,7 +486,7 @@ export function plan(input: PlanInput): Plan {
     .sort(
       (a, b) =>
         group(a) - group(b) ||
-        (group(a) === 0 ? a.due!.localeCompare(b.due!) : 0) ||
+        (group(a) === 0 ? dueEndMs(a) - dueEndMs(b) : 0) ||
         ranked(b) - ranked(a) ||
         (shuffle ? seeded(a.id) - seeded(b.id) : 0) ||
         order.get(a.id)! - order.get(b.id)!
@@ -498,7 +499,7 @@ export function plan(input: PlanInput): Plan {
     const from = earliestOf(t)
     const usable = days.filter((d) => dayWindow(d, c.window) && (quota(c, d) ?? 1) > 0 && (!from || isoDate(d) >= from))
     if (t.due) {
-      const last = isoDate(new Date(new Date(t.due + 'T00:00:00').getTime() - prefs.deadlineSlackDays * DAY))
+      const last = isoDate(new Date(new Date(dueDay(t) + 'T00:00:00').getTime() - prefs.deadlineSlackDays * DAY))
       const until = usable.filter((d) => isoDate(d) <= last)
       return until.length ? until : usable.slice(0, 1)
     }
@@ -587,14 +588,14 @@ export function plan(input: PlanInput): Plan {
       warnings.push({ kind: 'unscheduled', taskId: t.id, category: c.key, detail, message: `“${t.title}” doesn't fit in the next ${prefs.horizonDays} days (${rem} min left).` })
     }
     if (isStale(t)) {
-      const detail = `${daysOverdue(t)} days overdue (due ${t.due}), so it's planned last. Reschedule or drop it?`
+      const detail = `${daysOverdue(t)} days overdue (due ${dueText(t)}), so it's planned last. Reschedule or drop it?`
       warnings.push({ kind: 'stale', taskId: t.id, category: c.key, detail, message: `“${t.title}” is ${daysOverdue(t)} days overdue: planned last. Reschedule or drop it?` })
     } else if (t.due) {
-      const dueEnd = new Date(t.due + 'T00:00:00').getTime() + DAY
+      const dueEnd = dueEndMs(t)
       const base = { kind: 'deadline' as const, taskId: t.id, category: c.key }
-      if (dueEnd <= nowMs) warnings.push({ ...base, level: 'overdue', detail: `Overdue since ${t.due}.`, message: `“${t.title}” is overdue (due ${t.due}).` })
+      if (dueEnd <= nowMs) warnings.push({ ...base, level: 'overdue', detail: `Overdue since ${dueText(t)}.`, message: `“${t.title}” is overdue (due ${dueText(t)}).` })
       else if (rem > 0 || (taskFinish[t.id] ?? 0) > dueEnd)
-        warnings.push({ ...base, level: 'risk', detail: `The plan doesn't finish it before its deadline (${t.due}).`, message: `“${t.title}” won't be done before its deadline (${t.due}).` })
+        warnings.push({ ...base, level: 'risk', detail: `The plan doesn't finish it before its deadline (${dueText(t)}).`, message: `“${t.title}” won't be done before its deadline (${dueText(t)}).` })
     }
   }
 

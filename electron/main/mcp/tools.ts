@@ -11,7 +11,7 @@ export interface ToolDef {
 const str = (description: string) => ({ type: 'string', description })
 const int = (description: string) => ({ type: 'integer', description })
 const list = (description: string) => ({ type: 'array', items: { type: 'string' }, description })
-const source = str('Who is reporting: a short stable name of the agent, team or tool, e.g. "thesis-assistant".')
+const source = str('Who is reporting: a short stable name of the agent, team or tool, e.g. "research-assistant".')
 
 export const TOOLS: ToolDef[] = [
   {

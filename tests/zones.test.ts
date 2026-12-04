@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { localISO } from '../shared/time'
+import { deadlineEnd, dueDay, isOverdue } from '../shared/deadline'
+import { editTokens, parseTokens } from '../electron/main/vault/tokens'
 import { aheadOf, clockIn, instantIn, legacyToUtc, toUtc, toWall, zoneColumns } from '../shared/zones'
 import { hasNaiveTimes, parseWeekly, serializeWeekly } from '../electron/main/vault/weekly'
 
@@ -69,5 +71,27 @@ describe('time zones', () => {
     expect(labels('Asia/Calcutta')).toEqual(['Home', 'Office', 'main Kolkata'])
     // Somewhere else: nothing is lost, the city here is the main column.
     expect(labels('Asia/Tokyo')).toEqual(['Home', 'Office', 'Kolkata', 'main Tokyo'])
+  })
+
+  it('ends a deadline at midnight in its zone', () => {
+    inZone('America/Sao_Paulo')
+    const zurich = { due: '2027-01-31', dueEnd: deadlineEnd('2027-01-31', 'Europe/Zurich') }
+    expect(zurich.dueEnd).toBe('2027-01-31T20:00:00')
+    expect([isOverdue(zurich, new Date('2027-01-31T19:59').getTime()), isOverdue(zurich, new Date('2027-01-31T20:00').getTime())]).toEqual([false, true])
+    expect(deadlineEnd('2027-01-31', 'America/Sao_Paulo')).toBeUndefined()
+    inZone('Europe/Zurich')
+    // A zone behind this one pushes the last moment into the next morning, still dated by the day it can be done on.
+    const brazil = { due: '2027-01-31', dueEnd: deadlineEnd('2027-01-31', 'America/Sao_Paulo') }
+    expect([brazil.dueEnd, dueDay(brazil)]).toEqual(['2027-02-01T04:00:00', '2027-02-01'])
+  })
+
+  it('reads and writes tz: only next to a deadline', () => {
+    const today = new Date('2026-12-03T12:00')
+    expect(parseTokens('Submit due:2027-01-31 tz:Europe/Zurich', today)).toMatchObject({ title: 'Submit', dueZone: 'Europe/Zurich' })
+    expect(parseTokens('Fix tz:Europe/Zurich bug', today).title).toBe('Fix tz:Europe/Zurich bug')
+    expect(parseTokens('x due:2027-01-31 tz:Nowhere/Town', today).dueZone).toBeUndefined()
+    expect(editTokens('Submit due:2027-01-31 tz:Europe/Zurich ~2h', { due: null }, today)).toBe('Submit ~2h')
+    expect(editTokens('Submit due:2027-01-31', { dueZone: 'Europe/Zurich' }, today)).toBe('Submit due:2027-01-31 tz:Europe/Zurich')
+    expect(editTokens('Submit due:2027-01-31 tz:Europe/Zurich', { title: 'Hand in' }, today)).toBe('Hand in due:2027-01-31 tz:Europe/Zurich')
   })
 })

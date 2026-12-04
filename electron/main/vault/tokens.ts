@@ -1,10 +1,12 @@
 import type { Priority, Timing } from '@shared/types'
 import { parseRepeat } from '@shared/repeat'
+import { isZone } from '@shared/deadline'
 
 // Inline task metadata. Everything is optional so plain checklist lines keep working.
 //   ~2h  ~45m  ~1h30m  ~1.5h        estimate
 //   due:2026-11-12                  deadline (canonical)
 //   by 31/10  by 05.11  by 1/9/2027 deadline (the user's existing style)
+//   tz:Europe/Zurich                the zone the deadline ends in (only read next to a deadline)
 //   !urgent  !high  !medium  !low   priority
 //   @spread  @asap                  timing override (spread evenly until the deadline / as soon as possible)
 //   repeat:weekly  repeat:3d  repeat:mon,thu   repeating task (shared/repeat.ts)
@@ -14,6 +16,7 @@ import { parseRepeat } from '@shared/repeat'
 const ESTIMATE_RE = /(^|\s)~(\d+(?:\.\d+)?h(?:\d+m)?|\d+m)(?=\s|$)/
 const DUE_ISO_RE = /(^|\s)due:(\d{4}-\d{2}-\d{2})(?=\s|$)/
 const DUE_BY_RE = /(\s[-–—]\s*|\s)by\s+(\d{1,2})([./])(\d{1,2})(?:\3(\d{2,4}))?(?=[\s,.;)]|$)/i
+const ZONE_RE = /(^|\s)tz:([A-Za-z][\w+-]*(?:\/[\w+-]+)*)(?=\s|$)/
 const PRIORITY_RE = /(^|\s)!(urgent|high|medium|low)(?=\s|$)/i
 const TIMING_RE = /(^|\s)@(spread|asap)(?=\s|$)/i
 const REPEAT_RE = /(^|\s)repeat:([a-z0-9,:]+)(?=\s|$)/i
@@ -25,6 +28,7 @@ export interface ParsedTokens {
   estimateMin?: number
   due?: string
   dueStyle?: 'iso' | 'by-slash' | 'by-dot'
+  dueZone?: string
   priority?: Priority
   timing?: Timing
   repeat?: string
@@ -90,6 +94,12 @@ export function parseTokens(text: string, today: Date): ParsedTokens {
     }
   }
 
+  const zone = out.due ? title.match(ZONE_RE) : null
+  if (zone && isZone(zone[2])) {
+    out.dueZone = zone[2]
+    title = title.replace(ZONE_RE, '$1')
+  }
+
   const pri = title.match(PRIORITY_RE)
   if (pri) {
     out.priority = pri[2].toLowerCase() as Priority
@@ -137,6 +147,7 @@ export interface TokenEdit {
   title?: string
   estimateMin?: number | null
   due?: string | null
+  dueZone?: string | null
   priority?: Priority
   timing?: Timing | null
   repeat?: string | null
@@ -157,6 +168,8 @@ export function editTokens(body: string, edit: TokenEdit, today: Date): string {
     const pri = edit.priority ?? parsed.priority
     const parts = [edit.title.trim()]
     if (due) parts.push(formatDue(due, parsed.dueStyle))
+    const zone = edit.dueZone === undefined ? parsed.dueZone : edit.dueZone ?? undefined
+    if (due && zone) parts.push(`tz:${zone}`)
     if (est) parts.push(`~${formatDuration(est)}`)
     if (pri && pri !== 'medium') parts.push(`!${pri}`)
     const tim = edit.timing === undefined ? parsed.timing : edit.timing ?? undefined
@@ -185,6 +198,12 @@ export function editTokens(body: string, edit: TokenEdit, today: Date): string {
     } else if (edit.due !== null) {
       out = `${out.trimEnd()} due:${edit.due}`
     }
+  }
+  // A zone only means something next to a deadline, so it leaves with it.
+  if (edit.dueZone !== undefined || edit.due === null) {
+    const token = edit.dueZone && edit.due !== null ? `tz:${edit.dueZone}` : ''
+    if (ZONE_RE.test(out)) out = out.replace(ZONE_RE, token ? `$1${token}` : '$1')
+    else if (token) out = `${out.trimEnd()} ${token}`
   }
   if (edit.priority !== undefined) {
     const token = edit.priority === 'medium' ? '' : `!${edit.priority}`
