@@ -2,9 +2,9 @@ import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import type { ContextEngine } from '@shared/types'
 import { isoDate } from '@shared/time'
-import { AGENTS_DIR, APP_OWNED_DIRS, BRIEF_PROMPT_FILE, MAINTENANCE_FILE, PRIORITIES_FILE, RULES_FILE, START_FILE, TODOS_FILE } from '@shared/paths'
-import { ENGINES, EngineTimeout, failureMessage, runEngine } from '../agents/engines'
-import { findProfile } from '../agents/profiles'
+import { APP_OWNED_DIRS, BRIEF_PROMPT_FILE, MAINTENANCE_FILE, PRIORITIES_FILE, RULES_FILE, START_FILE, TODOS_FILE } from '@shared/paths'
+import { ENGINES, EngineTimeout, failureMessage, runEngine } from '../ai/engines'
+import { findProfile } from '../ai/profiles'
 
 const TEXT_EXT = /\.(md|txt|ya?ml|json)$/i
 const SKIP_DIR = /^(\.git|node_modules|dist|output|\.obsidian)$/
@@ -38,7 +38,7 @@ Read ${START_FILE}, ${MAINTENANCE_FILE} and ${RULES_FILE} first and follow them:
 - Make the smallest edits in the narrowest files, and update "Last updated:" on files you change.
 - If what matters most changed, update the "## Active Priority Areas" list in ${PRIORITIES_FILE} (the app shows exactly that list). Tasks never go there.
 - Edit ${TODOS_FILE} one line at a time (add, check off or change a single task line); never reorder or rewrite it.
-- Never edit ${APP_OWNED_DIRS.map((d) => `${d}/`).join(', ')}: the app writes them. Change ${BRIEF_PROMPT_FILE} or ${AGENTS_DIR}/ only if the instruction asks for it.
+- Never edit ${APP_OWNED_DIRS.map((d) => `${d}/`).join(', ')}: the app writes them. Change ${BRIEF_PROMPT_FILE} only if the instruction asks for it.
 - Do not delete, move or rename files. If the rules say something needs confirmation, don't do it; say so in your summary.
 - The user reviews a diff of your edits before they are kept.
 

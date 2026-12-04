@@ -137,23 +137,22 @@ function BlockView({ block, k, opts }: { block: Block; k: string; opts: MdOption
 }
 
 /**
- * A Markdown subset for chat answers: paragraphs, headings, nested bullet / numbered / checkbox lists, tables, block quotes,
- * code fences with a copy button, inline emphasis and vault links. Built as React nodes, never as HTML, so nothing an agent
- * writes can inject markup. `segmentActions` adds a control to each section or top-level item (to hand just that part on).
+ * A Markdown subset for text written by AI tools: paragraphs, headings, nested bullet / numbered / checkbox lists, tables, block quotes,
+ * code fences with a copy button, inline emphasis and vault links. Built as React nodes, never as HTML, so nothing a tool
+ * writes can inject markup.
  */
-export function Markdown({ text, onOpenDoc, segmentActions }: { text: string; segmentActions?: (source: string) => ReactNode } & MdOptions) {
+export function Markdown({ text, onOpenDoc }: { text: string } & MdOptions) {
   const opts: MdOptions = { onOpenDoc }
   const segments = parseSegments(text)
   return (
     <div className="space-y-3">
       {segments.map((seg, si) => (
-        <div key={si} className="group/seg relative">
+        <div key={si}>
           <div className="space-y-3">
             {seg.blocks.map((b, bi) => (
               <BlockView key={bi} block={b} k={`s${si}b${bi}`} opts={opts} />
             ))}
           </div>
-          {segmentActions && <div className="absolute -right-9 top-0 opacity-0 group-hover/seg:opacity-100 focus-within:opacity-100">{segmentActions(seg.source)}</div>}
         </div>
       ))}
     </div>

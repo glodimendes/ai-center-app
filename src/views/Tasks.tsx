@@ -5,6 +5,7 @@ import { fmtDuration } from '@shared/time'
 import { useStore } from '@/store/app'
 import { askerName, categoryOf, cx, relDay } from '@/lib/util'
 import { projection } from '@/lib/plan'
+import { useSaved } from '@/lib/useSaved'
 import { TASK_VIEW_SORTS } from '@/lib/taskSort'
 import { TaskTree } from '@/components/TaskRow'
 import { TaskBoard } from '@/components/TaskBoard'
@@ -17,7 +18,7 @@ export function Tasks() {
   const s = useStore((st) => st.state)!
   const [query, setQuery] = useState('')
   const [cat, setCat] = useState<string | null>(null)
-  const [showDone, setShowDone] = useState(false)
+  const [showDone, setShowDone] = useSaved('tasks-show-done', false)
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
   const [adding, setAdding] = useState<string | null>(null)
   const [suggesting, setSuggesting] = useState(false)
@@ -134,7 +135,7 @@ export function Tasks() {
         )}
       </div>
       {layout !== 'list' ? (
-        <TaskBoard by={layout} tasks={s.vault.tasks.filter((t) => (!cat || t.category === cat) && (!query || t.title.toLowerCase().includes(query.toLowerCase())))} />
+        <TaskBoard by={layout} showDone={showDone} tasks={s.vault.tasks.filter((t) => (!cat || t.category === cat) && (!query || t.title.toLowerCase().includes(query.toLowerCase())))} />
       ) : (
       <div className="flex-1 overflow-y-auto">
         <div className="max-w-4xl mx-auto px-5 @max-3xl:px-2 py-4">

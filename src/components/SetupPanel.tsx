@@ -6,7 +6,7 @@ import { act, useStore } from '@/store/app'
 import { cx } from '@/lib/util'
 import { Button } from './ui'
 
-type SettingsPage = 'general' | 'calendar' | 'engines' | 'areas'
+type SettingsPage = 'general' | 'calendar' | 'ai' | 'areas'
 
 /** Opens Settings on a subpage (Settings remembers its page per device). */
 export function useOpenSettings() {
@@ -60,7 +60,7 @@ interface Step {
   action?: { label: string; run: () => void }
 }
 
-export function checklistSteps(s: AppState, openSettings: (p: SettingsPage) => void, go: (v: 'calendar' | 'agents') => void): Step[] {
+export function checklistSteps(s: AppState, openSettings: (p: SettingsPage) => void, go: (v: 'calendar') => void): Step[] {
   const c = s.setup.check
   return [
     {
@@ -70,11 +70,10 @@ export function checklistSteps(s: AppState, openSettings: (p: SettingsPage) => v
       hint: c.otherLayout ? 'This vault uses another layout, which isn’t supported yet.' : 'The entry point, the rules AI follows, and your context and task files.',
       action: c.missing.length ? { label: 'Add missing files', run: () => void act(api.applySetup(), 'Framework files added') } : undefined
     },
-    { key: 'ai', label: 'An AI tool', done: s.agents.cli.some((x) => x.version), hint: 'Claude Code, Codex, Antigravity or Ollama, logged in.', action: { label: 'Engines & accounts', run: () => openSettings('engines') } },
+    { key: 'ai', label: 'An AI tool', done: s.cli.some((x) => x.version), hint: 'Claude Code or Codex, installed and logged in.', action: { label: 'AI in the app', run: () => openSettings('ai') } },
     { key: 'calendar', label: 'Calendar connected', done: s.calendar.connected, hint: 'So the planner sees your free time.', action: { label: 'Connect', run: () => openSettings('calendar') } },
     { key: 'areas', label: 'Areas set', done: s.vault.preferencesFileExists, hint: 'Map your todo headings to areas and save your preferences.', action: { label: 'Set areas', run: () => openSettings('areas') } },
-    { key: 'sync', label: 'First time block', done: s.setup.synced, hint: 'Drag a task onto the calendar: the block is written to your calendar.', action: { label: 'Open calendar', run: () => go('calendar') } },
-    { key: 'agent', label: 'Your first agent', done: s.agents.agents.some((a) => !a.builtin), hint: 'Add a sample or write your own.', action: { label: 'Agents', run: () => go('agents') } }
+    { key: 'sync', label: 'First time block', done: s.setup.synced, hint: 'Drag a task onto the calendar: the block is written to your calendar.', action: { label: 'Open calendar', run: () => go('calendar') } }
   ]
 }
 

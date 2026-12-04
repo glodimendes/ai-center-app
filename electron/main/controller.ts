@@ -9,7 +9,7 @@ import { NO_AREA, noAreaCategory } from '@shared/categories'
 import { RECORDED_PREFIX, isAppOnlyLog, recordLog, type TimeRecord, type Timer } from '@shared/record'
 import { addDays, isoDate, isoWeek, localISO, parseDate, startOfDay, weekStart } from '@shared/time'
 import { nextOccurrence } from '@shared/repeat'
-import { AGENTS_DIR, HOME_LAYOUT_FILE, briefFile } from '@shared/paths'
+import { HOME_LAYOUT_FILE } from '@shared/paths'
 import { HOME_LAYOUT_TEXT, parseHome } from '@shared/home'
 import { VaultService } from './vault/service'
 import { FeedService } from './mcp/service'
@@ -27,17 +27,14 @@ import { needsFullPlan, planningDay } from './scheduler/cadence'
 import { PLAN_VARIANTS, applyVariant, planMetrics } from './scheduler/variants'
 import { loadSettings, saveSettings } from './settings'
 import { ContextSession } from './context/session'
-import { AgentHub } from './agent-hub'
-import { notify, setBadge } from './notify'
+import { detectCli } from './ai/cli'
 import { createStarterVault } from './vault/starter'
 import { initRepo } from './vault/git'
 import { checkFramework, ensureFrameworkDirs, missingFiles } from './vault/framework'
-import { GmailAuth } from './gmail-auth'
-import type { AccountProfile, Action, AgentDef, SourceDef } from '@shared/agents'
+import type { CliInfo } from '@shared/engines'
 import { askJson } from './context/ask'
 import { sanitizeWrap, wrapPrompt } from './context/wrapup'
 import { describeWish, focusPins, sanitizeWish, weeksWithWish, wishPrompt } from './scheduler/wish'
-import { BRIEF_FORMAT, DEFAULT_BRIEF_TEMPLATE, runBrief } from './context/brief'
 
 /** Owns vault, calendar and the current plan; implements the renderer API. */
 export class Controller implements Api {
@@ -52,7 +49,6 @@ export class Controller implements Api {
   }
   private events: CalEvent[] = []
   private refreshTimer: NodeJS.Timeout | null = null
-  private triggerTimer: NodeJS.Timeout | null = null
   private pulling: Promise<boolean> | null = null
   private lastPull = 0
   private context = new ContextSession(() => this.vault, () => this.settings.contextEngine, (line) => this.emit('context-progress', line))
@@ -64,25 +60,7 @@ export class Controller implements Api {
     changed: () => this.push()
   })
   private mcp: ReturnType<typeof startBridge> | null = null
-  private gmail = new GmailAuth(() => ({ id: this.settings.googleClientId, secret: this.settings.googleClientSecret }))
-  private agents = new AgentHub({
-    vaultRoot: () => this.vault.root,
-    agentsDir: () => this.settings.agentsDir || join(this.vault.root, AGENTS_DIR),
-    userData: app.getPath('userData'),
-    triggersEnabled: () => app.isPackaged || process.env.AI_CENTER_TRIGGERS === '1',
-    sources: () => this.settings.sources,
-    gmail: { configured: () => this.gmail.configured, connected: () => this.gmail.connected, api: () => this.gmail.api() },
-    saveSources: (sources) => this.saveSettings({ sources }),
-    profiles: () => this.settings.profiles,
-    saveProfiles: (profiles) => this.saveSettings({ profiles }),
-    context: this.context,
-    addTask: (section, body) => this.addTask(section, body),
-    completeTask: (id) => this.completeTask(id),
-    runBuiltin: () => this.generateBrief(),
-    push: () => this.push(),
-    notify: (title, body) => notify(title, body, this.settings.agentNotifications, () => this.emit('navigate', 'agents')),
-    badge: (count) => setBadge(count)
-  })
+  private cli: CliInfo[] = []
   // Plan stability: full re-plans only on demand, once per day, or when preferences change.
   // Everything else is incremental (existing blocks stay put; only their contents refresh).
   private lastPlan: Plan | null = null
@@ -94,9 +72,6 @@ export class Controller implements Api {
   // Calendar edits win: what was last synced, so moves/deletions made in the calendar can be detected.
   private synced: Record<string, { eventId?: string; calendarId: string; start: string; end: string }> = {}
   private dismissed: string[] = []
-  private briefRunning = false
-  private briefError: string | undefined
-  private briefAttemptDay = ''
   private pushQueued = false
   private stateBuilds = 0
   /** Task ids already known (created by the app, or reviewed); others are new from outside. Null until seeded. */
@@ -124,7 +99,7 @@ export class Controller implements Api {
     this.mcp = startBridge(app.getPath('userData'), this.feed.call)
     void importQueue(app.getPath('userData'), this.feed.call).catch((err) => console.error('[mcp]', err))
     this.refreshTimer = setInterval(() => void this.refreshCalendar().catch(() => {}), 10 * 60_000)
-    this.triggerTimer = setInterval(() => this.agents.fire('tick'), 60_000)
+    void detectCli().then((cli) => ((this.cli = cli), this.push()))
   }
 
   /** `chosen`: the user just picked this folder, so it gets the framework files it lacks (never overwriting one). */
@@ -140,7 +115,6 @@ export class Controller implements Api {
     if (chosen) this.setupAdded = this.addMissingFramework()
     this.loadSeenTasks()
     this.vault.deadlineZone = () => this.settings.deadlineZone || undefined
-    this.vault.onExternalChange = (p) => this.agents?.fileChanged(p)
     this.vault.onOwnTaskIds = (ids) => {
       if (!ids.length || !this.seenTasks) return
       for (const id of ids) this.seenTasks.add(id)
@@ -512,9 +486,8 @@ export class Controller implements Api {
       events: this.events,
       calendar: { ...this.calendar, provider: this.cal.kind, connected: this.cal.connected, configured: this.cal.configured },
       settings: { ...this.settings, googleClientSecret: this.settings.googleClientSecret ? '••••••' : undefined },
-      brief: { running: this.briefRunning, error: this.briefError },
+      cli: this.cli,
       newTaskIds: this.newTaskIds(vault),
-      agents: this.agents.state(),
       feed: this.feed.feed(),
       timer: this.timer,
       home: parseHome(this.vault.read(HOME_LAYOUT_FILE)),
@@ -678,12 +651,6 @@ export class Controller implements Api {
     await this.context.running
     this.mutate(() => this.vault.addInbox(text))
   }
-  /** Quick capture: `@agent text` runs that agent, anything else is saved to the inbox. */
-  async capture(text: string): Promise<{ kind: 'inbox' } | { kind: 'agent'; agent: string }> {
-    const route = this.agents.routeCapture(text)
-    if (route.kind === 'inbox') await this.addInbox(text.trim())
-    return route
-  }
   async inboxToTask(itemId: string, text: string, section: string[]) {
     this.mutate(() => this.vault.inboxToTask(itemId, text, section))
   }
@@ -828,39 +795,6 @@ export class Controller implements Api {
   // --- brief ---------------------------------------------------------------
   async getBrief(date: string) {
     return this.vault.brief(date)
-  }
-
-  /** First open of the planning day (and on focus): generate the brief once if today's file is missing. */
-  async maybeRunBrief() {
-    this.agents.fire('open')
-    const day = this.planningDay()
-    // Dev runs never spend a model call on their own; "Run daily brief" still works there.
-    if (!app.isPackaged) return
-    if (!this.settings.briefAuto || this.briefRunning || this.context.running || this.briefAttemptDay === day) return
-    if (this.vault.read(briefFile(isoDate(new Date()))) !== null) return
-    this.briefAttemptDay = day
-    await this.generateBrief().catch(() => {})
-  }
-
-  async generateBrief() {
-    if (this.briefRunning) return
-    this.briefRunning = true
-    this.briefError = undefined
-    this.push()
-    const date = isoDate(new Date())
-    try {
-      // Only the calendars shown in the app (Calendars menu); hidden ones never reach the brief.
-      const hidden = new Set(this.settings.hiddenCalendars ?? [])
-      const today = this.events.filter((e) => e.start.slice(0, 10) <= date && e.end.slice(0, 10) >= date && !e.plannerBlockId && !hidden.has(e.calendarName))
-      const template = this.vault.readBriefPrompt() ?? DEFAULT_BRIEF_TEMPLATE
-      const md = await runBrief(this.vault.root, template, date, today, this.settings.briefEmail, (line) => this.emit('brief-progress', line))
-      this.vault.writeBrief(date, md)
-    } catch (err) {
-      this.briefError = (err as Error).message
-    } finally {
-      this.briefRunning = false
-      this.push()
-    }
   }
 
   // --- docs ----------------------------------------------------------------
@@ -1088,121 +1022,8 @@ export class Controller implements Api {
     await this.mirror(blockIds).catch((err) => console.error('[calendar]', err))
   }
 
-  // --- agents -----------------------------------------------------------
-  runAgent(id: string, input: string): Promise<string> {
-    return this.agents.run(id, input)
-  }
-  async allowRun(runId: string, raise: boolean) {
-    this.agents.allowRun(runId, raise)
-  }
-  async startGoal(coordinatorId: string, text: string): Promise<string> {
-    return this.agents.startGoal(coordinatorId, text)
-  }
-  async stopGoal(id: string) {
-    this.agents.stopGoal(id)
-  }
-  async resumeGoal(id: string) {
-    this.agents.resumeGoal(id)
-  }
-  async centralSend(text: string, files?: string[]) {
-    this.agents.sendCentral(text, files)
-  }
-  async chatSend(agentId: string, text: string, origin?: string, files?: string[]): Promise<string> {
-    return this.agents.sendChat(agentId, text, origin, { attachments: files })
-  }
-  chatModels() {
-    return this.agents.chatModels()
-  }
-  async chatSetModel(agentId: string, o: Parameters<Api['chatSetModel']>[1]) {
-    await this.agents.setChatModel(agentId, o)
-  }
-  async chatFiles(agentId: string, query: string) {
-    return this.agents.chatFiles(agentId, query)
-  }
-  async saveAttachment(agentId: string, name: string, base64: string) {
-    return this.agents.saveAttachment(agentId, name, base64)
-  }
-  async chooseFiles() {
-    const res = await dialog.showOpenDialog({ properties: ['openFile', 'multiSelections'] })
-    return res.canceled ? [] : res.filePaths
-  }
   async track(kind: string, name: string) {
     metrics.event('ui', { kind: String(kind).slice(0, 30), name: String(name).slice(0, 40) })
-  }
-
-  async chatSetFolder(agentId: string, folder: string | null) {
-    this.agents.setChatFolder(agentId, folder)
-  }
-
-  async chatSetExtraFolders(agentId: string, folders: string[]) {
-    this.agents.setChatExtraFolders(agentId, folders)
-  }
-  async chooseFolder() {
-    const res = await dialog.showOpenDialog({ properties: ['openDirectory', 'createDirectory'], defaultPath: this.settings.vaultPath })
-    return res.canceled ? null : res.filePaths[0]
-  }
-
-  async chatReset(agentId: string) {
-    this.agents.resetChat(agentId)
-  }
-  async connectGmail() {
-    await this.gmail.connect()
-    this.push()
-  }
-  async disconnectGmail() {
-    this.gmail.disconnect()
-    this.push()
-  }
-  async addSampleAgent(id: string) {
-    this.agents.addSample(id)
-  }
-  async saveSources(list: SourceDef[]) {
-    this.agents.saveSources(list)
-  }
-  previewSource(id: string) {
-    return this.agents.previewSource(id)
-  }
-  async saveProfiles(list: AccountProfile[]) {
-    this.agents.saveProfiles(list)
-  }
-  testProfile(id: string) {
-    return this.agents.testProfile(id)
-  }
-  async cancelRun(runId: string) {
-    this.agents.cancel(runId)
-  }
-  async saveAgent(def: AgentDef) {
-    await this.agents.save(def)
-  }
-  agentModels(profileId: string) {
-    return this.agents.models(profileId)
-  }
-  async agentMemory(id: string) {
-    return this.agents.agentMemory(id)
-  }
-  async saveAgentMemory(id: string, text: string) {
-    this.agents.saveAgentMemory(id, text)
-  }
-  async setRoutinePaused(id: string, paused: boolean) {
-    this.agents.setRoutinePaused(id, paused)
-  }
-  async removeRoutine(id: string) {
-    this.agents.removeRoutine(id)
-  }
-  async undoRemember(actionId: string) {
-    await this.agents.undoRemember(actionId)
-  }
-  async deleteAgent(id: string) {
-    this.agents.remove(id)
-  }
-  async organizeAgents(change: Parameters<Api['organizeAgents']>[0]) {
-    this.agents.organize(change)
-  }
-  approveAction(id: string): Promise<Action> {
-    return this.agents.approve(id)
-  }
-  async rejectAction(id: string) {
-    this.agents.reject(id)
   }
 
   // --- context updates -----------------------------------------------------
@@ -1218,26 +1039,15 @@ export class Controller implements Api {
   }
   async contextKeep() {
     await this.context.keep()
-    this.agents.reviewResolved()
     this.push()
   }
   async contextUndo(): Promise<string[]> {
     const skipped = this.context.undo()
-    this.agents.reviewResolved()
     this.push()
     return skipped
   }
 
-  // --- brief prompt, calendar display, block editing --------------------------
-  // Agent A: brief prompt
-  async getBriefPrompt(): Promise<{ custom: string | null; defaultText: string; format: string }> {
-    return { custom: this.vault.readBriefPrompt(), defaultText: DEFAULT_BRIEF_TEMPLATE, format: BRIEF_FORMAT }
-  }
-  /** null = reset: write the default text rather than deleting a vault file. */
-  async saveBriefPrompt(text: string | null): Promise<void> {
-    this.vault.writeBriefPrompt(text ?? DEFAULT_BRIEF_TEMPLATE)
-  }
-  // Agent B: calendar visibility & availability
+  // --- calendar display & availability ----------------------------------------
   async setCalendarVisible(calendarName: string, visible: boolean): Promise<void> {
     const hidden = (this.settings.hiddenCalendars ?? []).filter((n) => n !== calendarName)
     if (!visible) hidden.push(calendarName)
@@ -1372,9 +1182,7 @@ export class Controller implements Api {
   async dispose() {
     this.mcp?.close()
     if (this.refreshTimer) clearInterval(this.refreshTimer)
-    if (this.triggerTimer) clearInterval(this.triggerTimer)
-    // Unreviewed agent edits are never kept implicitly.
-    await this.agents.dispose()
+    // Unreviewed edits are never kept implicitly.
     this.context.cancel()
     await this.context.running
     this.context.undo()

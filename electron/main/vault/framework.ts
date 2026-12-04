@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import type { SetupCheck } from '@shared/types'
 import { PROTOCOL_FILE_TEXT } from '../mcp/protocol'
 import {
-  ABOUT_ME_FILE, AGENTS_DIR, APP_OWNED_DIRS, CLAUDE_FILE, CONTEXT_DIR, INBOX_FILE, MAINTENANCE_FILE, PRIORITIES_FILE, PROJECTS_DIR,
+  ABOUT_ME_FILE, APP_OWNED_DIRS, CLAUDE_FILE, CONTEXT_DIR, INBOX_FILE, MAINTENANCE_FILE, PRIORITIES_FILE, PROJECTS_DIR,
   PROMPTS_DIR, PROTOCOL_FILE, RULES_FILE, START_FILE, TASKS_DIR, TODOS_FILE, WORKFLOWS_DIR
 } from '@shared/paths'
 
@@ -15,13 +15,13 @@ import {
 const name = (p: string) => p.slice(p.lastIndexOf('/') + 1)
 
 /** Folders the framework expects (created when missing; git ignores them while empty). */
-export const FRAMEWORK_DIRS = [PROJECTS_DIR, WORKFLOWS_DIR, CONTEXT_DIR, TASKS_DIR, AGENTS_DIR]
+export const FRAMEWORK_DIRS = [PROJECTS_DIR, WORKFLOWS_DIR, CONTEXT_DIR, TASKS_DIR, PROMPTS_DIR]
 
 /** The shipped templates, added to a vault that lacks them. */
 export const TEMPLATES: Record<string, string> = {
   [START_FILE]: `# AI Center vault
 
-This folder is your AI Center vault: plain Markdown files that you, the planner and your agents all read. AI tools start here.
+This folder is your AI Center vault: plain Markdown files that you, the planner and your AI tools all read. AI tools start here.
 
 ## Start
 1. Read only what the task needs (see the table).
@@ -39,7 +39,7 @@ This folder is your AI Center vault: plain Markdown files that you, the planner 
 - \`${WORKFLOWS_DIR}/\`: the editing rules.
 - \`${CONTEXT_DIR}/\`: about you and your current priorities.
 - \`${TASKS_DIR}/\`: \`${name(TODOS_FILE)}\` (your tasks: headings are areas, \`- [ ]\` lines are tasks, \`~2h\` an estimate, \`due:2026-12-01\` a deadline, \`!high\` a priority) and \`${name(INBOX_FILE)}\` (captures from ⌘⇧Space). The app writes the subfolders itself.
-- \`${PROMPTS_DIR}/\`: the daily brief's instructions and \`${name(AGENTS_DIR)}/\` (one file per agent, see the Agents view).
+- \`${PROMPTS_DIR}/\`: prompts you keep, such as \`daily-brief.md\` for a scheduled brief.
 `,
   [CLAUDE_FILE]: `@${START_FILE}
 

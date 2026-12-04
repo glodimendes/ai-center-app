@@ -1,6 +1,6 @@
 // Engine layer of the AI Center core. No Electron or UI imports: it must run headless later.
 
-import type { AccountProfile, EngineId, Limits, Usage } from '@shared/agents'
+import type { AccountProfile, EngineId, Limits, Usage } from '@shared/engines'
 export type { AccountProfile, EngineId, Usage }
 
 /** What an engine reports while running, whatever the CLI's own format. */

@@ -1,4 +1,4 @@
-// Pure Markdown parsing for chat answers (rendering is in markdown.tsx).
+// Pure Markdown parsing for text written by AI tools (rendering is in markdown.tsx).
 const LIST_RE = /^(\s*)([-*•]|\d+[.)])\s+(.*)$/
 const TABLE_SEP = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/
 

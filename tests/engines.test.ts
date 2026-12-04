@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { claudeCli } from '../electron/main/agents/engines/claude-cli'
-import { codexCli } from '../electron/main/agents/engines/codex-cli'
-import { profileEnv } from '../electron/main/agents/engines/process'
-import { DEFAULT_PROFILES, findProfile } from '../electron/main/agents/profiles'
-import type { RunSpec } from '../electron/main/agents/engines/types'
+import { claudeCli } from '../electron/main/ai/engines/claude-cli'
+import { codexCli } from '../electron/main/ai/engines/codex-cli'
+import { profileEnv } from '../electron/main/ai/engines/process'
+import { DEFAULT_PROFILES, findProfile } from '../electron/main/ai/profiles'
+import type { RunSpec } from '../electron/main/ai/engines/types'
 
 const spec = (mode: RunSpec['mode'], engine: 'claude' | 'codex', extra: Partial<RunSpec> = {}): RunSpec => ({ profile: findProfile(engine), mode, prompt: 'P', cwd: '/vault', timeoutMs: 1000, ...extra })
 const after = (args: string[], flag: string, n = 1) => args.slice(args.indexOf(flag) + 1, args.indexOf(flag) + 1 + n)
@@ -116,11 +116,11 @@ describe('chat sessions', () => {
   })
 })
 
-import { agyCli } from '../electron/main/agents/engines/agy-cli'
-import { commandEngine } from '../electron/main/agents/engines/command'
-import { keepAliveValue, ollamaEngine, ollamaModels } from '../electron/main/agents/engines/ollama'
-import { ENGINES } from '../electron/main/agents/engines'
-import type { AccountProfile } from '../electron/main/agents/engines/types'
+import { agyCli } from '../electron/main/ai/engines/agy-cli'
+import { commandEngine } from '../electron/main/ai/engines/command'
+import { keepAliveValue, ollamaEngine, ollamaModels } from '../electron/main/ai/engines/ollama'
+import { ENGINES } from '../electron/main/ai/engines'
+import type { AccountProfile } from '../electron/main/ai/engines/types'
 
 const prof = (p: Partial<AccountProfile> & Pick<AccountProfile, 'engine'>): AccountProfile => ({ id: p.engine, label: p.engine, ...p })
 const run = (profile: AccountProfile, mode: RunSpec['mode'], extra: Partial<RunSpec> = {}): RunSpec => ({ profile, mode, prompt: 'P', cwd: '/vault', timeoutMs: 1000, ...extra })
@@ -194,7 +194,7 @@ describe('ollama engine', () => {
 
 describe('codex failures', () => {
   it('turns a failed turn into an error with its message', async () => {
-    const { codexCli } = await import('../electron/main/agents/engines/codex-cli')
+    const { codexCli } = await import('../electron/main/ai/engines/codex-cli')
     expect(codexCli.parse({ type: 'turn.failed', error: { message: "The '6.0 Luna' model is not supported." } })).toEqual([{ type: 'done', text: "The '6.0 Luna' model is not supported.", isError: true }])
   })
 })

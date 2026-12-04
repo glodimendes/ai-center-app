@@ -2,7 +2,7 @@ import type { HomeSection } from './home'
 import type { TimeRecord, Timer } from './record'
 import type { ZoneHistory } from './zones'
 import type { ConnectInfo, FeedState, ResultStatus } from './feed'
-import type { AccountProfile, Action, AgentDef, AgentsState, ChatModelOption, ChatOverride, FileHit, OrganizeChange, SourceDef } from './agents'
+import type { CliInfo } from './engines'
 import type {
   SetupCheck,
   Block,
@@ -98,10 +98,10 @@ export interface AppState {
   /** Strategy of the current plan (Re-plan options); stays until another one is applied. */
   planVariant: { key: PlanVariant; label: string; seed?: number }
   settings: Settings
-  brief: { running: boolean; error?: string }
+  /** Which AI CLIs were found on this computer. */
+  cli: CliInfo[]
   /** Open tasks that appeared in the todo file from outside the app (an automation, Codex, Obsidian) and aren't reviewed yet. */
   newTaskIds: string[]
-  agents: AgentsState
   feed: FeedState
   /** Home's sections, from the vault's layout file or the default. */
   home: HomeSection[]
@@ -186,10 +186,6 @@ export interface Api {
   unlog(blockId: string, start: string): Promise<void>
   // brief
   getBrief(date: string): Promise<BriefData>
-  generateBrief(): Promise<void>
-  /** Brief prompt: the user's editable instructions (vault BRIEF_PROMPT_FILE) + the fixed output format. */
-  getBriefPrompt(): Promise<{ custom: string | null; defaultText: string; format: string }>
-  saveBriefPrompt(text: string | null): Promise<void>
   // calendar display & availability
   setCalendarVisible(calendarName: string, visible: boolean): Promise<void>
   setCalendarBusy(calendarName: string, busy: boolean): Promise<void>
@@ -250,70 +246,9 @@ export interface Api {
   syncPreview(day?: string): Promise<{ ops: SyncOp[]; problems: string[] }>
   syncApply(ops: SyncOp[]): Promise<{ done: number; failed: string[] }>
   closeCapture(): Promise<void>
-  // context updates (agent edits the vault; user keeps or undoes)
-  // agents (custom agents from the agents folder; built-ins are listed but run from their own place)
-  /** ⌘⇧Space: `@agent message` runs that agent; any other text goes to the inbox. */
-  capture(text: string): Promise<{ kind: 'inbox' } | { kind: 'agent'; agent: string }>
-  runAgent(id: string, input: string): Promise<string>
-  cancelRun(runId: string): Promise<void>
-  /** A paused (over-budget) run starts once; `raise` also lifts the account's ceiling by 20 points. */
-  allowRun(runId: string, raise: boolean): Promise<void>
-  saveProfiles(list: AccountProfile[]): Promise<void>
-  /** The central chat: `@agent` tags go to those agents; an untagged message goes to the coordinator agent. The thread is `agents.chats._central`. */
-  centralSend(text: string, files?: string[]): Promise<void>
-  /** A goal for a coordinator agent: it delegates to your other agents turn by turn; returns the goal id. */
-  startGoal(coordinatorId: string, text: string): Promise<string>
-  stopGoal(id: string): Promise<void>
-  /** Continues a goal that stopped on a limit or a suspected loop. */
-  resumeGoal(id: string): Promise<void>
-  /** One chat turn with a custom agent: continues its conversation (Claude `--resume`, Codex `exec resume`); returns the run id. */
-  /** `origin`: the conversation the text was handed over from (`_central` or an agent id); it gets a "Sent to" note. */
-  chatSend(agentId: string, text: string, origin?: string, files?: string[]): Promise<string>
-  /** Every account with its models and effort levels (the chat's model picker). */
-  chatModels(): Promise<ChatModelOption[]>
-  /** Switches one conversation's account, model and effort; null = the agent's own. */
-  chatSetModel(agentId: string, o: ChatOverride | null): Promise<void>
-  /** Files matching an `@` reference in a conversation (its folders and the vault). */
-  chatFiles(agentId: string, query: string): Promise<FileHit[]>
-  /** Opens the file dialog; returns the chosen paths. */
-  chooseFiles(): Promise<string[]>
-  /** Keeps a pasted image in app data and returns its path. */
-  saveAttachment(agentId: string, name: string, base64: string): Promise<string>
-  /** Forgets the agent's conversation and transcript. */
-  chatReset(agentId: string): Promise<void>
   /** Usage log: which screen or feature was opened (name only). */
   track(kind: string, name: string): Promise<void>
-  /** Sets (or with null clears) the folder one conversation works in. */
-  chatSetFolder(agentId: string, folder: string | null): Promise<void>
-  /** Sets the extra folders one conversation may use besides the agent's own. */
-  chatSetExtraFolders(agentId: string, folders: string[]): Promise<void>
-  /** Opens the folder dialog; returns the chosen folder. */
-  chooseFolder(): Promise<string | null>
-  /** Gmail sign-in (read mail, create drafts; never send) with the Google client set for the calendar. */
-  connectGmail(): Promise<void>
-  disconnectGmail(): Promise<void>
-  /** Writes a sample agent's definition file into the agents folder. */
-  addSampleAgent(id: string): Promise<void>
-  saveSources(list: SourceDef[]): Promise<void>
-  /** What an agent would receive from this source (first 4000 characters). */
-  previewSource(id: string): Promise<string>
-  testProfile(id: string): Promise<{ ok: boolean; message: string }>
-  saveAgent(def: AgentDef): Promise<void>
-  /** Models an account can run, for the agent editor's dropdown. Empty = the engine picks its own. */
-  agentModels(profileId: string): Promise<string[]>
-  deleteAgent(id: string): Promise<void>
-  /** An agent's notes between runs (Markdown), for the editor. */
-  agentMemory(id: string): Promise<string>
-  saveAgentMemory(id: string, text: string): Promise<void>
-  /** Scheduled agent work (created from a chat proposal): pause/resume or delete. */
-  setRoutinePaused(id: string, paused: boolean): Promise<void>
-  removeRoutine(id: string): Promise<void>
-  /** Agents view organization: import or ignore a found file, set an agent's group, order groups, pin to Chat. */
-  organizeAgents(change: OrganizeChange): Promise<void>
-  /** Takes a note an agent kept on its own (a `remember` action) back out of its memory. */
-  undoRemember(actionId: string): Promise<void>
-  approveAction(id: string): Promise<Action>
-  rejectAction(id: string): Promise<void>
+  // context updates (an AI edits the vault; the user keeps or undoes)
   contextUpdate(instruction: string): Promise<ContextResult>
   contextCancel(): Promise<void>
   contextKeep(): Promise<void>
@@ -325,10 +260,9 @@ export type ApiMethod = keyof Api
 
 /** The renderer may call these and nothing else on the controller. Typed so it can't drift from Api. */
 export const API_METHODS: Record<ApiMethod, true> = {
-  getState: true, convertTimes: true, feedAccept: true, feedDismiss: true, feedResult: true, feedAddSuggested: true, connectInfo: true, installSkill: true, checkSetup: true, applySetup: true, runAgent: true, capture: true, cancelRun: true, allowRun: true, saveProfiles: true, saveSources: true, addSampleAgent: true, connectGmail: true, chatSend: true, chatModels: true, chatSetModel: true, chatFiles: true, chooseFiles: true, saveAttachment: true, centralSend: true, startGoal: true, stopGoal: true, resumeGoal: true, chatReset: true, track: true, chatSetFolder: true, chatSetExtraFolders: true, chooseFolder: true, disconnectGmail: true, previewSource: true, testProfile: true, saveAgent: true, agentModels: true, deleteAgent: true, agentMemory: true, saveAgentMemory: true, setRoutinePaused: true, removeRoutine: true,undoRemember: true, organizeAgents: true, approveAction: true, rejectAction: true, patchTask: true, addTask: true, deleteTask: true, indentTask: true, addSubtask: true, reorderTask: true,
+  getState: true, convertTimes: true, feedAccept: true, feedDismiss: true, feedResult: true, feedAddSuggested: true, connectInfo: true, installSkill: true, checkSetup: true, applySetup: true, track: true, patchTask: true, addTask: true, deleteTask: true, indentTask: true, addSubtask: true, reorderTask: true,
   completeTask: true, skipOccurrence: true, addInbox: true, inboxToTask: true, removeInbox: true, replan: true, planOption: true,
-  applyPlanOption: true, pin: true, unpin: true, logBlock: true, unlog: true, timerStart: true, timerStop: true, timerCancel: true, recordTime: true, planWrapUp: true, applyWrapUp: true, openHomeLayout: true, getBrief: true, generateBrief: true, getBriefPrompt: true,
-  saveBriefPrompt: true, setCalendarVisible: true, setCalendarBusy: true, setEventAvailability: true, createEvent: true, acceptBlocks: true, editEvent: true, deleteEvent: true,
+  applyPlanOption: true, pin: true, unpin: true, logBlock: true, unlog: true, timerStart: true, timerStop: true, timerCancel: true, recordTime: true, planWrapUp: true, applyWrapUp: true, openHomeLayout: true, getBrief: true,   setCalendarVisible: true, setCalendarBusy: true, setEventAvailability: true, createEvent: true, acceptBlocks: true, editEvent: true, deleteEvent: true,
   addTaskToBlock: true, removeTaskFromBlock: true, removeBlock: true, postponeBlock: true, restoreBlock: true, releaseHold: true,
   listDocs: true, readDoc: true, writeDoc: true, savePreferences: true, saveSettings: true, chooseVault: true, revealVault: true,
   connectCalendar: true, disconnectCalendar: true, refreshCalendar: true, viewRange: true, syncPreview: true, syncApply: true, closeCapture: true,

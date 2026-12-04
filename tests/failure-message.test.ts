@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { failureMessage } from '../electron/main/agents/engines/process'
+import { failureMessage } from '../electron/main/ai/engines/process'
 
 describe('failureMessage', () => {
   it('never shows just the Codex stdin banner', () => {

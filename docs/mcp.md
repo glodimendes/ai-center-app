@@ -35,7 +35,7 @@ The title is optional. Narrow cards that follow each other share a row. `j` / `k
 
 ## Scheduled tasks
 
-The daily brief and email triage can be scheduled in an outside tool instead of the app. **Settings → Connect AI tools → Scheduled tasks** has a prompt for each: the brief task calls `write_brief` (switch off the automatic brief under Settings → Daily brief); the triage task posts one result per email that needs you, with source `email-triage`, the thread id as `ref` and the follow-up as a suggested task. It needs an email tool in that AI tool, and AI Center never reads or sends email for it.
+The daily brief and email triage can be scheduled in an outside tool instead of the app. **Settings → Connect AI tools → Scheduled tasks** has a prompt for each: the brief task calls `write_brief` (it follows `prompts/daily-brief.md` in the vault if you keep one); the triage task posts one result per email that needs you, with source `email-triage`, the thread id as `ref` and the follow-up as a suggested task. It needs an email tool in that AI tool, and AI Center never reads or sends email for it.
 
 ## Safety
 

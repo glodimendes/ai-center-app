@@ -1,7 +1,7 @@
 import { NO_AREA } from '@shared/categories'
 import { dueDay, isOverdue } from '@shared/deadline'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { AlertTriangle, Inbox, LayoutList, Loader2, Mail, Plus, RefreshCw, Sparkles } from 'lucide-react'
+import { Inbox, LayoutList, Mail, Plus, Sparkles } from 'lucide-react'
 import type { BriefData } from '@shared/types'
 import { addDays, fmtDuration, isoDate } from '@shared/time'
 import { isAppOnlyLog } from '@shared/record'
@@ -23,16 +23,11 @@ export function Brief() {
   const { openCalendar, selectBlock, openDoc } = useStore()
   const today = isoDate(new Date())
   const [brief, setBrief] = useState<BriefData | null>(null)
-  const [progress, setProgress] = useState<string[]>([])
   const [added, setAdded] = useState<Set<string>>(new Set())
 
   useEffect(() => {
     void api.getBrief(today).then(setBrief)
   }, [today, s])
-  useEffect(() => window.api.onBriefProgress((l) => setProgress((p) => (p.at(-1) === l ? p : [...p.slice(-5), l]))), [])
-  useEffect(() => {
-    if (s.brief.running) setProgress([])
-  }, [s.brief.running])
 
   const items = useMemo(() => {
     const ignored = new Set(s.vault.preferences.ignoreCalendars)
@@ -146,9 +141,6 @@ export function Brief() {
   return (
     <div className="flex-1 min-h-0 flex flex-col">
       <Header title={greeting} sub={new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}>
-        <Button kind="ghost" disabled={s.brief.running} onClick={() => act(api.generateBrief())} label="Run daily brief" title="Run the daily brief now (Claude Haiku, read-only)">
-          {s.brief.running ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />}
-        </Button>
         {toLog.length > 0 && (
           <Button kind="ghost" onClick={() => (openCalendar(today, 'day'), selectBlock(toLog[0].id))} className="text-accent" title="Blocks from today that have ended and aren't logged yet">
             {toLog.length} block{toLog.length > 1 ? 's' : ''} to log
@@ -159,19 +151,6 @@ export function Brief() {
       </Header>
       <div className="flex-1 overflow-y-auto">
         <div className="max-w-5xl mx-auto px-6 @max-3xl:px-4 py-8 flex flex-col gap-6">
-          {s.brief.running && (
-            <div className="rounded-lg bg-accent-soft px-4 py-2.5 text-[12.5px] flex items-center gap-2">
-              <Loader2 size={14} className="animate-spin text-accent" />
-              <span className="font-medium">Preparing today's brief…</span>
-              <span className="text-muted truncate">{progress.at(-1) ?? 'Reading your todos, notes, calendar and email (read-only)'}</span>
-            </div>
-          )}
-          {s.brief.error && !s.brief.running && (
-            <div className="rounded-lg bg-warn-soft text-warn px-4 py-2.5 text-[12.5px] flex items-center gap-2">
-              <AlertTriangle size={14} className="shrink-0" /> <span className="flex-1 min-w-0 break-words">Brief failed: {s.brief.error}</span>
-              <Button onClick={() => act(api.generateBrief())}>Try again</Button>
-            </div>
-          )}
           <SetupNotice />
           <SetupChecklist />
           <div className="text-[13px] text-muted">{summary.join(' · ')}</div>

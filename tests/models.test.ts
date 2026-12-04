@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { availableModels, CLAUDE_MODELS } from '../electron/main/agents/engines/models'
+import { availableModels, CLAUDE_MODELS } from '../electron/main/ai/engines/models'
 
 describe('availableModels', () => {
   it('lists the Claude models', async () => {

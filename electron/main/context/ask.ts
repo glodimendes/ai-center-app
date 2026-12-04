@@ -1,6 +1,6 @@
 import type { ContextEngine } from '@shared/types'
-import { ENGINES, EngineTimeout, failureMessage, runEngine } from '../agents/engines'
-import { findProfile } from '../agents/profiles'
+import { ENGINES, EngineTimeout, failureMessage, runEngine } from '../ai/engines'
+import { findProfile } from '../ai/profiles'
 
 /**
  * One question whose answer is JSON the app parses; the user approves every change.

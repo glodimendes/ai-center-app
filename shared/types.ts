@@ -376,17 +376,6 @@ export interface Settings {
   calendarProvider: 'macos' | 'google'
   /** 'manual' (default): time is planned only when asked. 'auto': the planner places tasks on its own, and Sync writes them. */
   planning?: 'manual' | 'auto'
-  /** Generate the daily brief the first time the app opens each day. */
-  briefAuto: boolean
-  briefEmail: boolean
-  /** System notifications when an agent run fails, waits, or needs your OK while the app is in the background (default on). */
-  agentNotifications?: boolean
-  /** Where agent definitions live; default the vault's AGENTS_DIR (shared/paths.ts). */
-  agentsDir?: string
-  /** Account profiles; unset = one default profile per CLI (claude, codex). */
-  profiles?: import('./agents').AccountProfile[]
-  /** Data sources agents may read (Settings → Data sources). */
-  sources?: import('./agents').SourceDef[]
   /** The zone deadlines without a `tz:` end in; unset: wherever the computer is. */
   deadlineZone?: string
   /** Planned trips: from each date on, future days are planned and shown in that zone. */
@@ -429,6 +418,6 @@ export interface CalendarStatus {
 
 export interface BriefData {
   date: string
-  /** Brief written by the Codex daily-brief automation to briefFile(date) (shared/paths.ts), split by "## " headings. */
+  /** The brief an outside task wrote to briefFile(date) (shared/paths.ts), split by "## " headings. */
   codex: { path: string; sections: { title: string; body: string }[] } | null
 }

@@ -62,8 +62,5 @@ table('AI calls by purpose and model', ['purpose / model', 'calls', 'prompt char
     })
     .sort((a, b) => Number(b[6]) - Number(a[6])))
 
-table('Agent runs (queue wait vs running)', ['agent', 'runs', 'queue p50', 'queue p95', 'run p50', 'run p95', 'tool calls'], group(of('run'), (r) => r.agent)
-  .map(([k, l]) => [k, l.length, ms(pct(l.map((r) => r.queueMs), 50)), ms(pct(l.map((r) => r.queueMs), 95)), ms(pct(l.map((r) => r.runMs), 50)), ms(pct(l.map((r) => r.runMs), 95)), num(sum(l.map((r) => r.tools)) / l.length)]))
-
 const costs = ai.filter((r) => r.costUsd).sort((a, b) => b.costUsd - a.costUsd).slice(0, 5)
 table('Five most expensive calls', ['when', 'purpose', 'model', 'cost $', 'out tok', 'prompt chars'], costs.map((r) => [r.t.slice(5, 16).replace('T', ' '), r.purpose, r.model ?? 'default', r.costUsd.toFixed(3), num(r.outputTokens), num(r.promptChars)]))

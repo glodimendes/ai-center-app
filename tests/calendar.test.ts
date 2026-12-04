@@ -123,8 +123,10 @@ describe('task statuses', () => {
   })
 
   it('groups the board and says what a drop changes', () => {
-    const columns = groupTasks(parse(md), 'status', [])
+    const columns = groupTasks(parse(md), 'status', [], true)
     expect(columns.map((c) => c.tasks.length)).toEqual([2, 1, 1, 1])
+    // Hidden: the done and canceled columns stay as drop targets and say how many they leave out.
+    expect(groupTasks(parse(md), 'status', [], false).map((c) => [c.tasks.length, c.hidden])).toEqual([[2, 0], [1, 0], [0, 1], [0, 1]])
     expect(dropPatch('status', 'doing')).toEqual({ status: 'doing' })
     expect(dropPatch('area', 'thesis')).toBeNull()
   })

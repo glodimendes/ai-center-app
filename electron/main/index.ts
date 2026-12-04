@@ -40,9 +40,9 @@ function createMain() {
   load(main)
   main.on('focus', () => {
     // Coming back to the window refreshes the calendar, at most once a minute (each refresh runs the helper).
-    if (Date.now() - lastFocusRefresh < 60_000) return void controller.maybeRunBrief()
+    if (Date.now() - lastFocusRefresh < 60_000) return
     lastFocusRefresh = Date.now()
-    void controller.refreshCalendar().catch(() => {}).finally(() => void controller.maybeRunBrief())
+    void controller.refreshCalendar().catch(() => {})
   })
   main.on('closed', () => (main = null))
 }
@@ -82,7 +82,7 @@ app.whenReady().then(() => {
   main?.once('ready-to-show', () => metrics.event('startup', { phase: 'window', ms: Date.now() - startedAt }))
   main?.webContents.once('did-finish-load', () => metrics.event('startup', { phase: 'loaded', ms: Date.now() - startedAt }))
   globalShortcut.register('CommandOrControl+Shift+Space', openCapture)
-  void controller.refreshCalendar().catch(() => {}).finally(() => void controller.maybeRunBrief())
+  void controller.refreshCalendar().catch(() => {})
 
   app.on('activate', () => {
     if (!main) createMain()

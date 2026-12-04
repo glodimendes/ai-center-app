@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import { contextBridge, ipcRenderer } from 'electron'
 import type { Api, AppState } from '@shared/api'
 
 const api = new Proxy({} as Api, {
@@ -13,23 +13,11 @@ const api = new Proxy({} as Api, {
 })
 
 contextBridge.exposeInMainWorld('api', {
-  /** The path of a file dropped on the window (the File object itself has none). */
-  pathForFile: (f: File) => webUtils.getPathForFile(f),
   call: (method: keyof Api, ...args: unknown[]) => (api[method] as (...a: unknown[]) => Promise<unknown>)(...args),
   onState: (cb: (s: AppState) => void) => {
     const listener = (_e: unknown, s: AppState) => cb(s)
     ipcRenderer.on('state', listener)
     return () => ipcRenderer.removeListener('state', listener)
-  },
-  onNavigate: (cb: (view: string) => void) => {
-    const listener = (_e: unknown, v: string) => cb(v)
-    ipcRenderer.on('navigate', listener)
-    return () => ipcRenderer.removeListener('navigate', listener)
-  },
-  onBriefProgress: (cb: (line: string) => void) => {
-    const listener = (_e: unknown, line: string) => cb(line)
-    ipcRenderer.on('brief-progress', listener)
-    return () => ipcRenderer.removeListener('brief-progress', listener)
   },
   onProgress: (cb: (line: string) => void) => {
     const listener = (_e: unknown, line: string) => cb(line)

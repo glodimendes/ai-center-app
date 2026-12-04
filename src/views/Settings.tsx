@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { CalendarDays, Clock, Cpu, Database, Plug, ExternalLink, FolderOpen, LayoutGrid, Settings as SettingsIcon, Sun } from 'lucide-react'
+import { CalendarDays, Clock, Cpu, Plug, ExternalLink, FolderOpen, LayoutGrid, Settings as SettingsIcon } from 'lucide-react'
 import { cx } from '@/lib/util'
 import type { Preferences, Weekday } from '@shared/types'
-import { BRIEFS_DIR, PREFERENCES_FILE, TODOS_FILE } from '@shared/paths'
+import { PREFERENCES_FILE, TODOS_FILE } from '@shared/paths'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
 import { Button, Header } from '@/components/ui'
@@ -10,9 +10,6 @@ import { HeadingMap } from './settings/HeadingMap'
 import { AreaSettings, DurationInput, input } from './settings/AreaSettings'
 import { StrategySettings } from './settings/StrategySettings'
 import { DayRules } from './settings/DayRules'
-import { BriefPromptEditor } from './settings/BriefPrompt'
-import { EnginesSettings } from './settings/Engines'
-import { SourcesSettings } from './settings/Sources'
 import { ConnectSettings } from './settings/Connect'
 import { SetupStatus } from '@/components/SetupPanel'
 import { TimeZoneSettings } from './settings/TimeZone'
@@ -21,9 +18,7 @@ const PAGES = [
   { key: 'general', label: 'General', icon: SettingsIcon },
   { key: 'calendar', label: 'Calendar', icon: CalendarDays },
   { key: 'connect', label: 'Connect AI tools', icon: Plug },
-  { key: 'engines', label: 'Engines & accounts', icon: Cpu },
-  { key: 'sources', label: 'Data sources', icon: Database },
-  { key: 'brief', label: 'Daily brief', icon: Sun },
+  { key: 'ai', label: 'AI in the app', icon: Cpu },
   { key: 'areas', label: 'Areas', icon: LayoutGrid },
   { key: 'schedule', label: 'Schedule', icon: Clock }
 ] as const
@@ -130,12 +125,6 @@ export function Settings() {
                 )}
               </div>
             </Card>
-            <Card title="Agent notifications" desc="A system notification and a dock badge when an agent run fails, waits for your OK, changed files to review, or a goal needs you. Only while the app is in the background; they never show an answer.">
-              <label className="flex items-center gap-2 text-[12.5px]">
-                <input type="checkbox" checked={s.settings.agentNotifications !== false} onChange={(e) => act(api.saveSettings({ agentNotifications: e.target.checked }))} />
-                Notify me about agents
-              </label>
-            </Card>
             </>
           )}
           {page === 'connect' && <ConnectSettings />}
@@ -230,50 +219,25 @@ export function Settings() {
             </Card>
             </>
           )}
-          {page === 'engines' && (
+          {page === 'ai' && (
             <>
-            <Card title="Engines & accounts" desc="The AI CLIs this app runs, one profile per login. Agents pick a profile; when its 5-hour or weekly window reaches the ceiling, a run pauses and asks you.">
-              <EnginesSettings />
-              <div className="mt-5 pt-4 border-t border-line/60">
-              <label className="flex items-center gap-2 text-[12.5px]">
+            <Card title="AI in the app" desc="Which command-line tool answers the app's own AI features. Both use your existing login; the app asks them only when you press a button.">
+              <label className="flex flex-wrap items-center gap-2 text-[12.5px]">
                 <span className="text-muted">“Update context” runs with</span>
                 <select className={input} value={s.settings.contextEngine} onChange={(e) => act(api.saveSettings({ contextEngine: e.target.value as 'claude' | 'codex' }))}>
                   <option value="codex">Codex · GPT-5.6 Luna, medium</option>
                   <option value="claude">Claude Code · Haiku 5.5, medium</option>
                 </select>
-                <span className="text-[11.5px] text-faint">uses your existing subscription; file edits inside the vault only</span>
+                <span className="text-[11.5px] text-faint">file edits inside the vault only, reviewed by you</span>
               </label>
-              <label className="flex items-center gap-2 text-[12.5px]">
-                <span className="text-muted">“Suggest estimates” and “Plan with a wish” ask</span>
+              <label className="flex flex-wrap items-center gap-2 mt-3 text-[12.5px]">
+                <span className="text-muted">Estimates, planning in words and the wrap-up ask</span>
                 <select className={input} value={s.settings.askEngine} onChange={(e) => act(api.saveSettings({ askEngine: e.target.value as 'claude' | 'codex' }))}>
                   <option value="claude">Claude Code · Haiku 5.5, medium</option>
                   <option value="codex">Codex · GPT-5.6 Luna, medium</option>
                 </select>
                 <span className="text-[11.5px] text-faint">gets only the question's text and can't change anything (Codex runs read-only from an empty folder)</span>
               </label>
-              </div>
-            </Card>
-            </>
-          )}
-          {page === 'sources' && (
-            <>
-            <Card title="Data sources" desc="Places agents may read from (vault files, files on this Mac, web pages). Defined once here; an agent lists the ids it needs. The text is passed as read-only data.">
-              <SourcesSettings />
-            </Card>
-            </>
-          )}
-          {page === 'brief' && (
-            <>
-            <Card title="Daily brief" desc={`Prepared by Claude Haiku (cheapest) with read-only access to your vault, Gmail and calendar. It can't send, draft, label or delete anything; suggested todos wait for your click. Saved to ${BRIEFS_DIR}/.`}>
-              <label className="flex items-center gap-2 text-[12.5px]">
-                <input type="checkbox" checked={s.settings.briefAuto} onChange={(e) => act(api.saveSettings({ briefAuto: e.target.checked }))} />
-                Prepare it automatically the first time I open the app each day (after 04:00). Off if a task in another tool writes it (Connect AI tools)
-              </label>
-              <label className="flex items-center gap-2 mt-2 text-[12.5px]">
-                <input type="checkbox" checked={s.settings.briefEmail} onChange={(e) => act(api.saveSettings({ briefEmail: e.target.checked }))} />
-                Include email (Gmail via your claude.ai connection, read-only)
-              </label>
-              <BriefPromptEditor />
             </Card>
             </>
           )}

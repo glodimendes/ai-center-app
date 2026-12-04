@@ -11,10 +11,10 @@ import { Dot, Popover } from './ui'
 const SHOWN = 40
 
 /** The tasks as columns; dragging a card sets its status or priority. */
-export function TaskBoard({ tasks, by }: { tasks: Task[]; by: GroupBy }) {
+export function TaskBoard({ tasks, by, showDone }: { tasks: Task[]; by: GroupBy; showDone: boolean }) {
   const s = useStore((st) => st.state)!
   const [over, setOver] = useState<string | null>(null)
-  const columns = groupTasks(tasks, by, s.vault.preferences.categories)
+  const columns = groupTasks(tasks, by, s.vault.preferences.categories, showDone)
   const drop = (column: string, taskId: string) => {
     const t = s.vault.tasks.find((x) => x.id === taskId)
     const patch = dropPatch(by, column)
@@ -45,7 +45,8 @@ export function TaskBoard({ tasks, by }: { tasks: Task[]; by: GroupBy }) {
             {c.tasks.slice(0, SHOWN).map((t) => (
               <Card key={t.id} task={t} movable={by !== 'area'} />
             ))}
-            {c.tasks.length > SHOWN && <div className="px-1 text-[11px] text-faint">{c.tasks.length - SHOWN} more in the list view</div>}
+            {Boolean(c.hidden) && <div className="px-1 text-[11px] text-faint">{c.hidden} hidden (⋯ → Show done tasks)</div>}
+            {c.tasks.length > SHOWN &&<div className="px-1 text-[11px] text-faint">{c.tasks.length - SHOWN} more in the list view</div>}
           </div>
         </section>
       ))}

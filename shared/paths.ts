@@ -40,13 +40,9 @@ export const weeklyFile = (week: string) => `${WEEKLY_DIR}/${week}.md`
 export const PLANNER_DIR = `${TASKS_DIR}/planner`
 export const PREFERENCES_FILE = `${PLANNER_DIR}/preferences.md`
 export const AGENT_OUTPUT_DIR = `${TASKS_DIR}/agent-output`
-export const HANDOFFS_DIR = `${AGENT_OUTPUT_DIR}/handoffs`
-export const GOALS_OUTPUT_DIR = `${AGENT_OUTPUT_DIR}/goals`
 export const ARCHIVE_DIR = `${TASKS_DIR}/archive`
 export const archiveFile = (year: string) => `${ARCHIVE_DIR}/done-${year}.md`
 export const APP_OWNED_DIRS = [BRIEFS_DIR, WEEKLY_DIR, PLANNER_DIR, AGENT_OUTPUT_DIR, ARCHIVE_DIR]
 
 // Prompts
 export const BRIEF_PROMPT_FILE = `${PROMPTS_DIR}/daily-brief.md`
-/** Default folder for agent definitions (Settings can point elsewhere). */
-export const AGENTS_DIR = `${PROMPTS_DIR}/agents`

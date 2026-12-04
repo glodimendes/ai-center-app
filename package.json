@@ -3,7 +3,7 @@
   "productName": "AI Center",
   "version": "0.1.0",
   "private": true,
-  "description": "A macOS planner over plain Markdown notes and your calendar, with AI agents you define",
+  "description": "A macOS planner over plain Markdown notes and your calendar that your AI tools report to",
   "license": "MIT",
   "main": "out/main/index.js",
   "type": "module",

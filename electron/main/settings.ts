@@ -9,7 +9,7 @@ function defaults(): Settings {
   // Development runs against a scratch copy; the packaged app starts with a starter vault in its own data folder,
   // which the first-run setup can swap for the user's own folder.
   const vaultPath = app.isPackaged ? join(app.getPath('userData'), 'Vault') : resolve(app.getAppPath(), '.dev-vault')
-  return { vaultPath, setupDone: !app.isPackaged, autoCommit: true, contextEngine: 'codex', askEngine: 'claude', calendarProvider: 'macos', briefAuto: true, briefEmail: true, hiddenCalendars: [], eventAvailability: {} }
+  return { vaultPath, setupDone: !app.isPackaged, autoCommit: true, contextEngine: 'codex', askEngine: 'claude', calendarProvider: 'macos', hiddenCalendars: [], eventAvailability: {} }
 }
 
 export function loadSettings(): Settings {

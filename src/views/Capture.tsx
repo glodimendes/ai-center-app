@@ -19,15 +19,15 @@ export function Capture() {
             if (e.key === 'Escape') void api.closeCapture()
             if (e.key === 'Enter' && text.trim()) {
               try {
-                const r = await api.capture(text.trim())
-                setSaved(r.kind === 'agent' ? `Sent to ${r.agent}` : 'Saved')
-                setTimeout(() => api.closeCapture(), r.kind === 'agent' ? 900 : 350)
+                await api.addInbox(text.trim())
+                setSaved('Saved')
+                setTimeout(() => api.closeCapture(), 350)
               } catch (err) {
                 setError((err as Error).message)
               }
             }
           }}
-          placeholder="Capture to inbox, or @agent message…"
+          placeholder="Capture to inbox…"
           className="flex-1 bg-transparent outline-none text-[17px] placeholder:text-faint"
         />
         {saved && <span className="text-ok text-[12px]">{saved}</span>}

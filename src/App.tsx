@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState } from 'react'
-import { AlertTriangle, Bell, BookOpen, House, PanelLeftClose, PanelLeftOpen, FileText, Inbox, ListChecks, Bot, MessageCircle, Settings as Cog, Sparkles, TrendingUp, Wand2, type LucideProps } from 'lucide-react'
+import { AlertTriangle, Bell, BookOpen, House, PanelLeftClose, PanelLeftOpen, FileText, Inbox, ListChecks, Settings as Cog, Sparkles, TrendingUp, Wand2, type LucideProps } from 'lucide-react'
 import { api } from '@/lib/api'
 import { bootstrap, useStore, type View } from '@/store/app'
 import { cx } from '@/lib/util'
@@ -13,8 +13,6 @@ import { InboxView } from '@/views/Inbox'
 import { Docs } from '@/views/Docs'
 import { Review } from '@/views/Review'
 import { Settings } from '@/views/Settings'
-import { Agents } from '@/views/Agents'
-import { Chat } from '@/views/Chat'
 import { Setup } from '@/components/Setup'
 import { Alerts, alertItems } from '@/views/Alerts'
 
@@ -37,17 +35,15 @@ function TodayIcon({ size = 15 }: LucideProps) {
 }
 
 /** Sidebar order. Groups are drawn as a labelled section (a plain divider in the icon rail); group 0 (Home) has no label. ⌘ shortcuts follow the order. */
-const GROUPS = ['', 'Organize', 'Work', 'Insights']
+const GROUPS = ['', 'Organize', 'Insights']
 const NAV: { view: View; label: string; icon: (p: LucideProps) => React.ReactNode; key: string; group: number }[] = [
   { view: 'brief', label: 'Home', icon: House, key: '1', group: 0 },
   { view: 'calendar', label: 'Calendar', icon: TodayIcon, key: '2', group: 1 },
   { view: 'tasks', label: 'Tasks', icon: ListChecks, key: '3', group: 1 },
   { view: 'inbox', label: 'Inbox', icon: Inbox, key: '4', group: 1 },
-  { view: 'chat', label: 'Chat', icon: MessageCircle, key: '5', group: 2 },
-  { view: 'agents', label: 'Agents', icon: Bot, key: '6', group: 2 },
-  { view: 'alerts', label: 'Alerts', icon: Bell, key: '7', group: 3 },
-  { view: 'docs', label: 'Docs', icon: BookOpen, key: '8', group: 3 },
-  { view: 'review', label: 'Review', icon: TrendingUp, key: '9', group: 3 }
+  { view: 'alerts', label: 'Alerts', icon: Bell, key: '5', group: 2 },
+  { view: 'docs', label: 'Docs', icon: BookOpen, key: '6', group: 2 },
+  { view: 'review', label: 'Review', icon: TrendingUp, key: '7', group: 2 }
 ]
 
 const RAIL_KEY = 'sidebar'
@@ -161,7 +157,7 @@ export function App() {
         </div>
         <nav className="px-2 flex flex-col gap-0.5">
           {NAV.map(({ view: v, label, icon: Icon, key, group }, idx) => {
-            const count = v === 'inbox' && inboxCount > 0 ? inboxCount : v === 'alerts' && alerts.length > 0 ? alerts.length : v === 'brief' ? state.feed.proposals.length + state.feed.results.length : v === 'agents' ? state.agents.approvals.filter((x) => x.status === 'pending').length + (state.agents.review ? 1 : 0) : 0
+            const count = v === 'inbox' && inboxCount > 0 ? inboxCount : v === 'alerts' && alerts.length > 0 ? alerts.length : v === 'brief' ? state.feed.proposals.length + state.feed.results.length : 0
             const countClass = v === 'alerts' ? (urgent ? 'text-danger' : 'text-warn') : 'text-faint'
             return (
               <Fragment key={v}>
@@ -253,8 +249,6 @@ export function App() {
         {view === 'inbox' && <InboxView />}
         {view === 'docs' && <Docs />}
         {view === 'review' && <Review />}
-        {view === 'chat' && <Chat />}
-        {view === 'agents' && <Agents />}
         {view === 'settings' && <Settings />}
       </main>
       {palette && <CommandPalette onClose={() => setPalette(false)} onUpdateContext={() => (setContextDraft(''), setContextOpen(true))} />}
