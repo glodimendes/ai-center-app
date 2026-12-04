@@ -10,7 +10,11 @@ The UI is in English. Task text is whatever language the user writes, and it mus
 
 ## State (2026-12-04)
 
-**Installed 2026-12-04** (the maintainer is testing it in their daily workflow): everything below, so the lists of unverified things now apply to the installed app. The previous build (`0c7b386`) and its app-data JSON are backed up in `backups/pre-install-2026-12-04/` in the app data folder. **Not pushed.**
+**Handoff (end of the 2026-12-04 session):** everything is committed and **pushed**, and the installed app runs the latest code (`7aa30a8`). The maintainer is testing it in their daily workflow and ended the session there; **start by asking what they found**. The lists of unverified things below now apply to the installed app. On this install they were told to check: the coming week (blocks synced earlier kept as time blocks, nothing duplicated), one time block created, moved and removed against the calendar, a timer run (nothing written to a calendar), and Show done tasks in List and Board. After the install only the app start and a `get_today` over MCP (calendar events and tasks arrive) were checked. Rollback: the previous build (`0c7b386`, zipped) and its app-data JSON are in `backups/pre-install-2026-12-04/` in the app data folder.
+
+- **Open, offered and not decided:** cleaning up done tasks (auto-archive after N days, which needs a done date on the line or from the log; or an **Archive done** button in Tasks; today only the weekly review archives); deleting the unused `agy`, `ollama` and `command` engines.
+- **Waiting on the maintainer:** the scheduled morning brief (and optional email triage) in an outside tool; their Google OAuth client.
+- The Show done tasks fix is covered by a test and typecheck, not looked at on screen by an assistant.
 
 **Handoff (2026-12-04, phase 4: the agent hub is removed):** committed. The local tag `pre-hub-removal` marks the last commit that has it.
 - Task views: **⋯ → Show done tasks** now applies to the list and the boards and is remembered.
@@ -32,7 +36,7 @@ The UI is in English. Task text is whatever language the user writes, and it mus
 
 **Installed earlier:** MCP server and feed, time zones (UTC storage, labelled hour columns, zone-tied deadlines with `shared/deadline.ts`; use its helpers, never compare `due` strings with today). Planned trips too (`settings.trips`). Not verified: a real macOS zone change while the app runs, Codex and AionUI over MCP, whether sessions report without being asked, keyboard triage.
 
-**Next:** the maintainer's feedback from daily use; the real-calendar checks (the coming week right after the switch to manual planning), Google sign-in and the scheduled brief; push when asked.
+**Next:** the maintainer's feedback from daily use, then the real-calendar checks, Google sign-in and the scheduled brief; after that, whatever they pick from ROADMAP.
 
 **Repo:** public, `glodimendes/ai-center-app`, branch `main`. History was rewritten once so every commit uses the GitHub noreply address, and force-pushed with the maintainer's OK; **any further force push needs their explicit OK again**. Local tags: `pre-agent-hub-merge`, `pre-hub-removal`. License: MIT. Test samples use neutral names (the old personal text is still in the public git history).
 
