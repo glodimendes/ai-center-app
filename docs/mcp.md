@@ -42,5 +42,6 @@ The daily brief and email triage can be scheduled in an outside tool instead of 
 - Results, briefs and logged time are written at once; a task reaches the todo file only on your click.
 - The MCP server never touches the vault. It forwards to the running app over a socket in app data that only your user can open, so the app stays the only writer.
 - With the app closed, reads fail and writes are queued in app data (`mcp-inbox.jsonl`) and applied at the next start; lines that fail go to `mcp-inbox.failed.jsonl`.
+- Some tools drop the `env` of a server config, so the setup text starts the server through `/usr/bin/env` with the variables as arguments. A start that asks for `mcp-server.js` without them exits at once instead of opening the app; copy the config again if a tool was set up the old way.
 - Any program running as you could use the socket, as it could edit the vault's files directly. Nothing listens on the network.
 - Logged time shows as a block on the day in the app only: Calendar Sync leaves it out.

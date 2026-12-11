@@ -47,7 +47,6 @@ export interface FeedState {
 export interface ConnectInfo {
   command: string
   args: string[]
-  env: Record<string, string>
   claude: { dir: string; command: string; skillInstalled: boolean }[]
   codex: string
   json: string

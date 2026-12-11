@@ -14,20 +14,17 @@ const skillFile = (dir: string) => join(dir, 'skills', 'ai-center', 'SKILL.md')
 
 const quote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`
 
-export function connectInfo(command: string, script: string, dataDir: string, home = homedir()): ConnectInfo {
-  const args = [script]
-  const env = { ELECTRON_RUN_AS_NODE: '1', AI_CENTER_DATA: dataDir }
-  const add = [
-    'claude mcp add ai-center --scope user',
-    ...Object.entries(env).map(([k, v]) => `-e ${k}=${quote(v)}`),
-    '--',
-    quote(command),
-    ...args.map(quote)
-  ].join(' ')
+// Some tools drop the `env` of a server config, and the app binary without ELECTRON_RUN_AS_NODE is the app
+// itself: such a start is recognised by its arguments, and the setup text puts the variables into the command.
+export const asksForMcp = (argv: string[]) => argv.slice(1).some((a) => /(^|\/)mcp-server\.js$/.test(a))
+
+export function connectInfo(binary: string, script: string, dataDir: string, home = homedir()): ConnectInfo {
+  const command = '/usr/bin/env'
+  const args = ['ELECTRON_RUN_AS_NODE=1', `AI_CENTER_DATA=${dataDir}`, binary, script]
+  const add = ['claude mcp add ai-center --scope user', '--', command, ...args.map(quote)].join(' ')
   return {
     command,
     args,
-    env,
     claude: claudeDirs(home).map((dir) => ({
       dir,
       command: dir === join(home, '.claude') ? add : `CLAUDE_CONFIG_DIR=${quote(dir)} ${add}`,
@@ -36,12 +33,9 @@ export function connectInfo(command: string, script: string, dataDir: string, ho
     codex: [
       '[mcp_servers.ai-center]',
       `command = ${JSON.stringify(command)}`,
-      `args = ${JSON.stringify(args)}`,
-      '',
-      '[mcp_servers.ai-center.env]',
-      ...Object.entries(env).map(([k, v]) => `${k} = ${JSON.stringify(v)}`)
+      `args = ${JSON.stringify(args)}`
     ].join('\n'),
-    json: JSON.stringify({ mcpServers: { 'ai-center': { command, args, env } } }, null, 2),
+    json: JSON.stringify({ mcpServers: { 'ai-center': { command, args } } }, null, 2),
     skill: SKILL_TEXT,
     scheduled: SCHEDULED_TASKS
   }

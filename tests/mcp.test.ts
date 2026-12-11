@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { importQueue, startBridge } from '../electron/main/mcp/bridge'
 import { FeedService } from '../electron/main/mcp/service'
+import { asksForMcp, connectInfo } from '../electron/main/mcp/connect'
 import { INBOX_QUEUE, SOCKET } from '../electron/main/mcp/wire'
 import { createStarterVault } from '../electron/main/vault/starter'
 import { VaultService } from '../electron/main/vault/service'
@@ -99,5 +100,21 @@ describe('mcp tools and feed', () => {
     expect(await importQueue(base, feed.call)).toBe(1)
     expect(feed.feed().proposals.map((p) => p.text)).toEqual(['Queued'])
     expect(await importQueue(base, feed.call)).toBe(0)
+  })
+})
+
+describe('a start that asks for the MCP server without its env', () => {
+  it('is recognised by the script argument, and a normal start is not', () => {
+    expect(asksForMcp(['/Applications/AI Center.app/Contents/MacOS/AI Center', '/Applications/AI Center.app/Contents/Resources/app.asar/out/main/mcp-server.js'])).toBe(true)
+    expect(asksForMcp(['/Applications/AI Center.app/Contents/MacOS/AI Center'])).toBe(false)
+    expect(asksForMcp(['electron', '.', '--remote-debugging-port=9333'])).toBe(false)
+  })
+
+  it('cannot come from the setup text, which carries the variables in the command', () => {
+    const home = mkdtempSync(join(tmpdir(), 'home-'))
+    cleanup.push(() => rmSync(home, { recursive: true, force: true }))
+    const info = connectInfo('/A B/AI Center', '/A B/mcp-server.js', '/A B/data', home)
+    expect([info.command, ...info.args]).toEqual(['/usr/bin/env', 'ELECTRON_RUN_AS_NODE=1', 'AI_CENTER_DATA=/A B/data', '/A B/AI Center', '/A B/mcp-server.js'])
+    expect(info.claude[0].command).toBe("claude mcp add ai-center --scope user -- /usr/bin/env 'ELECTRON_RUN_AS_NODE=1' 'AI_CENTER_DATA=/A B/data' '/A B/AI Center' '/A B/mcp-server.js'")
   })
 })

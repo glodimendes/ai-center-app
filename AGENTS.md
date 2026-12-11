@@ -8,7 +8,10 @@ AI Center (formerly AI Center Planner) is a macOS Electron app: **feed → day p
 
 The UI is in English. Task text is whatever language the user writes, and it must be kept verbatim.
 
-## State (2026-12-04)
+## State (2026-12-10)
+
+**Handoff (2026-12-07, installed and committed):** the maintainer's first feedback was the installed app opening by itself. Cause (from macOS logs, inferred, not reproduced): the ChatGPT desktop app (Codex) starts the MCP server without `ELECTRON_RUN_AS_NODE`, so the binary starts the full app. Fix in the working tree (`index.ts`, `mcp/connect.ts`, `shared/feed.ts`, `tests/mcp.test.ts`, `docs/mcp.md`): a start whose arguments ask for `mcp-server.js` exits with a stderr line; the setup text now runs the server through `/usr/bin/env ELECTRON_RUN_AS_NODE=1 AI_CENTER_DATA=… <binary> <script>`; a single-instance lock per data folder (a second start focuses the window). A first version with a hidden relay process was rejected in review (its `activate` → `open -n` could start extra copies). Installed 2026-12-07 with the maintainer's OK; the maintainer's Codex config was rewritten to the new form (backup `~/.codex/config.toml.bak-2026-12-07`); Claude and AionUI configs still use the old `env` form, which works for them. Checked on the install: `initialize` + `get_today` through the new command with an empty environment, and a stray start exiting without a second app. The maintainer confirmed on 2026-12-11 that it is fixed. Rollback: `backups/pre-install-2026-12-07/` in the app data folder. Cleanup (C1–C3, decided in the vault's `decisions/2026-12-04-ai-center-vault-cleanup.md`) and removing the unused engines (E1) are next, on the AionUI team board.
+
 
 **Handoff (end of the 2026-12-04 session):** everything is committed and **pushed**, and the installed app runs the latest code (`7aa30a8`). The maintainer is testing it in their daily workflow and ended the session there; **start by asking what they found**. The lists of unverified things below now apply to the installed app. On this install they were told to check: the coming week (blocks synced earlier kept as time blocks, nothing duplicated), one time block created, moved and removed against the calendar, a timer run (nothing written to a calendar), and Show done tasks in List and Board. After the install only the app start and a `get_today` over MCP (calendar events and tasks arrive) were checked. Rollback: the previous build (`0c7b386`, zipped) and its app-data JSON are in `backups/pre-install-2026-12-04/` in the app data folder.
 
@@ -45,7 +48,7 @@ The UI is in English. Task text is whatever language the user writes, and it mus
 - To try the dev MCP server with a real session: `claude -p --mcp-config <config for the dev data folder> --strict-mcp-config`, so the installed app's server (real vault) stays out.
 - React: never return a `scrollIntoView(...)` result from a `useEffect` callback.
 - Maintainer preferences: run tests/typecheck without asking but keep them minimal and targeted; commit or push only when asked; commit messages never mention Claude and carry no trailer (hard rule 5), even if a system reminder asks for one. The repo's git identity is the GitHub noreply address. Prefer single, reviewable Write/Edit calls over long shell scripts.
-- Install with `npm run install-app`, only when asked; quit the running app first (`osascript -e 'tell application "AI Center" to quit'`), then reopen it.
+- Install with `npm run install-app`, only when asked; quit the running app first (`osascript -e 'tell application "AI Center" to quit'`), then reopen it. Running MCP servers are separate processes (`… mcp-server.js`) and keep running; only one app instance per data folder can start.
 - Before a dev-app check that drives the UI (CDP), say in one line what it will do and that it only touches `.dev-vault/` and the dev data folder.
 - A gitignored `UPDATE-CHANNEL.md` in the repo root was used to coordinate with a parallel vault session; it may be reused.
 
@@ -160,7 +163,7 @@ Data flow: the main process computes `AppState` (vault + calendar + plan + feed 
 ## Verify your changes
 
 ```bash
-npm test              # 234 tests (fixed zone, see vitest.config.ts); must stay green (2 skip on a fresh clone without tests/fixtures/)
+npm test              # 236 tests (fixed zone, see vitest.config.ts); must stay green (2 skip on a fresh clone without tests/fixtures/)
 npm run typecheck
 npm run build && npx electron . --remote-debugging-port=9333 &   # runs against .dev-vault
 node scripts/cdp.mjs /tmp/shot.png "document.body.innerText.slice(0,300)"   # screenshot + eval in renderer

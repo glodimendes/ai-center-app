@@ -1,12 +1,20 @@
 import { app, BrowserWindow, globalShortcut, ipcMain, nativeTheme } from 'electron'
+import { writeSync } from 'node:fs'
 import { join } from 'node:path'
 import { API_METHODS, type ApiMethod, type AppState } from '@shared/api'
 import { Controller } from './controller'
+import { asksForMcp } from './mcp/connect'
 import { metrics, startedAt } from './metrics'
 
 // App data stays in the folder from before the rename to "AI Center" (settings, plan cache, sync state).
 // Dev builds share the productName with the installed app; keep their settings, caches and sync state apart.
 app.setPath('userData', join(app.getPath('appData'), app.isPackaged ? 'AI Center Planner' : 'ai-center-core-dev'))
+// A tool asking for the MCP server without ELECTRON_RUN_AS_NODE would otherwise open the app: leave at once.
+const stray = asksForMcp(process.argv)
+if (stray) writeSync(2, 'AI Center: to run the MCP server, set ELECTRON_RUN_AS_NODE=1 (copy the config again from Settings → Connect AI tools).\n')
+// One instance per data folder (so dev and installed stay independent): two would both write the vault.
+const first = !stray && app.requestSingleInstanceLock()
+if (!first) app.exit(stray ? 1 : 0)
 
 let main: BrowserWindow | null = null
 let capture: BrowserWindow | null = null
@@ -64,7 +72,16 @@ function openCapture() {
   capture.on('closed', () => (capture = null))
 }
 
+app.on('second-instance', () => {
+  if (!app.isReady()) return
+  if (!main) createMain()
+  if (main?.isMinimized()) main.restore()
+  main?.show()
+  app.focus({ steal: true })
+})
+
 app.whenReady().then(() => {
+  if (!first) return
   metrics.init(join(app.getPath('userData'), 'metrics'))
   metrics.event('startup', { phase: 'ready', ms: Date.now() - startedAt, packaged: app.isPackaged })
   const broadcast = (state: AppState) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.send('state', state))

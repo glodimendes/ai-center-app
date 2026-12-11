@@ -1,6 +1,6 @@
 # Roadmap
 
-Open decisions, next steps and known limits. Last revised 2026-12-04. For how the code is organised and the rules for working on it, see `AGENTS.md`.
+Open decisions, next steps and known limits. Last revised 2026-12-10. For how the code is organised and the rules for working on it, see `AGENTS.md`.
 
 ## Direction (2026-12)
 
@@ -60,7 +60,8 @@ Decided: **the app owns the calendar blocks it creates** (2026-11-11). The weekl
 - **Set up the scheduled brief and email triage** in an outside tool (the installed app no longer writes a brief itself).
 - **Watch recent work on a real vault** (verified in the dev app and by tests only): anything that writes a calendar; logging with a connected calendar; Google sign-in; single-day sync; checking off or skipping a repeating task; the weekly review with **Archive checked tasks**; a day rule, a habit, Wrap up, Suggest estimates, a wish (also through Codex); narrow windows and drag and drop; first launch on a fresh install.
 - **Logging:** let a wrap-up entry log the planned block it matches; move a logged entry by dragging.
-- **Done tasks (offered 2026-12-04, not decided):** they leave the todo file only through the weekly review's **Archive checked tasks**; options are auto-archiving after N days (a done date is needed) or an **Archive done** button in Tasks.
+- **Vault cleanup (decided 2026-12-04, next to build):** retention settings with a **Clean up now** preview and Undo for briefs and posted results (30 days) and app data (90 days); checked tasks deleted 15 days after done (done date from the weekly log, or the day the app first saw it checked); weekly logs older than 12 weeks compacted, never deleted. Then remove the unused `agy`, `ollama` and `command` engines.
+- **MCP start (fixed 2026-12-07):** a tool that drops a server's `env` used to open the app; the setup text now passes the variables through `/usr/bin/env`. Configs copied before that keep working only in tools that pass `env`.
 - **App optimization (maintainer, 2026-11-22; measure first):** app data and the vault's `planner: …` commits only grow; every state push rebuilds the whole `AppState`; the renderer bundle is large. `npm run usage-report` is the measuring tool.
 
 ## Known limitations
