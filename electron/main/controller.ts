@@ -26,6 +26,8 @@ import { plan } from './scheduler/plan'
 import { needsFullPlan, planningDay } from './scheduler/cadence'
 import { PLAN_VARIANTS, applyVariant, planMetrics } from './scheduler/variants'
 import { loadSettings, saveSettings } from './settings'
+import { applyCleanup, scanCleanup, undoCleanup, type Held } from './cleanup'
+import { cleanupKey, retentionOf, type CleanupPreview } from '@shared/cleanup'
 import { ContextSession } from './context/session'
 import { detectCli } from './ai/cli'
 import { createStarterVault } from './vault/starter'
@@ -1045,6 +1047,50 @@ export class Controller implements Api {
     const skipped = this.context.undo()
     this.push()
     return skipped
+  }
+
+  // --- housekeeping -----------------------------------------------------------
+  private held: Held[] = []
+  private cleanupRoots = () => ({ vault: this.settings.vaultPath, data: app.getPath('userData') })
+
+  async cleanupPreview(): Promise<CleanupPreview> {
+    return { files: scanCleanup(this.cleanupRoots(), isoDate(new Date()), retentionOf(this.settings.retention)), undoable: this.held.length }
+  }
+
+  /** Vault files git tracked when they were deleted: the same ones are committed back by Undo. */
+  private heldTracked: string[] = []
+
+  /** One vault commit for what a cleanup or its Undo changed in the vault (only when auto-commit is on). */
+  private async commitCleanup(paths: string[], subject: string) {
+    if (!this.settings.autoCommit || !paths.length) return
+    try {
+      await this.vault.git.commitNow(paths, subject, paths.map((f) => `- ${f}`).join('\n'))
+    } catch (err) {
+      this.vault.git.lastError = String((err as { stderr?: string }).stderr ?? err).trim().split('\n')[0].slice(0, 200)
+    }
+  }
+
+  async cleanupRun(keys: string[]): Promise<number> {
+    if (this.context.running) throw new Error('A context update is running. Try again when it is finished.')
+    // Only what is stale right now and was previewed: a key the scan no longer lists is ignored.
+    const want = new Set(keys)
+    const files = (await this.cleanupPreview()).files.filter((f) => want.has(cleanupKey(f)))
+    const tracked = await this.vault.git.tracked(files.filter((f) => f.where === 'vault').map((f) => f.path))
+    this.held = applyCleanup(this.cleanupRoots(), files)
+    this.heldTracked = tracked.filter((p) => this.held.some((h) => h.path === p))
+    await this.commitCleanup(this.heldTracked, `planner: clean up ${this.held.length} old file${this.held.length === 1 ? '' : 's'}`)
+    this.push()
+    return this.held.length
+  }
+
+  async cleanupUndo(): Promise<number> {
+    const back = undoCleanup(this.cleanupRoots(), this.held)
+    const paths = this.heldTracked.filter((p) => back.some((h) => h.path === p))
+    this.held = []
+    this.heldTracked = []
+    await this.commitCleanup(paths, `planner: restore ${back.length} file${back.length === 1 ? '' : 's'} from the last clean up`)
+    this.push()
+    return back.length
   }
 
   // --- calendar display & availability ----------------------------------------

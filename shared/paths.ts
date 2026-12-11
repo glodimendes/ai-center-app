@@ -40,6 +40,8 @@ export const weeklyFile = (week: string) => `${WEEKLY_DIR}/${week}.md`
 export const PLANNER_DIR = `${TASKS_DIR}/planner`
 export const PREFERENCES_FILE = `${PLANNER_DIR}/preferences.md`
 export const AGENT_OUTPUT_DIR = `${TASKS_DIR}/agent-output`
+/** In the app's own data folder, not the vault: the usage log, one file per day. */
+export const METRICS_DIR = 'metrics'
 export const ARCHIVE_DIR = `${TASKS_DIR}/archive`
 export const archiveFile = (year: string) => `${ARCHIVE_DIR}/done-${year}.md`
 export const APP_OWNED_DIRS = [BRIEFS_DIR, WEEKLY_DIR, PLANNER_DIR, AGENT_OUTPUT_DIR, ARCHIVE_DIR]

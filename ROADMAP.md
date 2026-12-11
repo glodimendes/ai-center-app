@@ -28,6 +28,8 @@ AI Center becomes **feed → day plan → log**, plus **one MCP server** that ev
 
 **The hub removed (2026-12-04), phase 4:** done: agents, chat, goals, routines, Gmail and the built-in brief are gone; the engines moved to `electron/main/ai/`. The local tag `pre-hub-removal` has the old code. Weekly structure suggestions, the last open item of phase 3, were dropped to Ideas. All four phases are done.
 
+**Cleanup (2026-12-11):** done: retention settings, Clean up now with preview and Undo, and a reminder on Home, for briefs, results and the usage log (`docs/planner.md` "Cleaning up"). Not built: deleting checked tasks (needs a done date) and compacting old weekly logs; the one-time removal of the old agent leftovers.
+
 **Left over:** the `agy`, `ollama` and `command` engines and `availableModels` / `EFFORTS` have no user in the app (kept; delete if nothing needs them). Old agent files and app data stay on disk.
 
 **Calendar and tasks (2026-12-03):** decided and built: manual planning is the default, auto-placement a setting; Today and Week became one Calendar (day, 3 days, week, month, agenda); events and time blocks made by hand are written at once; planning on request in a panel with a conversation; statuses, board and deadline flags. Also: Google sign-in from the calendar sidebar and repeating new events. Still open: checks against a real calendar; changing or ending a whole series; several direct Google accounts (offered, not asked for). Task ideas offered, not picked: a task detail panel; "planned for" and blocked vs estimated time on rows; quick create in plain text from the tokens; saved views; a projects view with progress; keyboard triage with bulk changes; calendar actions in ⌘K; a timeline by deadline.

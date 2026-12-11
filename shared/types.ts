@@ -370,6 +370,10 @@ export interface Settings {
   /** The Home "Get set up" checklist was dismissed. */
   checklistDismissed?: boolean
   autoCommit: boolean
+  /** How long briefs, handled results and the usage log are kept before Clean up offers to delete them. */
+  retention?: import('./cleanup').Retention
+  /** The cleanup reminder on Home stays away until this day (YYYY-MM-DD). */
+  cleanupRemindAfter?: string
   contextEngine: ContextEngine
   /** Who answers the one-shot planning questions (Suggest estimates, Plan with a wish). */
   askEngine: ContextEngine

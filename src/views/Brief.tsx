@@ -16,6 +16,7 @@ import { Button, Header, MoreMenu } from '@/components/ui'
 import { Feed } from '@/components/Feed'
 import { NowNext } from '@/components/NowNext'
 import { SetupChecklist, SetupNotice } from '@/components/SetupPanel'
+import { CleanupNotice } from '@/components/CleanupDialog'
 
 /** Home: what needs a decision, then what the day's brief says. */
 export function Brief() {
@@ -153,6 +154,7 @@ export function Brief() {
         <div className="max-w-5xl mx-auto px-6 @max-3xl:px-4 py-8 flex flex-col gap-6">
           <SetupNotice />
           <SetupChecklist />
+          <CleanupNotice />
           <div className="text-[13px] text-muted">{summary.join(' · ')}</div>
           {rows}
         </div>

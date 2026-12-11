@@ -74,6 +74,13 @@ export class VaultGit {
     await run('git', [...args, '--only', '--', ...files])
   }
 
+  /** Which of these files git tracks (a commit of an untracked path would fail). */
+  async tracked(files: string[]): Promise<string[]> {
+    if (!this.available || !files.length) return []
+    const { stdout } = await run('git', ['-C', this.vault, 'ls-files', '-z', '--', ...files])
+    return stdout.split('\0').filter(Boolean)
+  }
+
   /** Commit specific files right away (regardless of the auto-commit setting). */
   async commitNow(files: string[], subject: string, body?: string) {
     if (!this.available || !files.length) return

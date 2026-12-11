@@ -13,6 +13,8 @@ import { DayRules } from './settings/DayRules'
 import { ConnectSettings } from './settings/Connect'
 import { SetupStatus } from '@/components/SetupPanel'
 import { TimeZoneSettings } from './settings/TimeZone'
+import { CleanupDialog } from '@/components/CleanupDialog'
+import { retentionOf, type Retention } from '@shared/cleanup'
 
 const PAGES = [
   { key: 'general', label: 'General', icon: SettingsIcon },
@@ -32,6 +34,7 @@ export function Settings() {
   const [clientId, setClientId] = useState(s.settings.googleClientId ?? '')
   const [secret, setSecret] = useState(s.settings.googleClientSecret ?? '')
   const [connecting, setConnecting] = useState(false)
+  const [cleaning, setCleaning] = useState(false)
   const [page, setPageState] = useState<PageKey>(() => {
     try {
       const k = localStorage.getItem('settings-page')
@@ -108,6 +111,32 @@ export function Settings() {
                 <input type="checkbox" checked={s.settings.autoCommit} onChange={(e) => act(api.saveSettings({ autoCommit: e.target.checked }))} />
                 Commit each change to the vault's git history (authored by you) so everything can be undone
               </label>
+            </Card>
+            <Card title="Clean up" desc="How long the app keeps what it wrote itself. Nothing is deleted without a preview and your click, and Undo brings it back. Your own notes and tasks are never touched.">
+              <div className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-2 items-center text-[12.5px] max-w-md">
+                {(
+                  [
+                    ['briefs', 'Daily briefs (days)'],
+                    ['results', 'Results you have dealt with (days)'],
+                    ['data', "The app's usage log (days)"]
+                  ] as [keyof Retention, string][]
+                ).map(([k, label]) => (
+                  <label key={k} className="contents">
+                    {label}
+                    <input
+                      type="number"
+                      min={7}
+                      className={cx(input, 'w-20')}
+                      defaultValue={retentionOf(s.settings.retention)[k]}
+                      onBlur={(e) => act(api.saveSettings({ retention: { ...retentionOf(s.settings.retention), [k]: Number(e.target.value) } }))}
+                    />
+                  </label>
+                ))}
+              </div>
+              <Button className="mt-3" onClick={() => setCleaning(true)}>
+                Clean up now…
+              </Button>
+              {cleaning && <CleanupDialog onClose={() => setCleaning(false)} />}
             </Card>
             <Card title="Time zone" desc="Times are stored in UTC and shown in this computer's zone (coming days in a planned trip's), daylight saving included. Change zone in macOS; past work, pins and calendar events keep the real moment, while working hours and day rules follow the local clock.">
               <TimeZoneSettings />

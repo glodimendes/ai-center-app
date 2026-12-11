@@ -172,6 +172,13 @@ export interface Api {
   connectInfo(): Promise<ConnectInfo>
   /** Writes the work-protocol skill into a Claude Code profile folder. */
   installSkill(dir: string): Promise<void>
+  // housekeeping (docs/planner.md "Cleaning up")
+  /** What is older than its retention, and how many files Undo can bring back. */
+  cleanupPreview(): Promise<import('./cleanup').CleanupPreview>
+  /** Deletes the previewed files (`where:path` keys, only those still listed). Returns how many. */
+  cleanupRun(keys: string[]): Promise<number>
+  /** Brings back what the last cleanup deleted. Returns how many. */
+  cleanupUndo(): Promise<number>
   // time zones
   /** One-off: stores the weekly files' zone-less times as UTC. Returns the files rewritten. */
   convertTimes(history: ZoneHistory): Promise<number>
@@ -260,7 +267,7 @@ export type ApiMethod = keyof Api
 
 /** The renderer may call these and nothing else on the controller. Typed so it can't drift from Api. */
 export const API_METHODS: Record<ApiMethod, true> = {
-  getState: true, convertTimes: true, feedAccept: true, feedDismiss: true, feedResult: true, feedAddSuggested: true, connectInfo: true, installSkill: true, checkSetup: true, applySetup: true, track: true, patchTask: true, addTask: true, deleteTask: true, indentTask: true, addSubtask: true, reorderTask: true,
+  getState: true, convertTimes: true, feedAccept: true, feedDismiss: true, feedResult: true, feedAddSuggested: true, connectInfo: true, cleanupPreview: true, cleanupRun: true, cleanupUndo: true, installSkill: true, checkSetup: true, applySetup: true, track: true, patchTask: true, addTask: true, deleteTask: true, indentTask: true, addSubtask: true, reorderTask: true,
   completeTask: true, skipOccurrence: true, addInbox: true, inboxToTask: true, removeInbox: true, replan: true, planOption: true,
   applyPlanOption: true, pin: true, unpin: true, logBlock: true, unlog: true, timerStart: true, timerStop: true, timerCancel: true, recordTime: true, planWrapUp: true, applyWrapUp: true, openHomeLayout: true, getBrief: true,   setCalendarVisible: true, setCalendarBusy: true, setEventAvailability: true, createEvent: true, acceptBlocks: true, editEvent: true, deleteEvent: true,
   addTaskToBlock: true, removeTaskFromBlock: true, removeBlock: true, postponeBlock: true, restoreBlock: true, releaseHold: true,
