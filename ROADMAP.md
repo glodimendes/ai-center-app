@@ -1,6 +1,6 @@
 # Roadmap
 
-Open decisions, next steps and known limits. Last revised 2026-12-12. For how the code is organised and the rules for working on it, see `AGENTS.md`.
+Open decisions, next steps and known limits. Last revised 2026-12-14. For how the code is organised and the rules for working on it, see `AGENTS.md`.
 
 ## Direction (2026-12)
 
@@ -20,7 +20,15 @@ AI Center becomes **feed → day plan → log**, plus **one MCP server** that ev
 
 **Direction restart (2026-12-11):** the earlier phases and rules above are being re-examined from a clean slate. Phase 0 settles the vision, goals and structure, with research on existing assistants, candidate architectures, safety and terms, and cost. Findings so far: compose existing tools instead of building a new agent runtime; build the day-plan workflow and an approval broker for irreversible actions (outbox, one-time approval, a sender tool that alone holds credentials, audit log); decide the front door after a short check of phone and always-on use. No build phase is planned until the structure is approved.
 
-**Open:** which actions may run without asking; what, if anything, cloud assistants may see; the mailbox for triage.
+**Settled (2026-12-14, plan in the maintainer's vault):** AI Center becomes a single app that runs the agents itself. This replaces "orchestration lives in outside tools" above.
+- **Assistant and roles:** a proactive assistant within user-set rules; a general leader and project leaders with specialists, as vault configuration.
+- **Agents:** Codex over ACP; Claude as the direct Claude Code CLI with its own config folder.
+- **Models:** API, other CLI and local models later, behind provider spend limits.
+- **Enforcement:** AI Center's MCP server checks each session's role on every call. An executor alone holds the send and calendar credentials and acts only on a click on the exact action or a calendar bundle (at most 10).
+- **Mail:** Gmail read-only for testing and the pilot, read in a lean Linux VM.
+- **Messaging:** drafts only.
+- **Order:** T1 (agent-runner test on made-up data) → T2 (mail VM) → slice 1 (assistant) → slice 2 (mail, models, pilot) → slice 3 (leaders, proactivity) → stage 2 (sending, calendar, phone) → stage 3 (always-on, local or hosted vault).
+- **Rules:** rule changes (8 additive, 4, 3) wait for the maintainer's OK on exact wording.
 
 **Order:**
 1. **MCP server and feed:** tools `get_context`, `get_today`, `list_tasks`, `propose_task`, `post_result`, `log_work`; feed on Home; a Settings page that connects the tools; a work protocol (`workflows/agent-work-protocol.md`, repeated in the server's instructions, plus a skill).
