@@ -8,7 +8,11 @@ AI Center (formerly AI Center Planner) is a macOS Electron app: **feed → day p
 
 The UI is in English. Task text is whatever language the user writes, and it must be kept verbatim.
 
-## State (2026-12-10)
+## State (2026-12-14)
+
+**Handoff (2026-12-14):** no repo code changed since 2026-12-11. The restarted direction was planned in the maintainer's vault (project notes, not this repo): the final plan, version 4.2, passed review on 2026-12-13 and exists as a PDF there. It adds an agent runner, role checks on the MCP server, an executor for outward actions and a lean VM for mail; it needs new wording for hard rules 4 and 8, **not yet approved or applied: do not edit those rules until the maintainer approves the exact text and asks for the commit**. The next step is test T1 (agent runner on made-up data), a standalone script in a scratch `/tmp` folder that does not start the app or touch the repo, the real vault or the user's CLI configs. T1 preparation was started and stopped before any scaffold or login: the credential-storage check for the two CLIs with a redirected config folder is still open (a before-snapshot of the CLI config folders' modification times was saved under `/tmp`). No build work on the app until the maintainer approves.
+
+**Handoff (2026-12-11):** two commits since the last push, both installed: `a865130` (the MCP start fix below) and `afe091a` (vault cleanup step 1: retention limits and **Clean up now** with preview and Undo in Settings → General; Home reminder; code in `electron/main/cleanup.ts`, `shared/cleanup.ts`, `src/components/CleanupDialog.tsx`; never deletes anything with an unreadable or impossible date; the old silent 90-day prune of usage data in `metrics.ts` is unchanged). Rollback for this install: `backups/pre-install-2026-12-11/` in the app data folder. Nothing is pushed. The remaining cleanup (checked tasks, weekly logs) and removal of the unused engines are paused while the maintainer restarts the direction from a clean slate (see ROADMAP "Direction restart"); do not start new build work until the maintainer approves the structure.
 
 **Handoff (2026-12-07, installed and committed):** the maintainer's first feedback was the installed app opening by itself. Cause (from macOS logs, inferred, not reproduced): the ChatGPT desktop app (Codex) starts the MCP server without `ELECTRON_RUN_AS_NODE`, so the binary starts the full app. Fix in the working tree (`index.ts`, `mcp/connect.ts`, `shared/feed.ts`, `tests/mcp.test.ts`, `docs/mcp.md`): a start whose arguments ask for `mcp-server.js` exits with a stderr line; the setup text now runs the server through `/usr/bin/env ELECTRON_RUN_AS_NODE=1 AI_CENTER_DATA=… <binary> <script>`; a single-instance lock per data folder (a second start focuses the window). A first version with a hidden relay process was rejected in review (its `activate` → `open -n` could start extra copies). Installed 2026-12-07 with the maintainer's OK; the maintainer's Codex config was rewritten to the new form (backup `~/.codex/config.toml.bak-2026-12-07`); Claude and AionUI configs still use the old `env` form, which works for them. Checked on the install: `initialize` + `get_today` through the new command with an empty environment, and a stray start exiting without a second app. The maintainer confirmed on 2026-12-11 that it is fixed. Rollback: `backups/pre-install-2026-12-07/` in the app data folder. Cleanup (C1–C3, decided in the vault's `decisions/2026-12-04-ai-center-vault-cleanup.md`) and removing the unused engines (E1) are next, on the AionUI team board.
 
@@ -163,7 +167,7 @@ Data flow: the main process computes `AppState` (vault + calendar + plan + feed 
 ## Verify your changes
 
 ```bash
-npm test              # 236 tests (fixed zone, see vitest.config.ts); must stay green (2 skip on a fresh clone without tests/fixtures/)
+npm test              # 242 tests (fixed zone, see vitest.config.ts); must stay green (2 skip on a fresh clone without tests/fixtures/)
 npm run typecheck
 npm run build && npx electron . --remote-debugging-port=9333 &   # runs against .dev-vault
 node scripts/cdp.mjs /tmp/shot.png "document.body.innerText.slice(0,300)"   # screenshot + eval in renderer

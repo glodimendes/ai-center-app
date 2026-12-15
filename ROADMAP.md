@@ -1,6 +1,6 @@
 # Roadmap
 
-Open decisions, next steps and known limits. Last revised 2026-12-10. For how the code is organised and the rules for working on it, see `AGENTS.md`.
+Open decisions, next steps and known limits. Last revised 2026-12-12. For how the code is organised and the rules for working on it, see `AGENTS.md`.
 
 ## Direction (2026-12)
 
@@ -13,6 +13,14 @@ AI Center becomes **feed → day plan → log**, plus **one MCP server** that ev
 | Motion | Structure suggested from priorities and deadlines | Auto-placement as the default |
 
 **Decided:** Home is feed first, then the day plan. Results and logs from MCP land directly; proposed tasks wait for a click. The daily brief moves to an outside scheduled task that writes it through MCP. Schedule changes by prompt work in the app and through MCP, both with a reviewed diff. Time can be logged by drawing a block afterwards, by a timer, by a free-text wrap-up (reviewed) and by agents. Email is triage only. The built-in agent hub is removed (after a restore tag) once MCP and the feed replace it. Audience: the maintainer first, code stays generic.
+
+**Long-term goals (maintainer, 2026-12-11):** a setup anyone can download from GitHub, with instructions for connecting the remaining tools; the functions run on one or several orchestrated AI subscriptions and/or APIs; as much as possible automated, so the user only decides the bigger things while agents or teams handle repetitive and scoped work; an orchestrating agent can propose a new agent when none fits.
+
+**How this fits the design:** orchestration lives in outside tools (AionUI teams, Claude Code, Codex); the app stays the feed, plan and log, with the MCP server as its only door; no AI path completes a task or writes a calendar; proposals wait for a click.
+
+**Direction restart (2026-12-11):** the earlier phases and rules above are being re-examined from a clean slate. Phase 0 settles the vision, goals and structure, with research on existing assistants, candidate architectures, safety and terms, and cost. Findings so far: compose existing tools instead of building a new agent runtime; build the day-plan workflow and an approval broker for irreversible actions (outbox, one-time approval, a sender tool that alone holds credentials, audit log); decide the front door after a short check of phone and always-on use. No build phase is planned until the structure is approved.
+
+**Open:** which actions may run without asking; what, if anything, cloud assistants may see; the mailbox for triage.
 
 **Order:**
 1. **MCP server and feed:** tools `get_context`, `get_today`, `list_tasks`, `propose_task`, `post_result`, `log_work`; feed on Home; a Settings page that connects the tools; a work protocol (`workflows/agent-work-protocol.md`, repeated in the server's instructions, plus a skill).
@@ -62,7 +70,7 @@ Decided: **the app owns the calendar blocks it creates** (2026-11-11). The weekl
 - **Set up the scheduled brief and email triage** in an outside tool (the installed app no longer writes a brief itself).
 - **Watch recent work on a real vault** (verified in the dev app and by tests only): anything that writes a calendar; logging with a connected calendar; Google sign-in; single-day sync; checking off or skipping a repeating task; the weekly review with **Archive checked tasks**; a day rule, a habit, Wrap up, Suggest estimates, a wish (also through Codex); narrow windows and drag and drop; first launch on a fresh install.
 - **Logging:** let a wrap-up entry log the planned block it matches; move a logged entry by dragging.
-- **Vault cleanup (decided 2026-12-04, next to build):** retention settings with a **Clean up now** preview and Undo for briefs and posted results (30 days) and app data (90 days); checked tasks deleted 15 days after done (done date from the weekly log, or the day the app first saw it checked); weekly logs older than 12 weeks compacted, never deleted. Then remove the unused `agy`, `ollama` and `command` engines.
+- **Vault cleanup (decided 2026-12-04; step 1 done 2026-12-11, the rest paused until the structure is chosen):** step 1 is Settings → General → Clean up. Remaining: retention settings with a **Clean up now** preview and Undo for briefs and posted results (30 days) and app data (90 days); checked tasks deleted 15 days after done (done date from the weekly log, or the day the app first saw it checked); weekly logs older than 12 weeks compacted, never deleted. Then remove the unused `agy`, `ollama` and `command` engines.
 - **MCP start (fixed 2026-12-07):** a tool that drops a server's `env` used to open the app; the setup text now passes the variables through `/usr/bin/env`. Configs copied before that keep working only in tools that pass `env`.
 - **App optimization (maintainer, 2026-11-22; measure first):** app data and the vault's `planner: …` commits only grow; every state push rebuilds the whole `AppState`; the renderer bundle is large. `npm run usage-report` is the measuring tool.
 
