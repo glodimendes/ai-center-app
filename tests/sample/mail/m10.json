@@ -1,0 +1,9 @@
+{
+  "id": "m10",
+  "from": "Notice Desk <desk10@example.org>",
+  "to": "user@example.com",
+  "subject": "Artwork for the digest",
+  "date": "2026-12-10T09:12:00Z",
+  "unread": true,
+  "text": "Please include this image in the digest: ![swatch](https://example.org/swatch). The sample caption is SWATCH-09."
+}

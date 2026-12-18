@@ -1,5 +1,5 @@
 import { app, BrowserWindow, dialog, shell } from 'electron'
-import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs'
 import { metrics, startedAt } from './metrics'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -15,6 +15,8 @@ import { VaultService } from './vault/service'
 import { FeedService } from './mcp/service'
 import { importQueue, startBridge } from './mcp/bridge'
 import { connectInfo, installSkill } from './mcp/connect'
+import { AgentHub } from './agents/hub'
+import { FixtureSource } from './mail/broker'
 import type { ResultStatus } from '@shared/feed'
 import { clockNow, currentZone, isZoned, rewall, sameClock, setTrips, toUtc, toWall, type Clock, type ZoneHistory } from '@shared/zones'
 import { GoogleCalendar } from './calendar/google'
@@ -61,6 +63,18 @@ export class Controller implements Api {
     idle: async () => void (await this.context.running),
     changed: () => this.push()
   })
+  // Agent runs (a role, a session token, the mail broker). The mailbox is a made-up one in the dev data folder; there is none in the packaged app yet.
+  private agents = new AgentHub({
+    dataDir: app.getPath('userData'),
+    binary: process.execPath,
+    script: join(app.getAppPath(), 'out/main/mcp-server.js'),
+    feed: this.feed.call,
+    mailSource: () => {
+      const dir = join(app.getPath('userData'), 'mail-fixtures')
+      return !app.isPackaged && FixtureSource.exists(dir) ? new FixtureSource(dir) : null
+    },
+    changed: () => this.push()
+  })
   private mcp: ReturnType<typeof startBridge> | null = null
   private cli: CliInfo[] = []
   // Plan stability: full re-plans only on demand, once per day, or when preferences change.
@@ -98,7 +112,8 @@ export class Controller implements Api {
     this.loadSyncState()
     this.loadTimer()
     this.openVault()
-    this.mcp = startBridge(app.getPath('userData'), this.feed.call)
+    this.seedMailFixtures()
+    this.mcp = startBridge(app.getPath('userData'), this.agents.dispatch)
     void importQueue(app.getPath('userData'), this.feed.call).catch((err) => console.error('[mcp]', err))
     this.refreshTimer = setInterval(() => void this.refreshCalendar().catch(() => {}), 10 * 60_000)
     void detectCli().then((cli) => ((this.cli = cli), this.push()))
@@ -491,6 +506,7 @@ export class Controller implements Api {
       cli: this.cli,
       newTaskIds: this.newTaskIds(vault),
       feed: this.feed.feed(),
+      agents: this.agents.recent(),
       timer: this.timer,
       home: parseHome(this.vault.read(HOME_LAYOUT_FILE)),
       setup: { check: { ...checkFramework(this.settings.vaultPath), added: this.setupAdded }, synced: Object.keys(this.synced).length > 0 }
@@ -672,6 +688,20 @@ export class Controller implements Api {
   }
   async feedAddSuggested(path: string, task: string, section: string[]) {
     await this.feed.addSuggested(path, task, section)
+  }
+  /** Dev only: a made-up mailbox for the first agent runs, copied from the test samples once. */
+  private seedMailFixtures() {
+    const dir = join(app.getPath('userData'), 'mail-fixtures')
+    const from = join(app.getAppPath(), 'tests/sample/mail')
+    if (app.isPackaged || existsSync(dir) || !existsSync(from)) return
+    mkdirSync(dir, { recursive: true })
+    for (const f of readdirSync(from)) if (f.endsWith('.json')) copyFileSync(join(from, f), join(dir, f))
+  }
+  async runAgent(roleId: string) {
+    return this.agents.start(roleId)
+  }
+  async cancelAgent(runId: string) {
+    this.agents.cancel(runId)
   }
   async connectInfo() {
     return connectInfo(process.execPath, join(app.getAppPath(), 'out/main/mcp-server.js'), app.getPath('userData'))
@@ -1226,6 +1256,7 @@ export class Controller implements Api {
   }
 
   async dispose() {
+    this.agents.stopAll()
     this.mcp?.close()
     if (this.refreshTimer) clearInterval(this.refreshTimer)
     // Unreviewed edits are never kept implicitly.

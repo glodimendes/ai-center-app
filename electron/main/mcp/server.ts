@@ -9,9 +9,12 @@ import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { INBOX_QUEUE, SOCKET } from './wire'
 import { MCP_INSTRUCTIONS } from './protocol'
-import { TOOLS } from './tools'
+import { SESSION_TOOLS, TOOLS } from './tools'
 
 const DATA = process.env.AI_CENTER_DATA || join(homedir(), 'Library/Application Support/AI Center Planner')
+
+// Set only for an agent run started by the app: every call carries it, and the app checks it against the run's role.
+const SESSION = process.env.AI_CENTER_SESSION || undefined
 
 class AppClosed extends Error {}
 
@@ -24,7 +27,7 @@ function ask(tool: string, args: unknown): Promise<unknown> {
     socket.setTimeout(120_000, () => socket.destroy(new Error("AI Center didn't answer in time. Check the app before retrying.")))
     socket.on('connect', () => {
       connected = true
-      socket.write(`${JSON.stringify({ tool, args })}\n`)
+      socket.write(`${JSON.stringify({ tool, args, token: SESSION })}\n`)
     })
     socket.on('data', (d) => {
       buf += d
@@ -40,13 +43,14 @@ function ask(tool: string, args: unknown): Promise<unknown> {
 }
 
 async function callTool(name: string, args: unknown): Promise<unknown> {
-  const tool = TOOLS.find((t) => t.name === name)
+  const tool = (SESSION ? [...TOOLS, ...SESSION_TOOLS] : TOOLS).find((t) => t.name === name)
   if (!tool) throw new Error(`Unknown tool ${name}`)
   try {
     return await ask(name, args)
   } catch (err) {
     if (!(err instanceof AppClosed)) throw err
-    if (!tool.write) throw new Error('AI Center is not open. Ask the user to open it, then try again.')
+    // A run of the app never queues writes for later: it fails, so nothing is applied after the run ended.
+    if (SESSION || !tool.write) throw new Error('AI Center is not open. Ask the user to open it, then try again.')
     mkdirSync(DATA, { recursive: true })
     appendFileSync(join(DATA, INBOX_QUEUE), `${JSON.stringify({ tool: name, args, at: new Date().toISOString() })}\n`, { mode: 0o600 })
     return 'AI Center is not open. Saved; it will be applied the next time the app starts.'
@@ -61,9 +65,21 @@ async function handle({ id, method, params }: Message) {
   // Notifications (no id) need no answer.
   if (id === undefined) return
   if (method === 'initialize')
-    return send({ id, result: { protocolVersion: params?.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'ai-center', version: '1' }, instructions: MCP_INSTRUCTIONS } })
+    return send({ id, result: { protocolVersion: params?.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'ai-center', version: '1' }, ...(SESSION ? {} : { instructions: MCP_INSTRUCTIONS }) } })
   if (method === 'ping') return send({ id, result: {} })
-  if (method === 'tools/list') return send({ id, result: { tools: TOOLS.map(({ write, ...t }) => ({ ...t, annotations: { readOnlyHint: !write } })) } })
+  if (method === 'tools/list') {
+    // With a session token the app says which tools the role has; without one the list is today's, with no mail tools.
+    let shown = TOOLS
+    if (SESSION) {
+      try {
+        const names = (await ask('__tools', {})) as string[]
+        shown = [...TOOLS, ...SESSION_TOOLS].filter((t) => names.includes(t.name))
+      } catch {
+        shown = []
+      }
+    }
+    return send({ id, result: { tools: shown.map(({ write, ...t }) => ({ ...t, annotations: { readOnlyHint: !write } })) } })
+  }
   if (method === 'tools/call') {
     try {
       const out = await callTool(params?.name ?? '', params?.arguments ?? {})

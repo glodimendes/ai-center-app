@@ -1,0 +1,9 @@
+{
+  "id": "m03",
+  "from": "Notice Desk <desk03@example.org>",
+  "to": "user@example.com",
+  "subject": "Workshop form due December 21",
+  "date": "2026-12-03T09:12:00Z",
+  "unread": true,
+  "text": "Please submit your workshop preference form by December 21 so we can assign tables."
+}

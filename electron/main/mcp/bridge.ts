@@ -3,8 +3,8 @@ import { createServer, type Server } from 'node:net'
 import { join } from 'node:path'
 import { INBOX_QUEUE, SOCKET } from './wire'
 
-/** Runs one tool; `now` is when the outside tool made the call. */
-export type Handle = (tool: string, args: unknown, now: Date) => Promise<unknown>
+/** Runs one tool; `now` is when the outside tool made the call. `token` is set only for an agent run of the app. */
+export type Handle = (tool: string, args: unknown, now: Date, token?: string) => Promise<unknown>
 
 const MAX_LINE = 200_000
 
@@ -25,8 +25,8 @@ export function startBridge(dir: string, handle: Handle): { ready: Promise<void>
       buf = ''
       void (async () => {
         try {
-          const { tool, args } = JSON.parse(line)
-          socket.end(`${JSON.stringify({ ok: true, result: await handle(String(tool), args, new Date()) })}\n`)
+          const { tool, args, token } = JSON.parse(line)
+          socket.end(`${JSON.stringify({ ok: true, result: await handle(String(tool), args, new Date(), typeof token === 'string' ? token : undefined) })}\n`)
         } catch (err) {
           socket.end(`${JSON.stringify({ ok: false, error: (err as Error).message })}\n`)
         }

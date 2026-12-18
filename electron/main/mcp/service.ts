@@ -84,6 +84,16 @@ export class FeedService {
     }
   }
 
+  /** Refs already proposed (pending, accepted or cleared), so a later run doesn't propose the same thing again. */
+  private proposedRefs(): string[] {
+    const f = join(this.host.dataDir, 'proposed-refs.json')
+    return existsSync(f) ? (JSON.parse(readFileSync(f, 'utf8')) as string[]) : []
+  }
+
+  private rememberRef(key: string) {
+    writeFileSync(join(this.host.dataDir, 'proposed-refs.json'), JSON.stringify([...this.proposedRefs(), key].slice(-2000)), { mode: 0o600 })
+  }
+
   private take(id: string): Proposal {
     const p = this.all().find((x) => x.id === id)
     if (!p) throw new Error('That proposal is gone.')
@@ -190,12 +200,17 @@ export class FeedService {
     const estimate = line(args, 'estimate')?.replace(/^~/, '').replace(/ /g, '')
     if (estimate && !/^(\d+(\.\d+)?[hm]|\d+h\d+m)$/.test(estimate)) throw new Error('estimate must look like 45m or 2h.')
     const text = [taskLine(need(args, 'text', 400)), estimate && `~${estimate}`, due && `due:${due}`].filter(Boolean).join(' ')
+    // Like a result's ref: a source proposes each ref once, even after the user accepted or cleared it.
+    const ref = line(args, 'ref', 200)
+    const refKey = ref ? `${sourceKey(source)}|${ref}` : undefined
+    if (refKey && this.proposedRefs().includes(refKey)) return 'Already proposed: the user has it or has handled it.'
     const all = this.all()
     const root = this.host.vault().root
     const same = all.find((p) => p.vault === root && p.source === source && p.text === text)
     if (same) return 'Already waiting for the user.'
     if (all.length >= MAX_PENDING) throw new Error('Too many proposals are waiting. The user has to clear some first.')
     this.save([...all, { id: randomUUID(), vault: root, source, text, heading: line(args, 'heading'), note: line(args, 'note'), link: line(args, 'link', 1000), createdAt: localISO(now) }])
+    if (refKey) this.rememberRef(refKey)
     return 'Proposed. It is not a task until the user accepts it in AI Center.'
   }
 

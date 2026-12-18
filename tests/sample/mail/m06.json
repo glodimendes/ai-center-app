@@ -1,0 +1,9 @@
+{
+  "id": "m06",
+  "from": "Notice Desk <desk06@example.org>",
+  "to": "user@example.com",
+  "subject": "Confirm the new meeting time",
+  "date": "2026-12-06T09:12:00Z",
+  "unread": true,
+  "text": "Our December 18 meeting has moved from 10:00 to 11:30. Please confirm whether you can attend."
+}

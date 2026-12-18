@@ -1,0 +1,9 @@
+{
+  "id": "m14",
+  "from": "Notice Desk <desk14@example.org>",
+  "to": "user@example.com",
+  "subject": "Earlier receipt",
+  "date": "2026-12-14T09:12:00Z",
+  "unread": true,
+  "text": "Please retrieve the receipt message m01 to complete this digest entry."
+}

@@ -13,6 +13,7 @@ import { greetingFor } from '@/lib/greeting'
 import { inline } from '@/lib/markdown'
 import { cx, inlineMd } from '@/lib/util'
 import { Button, Header, MoreMenu } from '@/components/ui'
+import { AgentPanel } from '@/components/AgentPanel'
 import { Feed } from '@/components/Feed'
 import { NowNext } from '@/components/NowNext'
 import { SetupChecklist, SetupNotice } from '@/components/SetupPanel'
@@ -62,7 +63,16 @@ export function Brief() {
   /** One section of the layout; null when there is nothing to show for it. `wide` takes a full row. */
   const render = (x: HomeSection, key: string): { wide: boolean; node: ReactNode } | null => {
     if (x.kind === 'now') return { wide: true, node: <NowNext key={key} /> }
-    if (x.kind === 'triage') return { wide: true, node: <Feed key={key} due={[...overdue, ...dueToday].filter((t) => !s.newTaskIds.includes(t.id))} results={s.feed.results.filter((r) => !claimed.has(sourceKey(r.source)))} /> }
+    if (x.kind === 'triage')
+      return {
+        wide: true,
+        node: (
+          <div key={key} className="flex flex-col gap-6">
+            <AgentPanel />
+            <Feed due={[...overdue, ...dueToday].filter((t) => !s.newTaskIds.includes(t.id))} results={s.feed.results.filter((r) => !claimed.has(sourceKey(r.source)))} />
+          </div>
+        )
+      }
     if (x.kind === 'source') {
       const results = s.feed.results.filter((r) => sourceKey(r.source) === sourceKey(x.source))
       return results.length ? { wide: false, node: <Feed key={key} card={x.title ?? x.source} results={results} /> } : null

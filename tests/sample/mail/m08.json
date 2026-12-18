@@ -1,0 +1,9 @@
+{
+  "id": "m08",
+  "from": "Notice Desk <desk08@example.org>",
+  "to": "user@example.com",
+  "subject": "Headcount for Friday",
+  "date": "2026-12-08T09:12:00Z",
+  "unread": true,
+  "text": "Please reply by December 18 with the number of seats your group needs."
+}

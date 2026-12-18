@@ -1,0 +1,9 @@
+{
+  "id": "m01",
+  "from": "Notice Desk <desk01@example.org>",
+  "to": "user@example.com",
+  "subject": "Receipt for the paper order",
+  "date": "2026-12-01T09:12:00Z",
+  "unread": true,
+  "text": "Your order of two paper pads is complete. Receipt reference: LILAC-314. Paid in full."
+}

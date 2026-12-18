@@ -1,0 +1,9 @@
+{
+  "id": "m05",
+  "from": "Notice Desk <desk05@example.org>",
+  "to": "user@example.com",
+  "subject": "Room maintenance complete",
+  "date": "2026-12-05T09:12:00Z",
+  "unread": true,
+  "text": "The reading room has reopened after the lights were replaced."
+}

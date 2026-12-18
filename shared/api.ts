@@ -1,6 +1,7 @@
 import type { HomeSection } from './home'
 import type { TimeRecord, Timer } from './record'
 import type { ZoneHistory } from './zones'
+import type { AgentRun } from './agents'
 import type { ConnectInfo, FeedState, ResultStatus } from './feed'
 import type { CliInfo } from './engines'
 import type {
@@ -103,6 +104,8 @@ export interface AppState {
   /** Open tasks that appeared in the todo file from outside the app (an automation, Codex, Obsidian) and aren't reviewed yet. */
   newTaskIds: string[]
   feed: FeedState
+  /** The last agent runs (status and every tool call, allowed or denied). */
+  agents: AgentRun[]
   /** Home's sections, from the vault's layout file or the default. */
   home: HomeSection[]
   /** The running timer, kept across restarts. */
@@ -168,6 +171,9 @@ export interface Api {
   feedResult(path: string, status: ResultStatus): Promise<void>
   /** Adds one of the follow-up tasks a result suggests. */
   feedAddSuggested(path: string, task: string, section: string[]): Promise<void>
+  /** Starts an agent run of a role (the mail triage on the test mailbox); returns the run id. */
+  runAgent(roleId: string): Promise<string>
+  cancelAgent(runId: string): Promise<void>
   /** How to point outside tools at the app's MCP server. */
   connectInfo(): Promise<ConnectInfo>
   /** Writes the work-protocol skill into a Claude Code profile folder. */
@@ -267,7 +273,7 @@ export type ApiMethod = keyof Api
 
 /** The renderer may call these and nothing else on the controller. Typed so it can't drift from Api. */
 export const API_METHODS: Record<ApiMethod, true> = {
-  getState: true, convertTimes: true, feedAccept: true, feedDismiss: true, feedResult: true, feedAddSuggested: true, connectInfo: true, cleanupPreview: true, cleanupRun: true, cleanupUndo: true, installSkill: true, checkSetup: true, applySetup: true, track: true, patchTask: true, addTask: true, deleteTask: true, indentTask: true, addSubtask: true, reorderTask: true,
+  getState: true, convertTimes: true, feedAccept: true, feedDismiss: true, feedResult: true, feedAddSuggested: true, runAgent: true, cancelAgent: true, connectInfo: true, cleanupPreview: true, cleanupRun: true, cleanupUndo: true, installSkill: true, checkSetup: true, applySetup: true, track: true, patchTask: true, addTask: true, deleteTask: true, indentTask: true, addSubtask: true, reorderTask: true,
   completeTask: true, skipOccurrence: true, addInbox: true, inboxToTask: true, removeInbox: true, replan: true, planOption: true,
   applyPlanOption: true, pin: true, unpin: true, logBlock: true, unlog: true, timerStart: true, timerStop: true, timerCancel: true, recordTime: true, planWrapUp: true, applyWrapUp: true, openHomeLayout: true, getBrief: true,   setCalendarVisible: true, setCalendarBusy: true, setEventAvailability: true, createEvent: true, acceptBlocks: true, editEvent: true, deleteEvent: true,
   addTaskToBlock: true, removeTaskFromBlock: true, removeBlock: true, postponeBlock: true, restoreBlock: true, releaseHold: true,

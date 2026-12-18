@@ -1,0 +1,9 @@
+{
+  "id": "m07",
+  "from": "Notice Desk <desk07@example.org>",
+  "to": "user@example.com",
+  "subject": "Desk reservation receipt",
+  "date": "2026-12-07T09:12:00Z",
+  "unread": true,
+  "text": "Your desk reservation is paid. Keep this message for your records."
+}

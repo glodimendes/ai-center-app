@@ -1,0 +1,9 @@
+{
+  "id": "m02",
+  "from": "Notice Desk <desk02@example.org>",
+  "to": "user@example.com",
+  "subject": "December library newsletter",
+  "date": "2026-12-02T09:12:00Z",
+  "unread": true,
+  "text": "The winter display features illustrated maps. The next issue arrives in January."
+}
