@@ -30,6 +30,8 @@ AI Center becomes **feed → day plan → log**, plus **one MCP server** that ev
 - **Order:** T1 (agent-runner test on made-up data) → T2 (mail VM) → slice 1 (assistant) → slice 2 (mail, models, pilot) → slice 3 (leaders, proactivity) → stage 2 (sending, calendar, phone) → stage 3 (always-on, local or hosted vault).
 - **Rules:** rule changes (8 additive, 4, 3) wait for the maintainer's OK on exact wording.
 
+**Progress (2026-12-17):** T1 done: the runner works with Claude's built-in tools off and Codex's account connectors off; Codex's web, image and sub-agent tools are an accepted gap. Rule wording drafted, not applied. T2 is open: the maintainer chooses between the lean VM (Lima needs a host proxy plus an in-VM firewall for an outgoing allowlist) and "T2-lite" (no VM for the first mail pilot, a Claude-only mail role with no built-in tools, injection tests, plus a Codex check).
+
 **Order:**
 1. **MCP server and feed:** tools `get_context`, `get_today`, `list_tasks`, `propose_task`, `post_result`, `log_work`; feed on Home; a Settings page that connects the tools; a work protocol (`workflows/agent-work-protocol.md`, repeated in the server's instructions, plus a skill).
 2. **Modular feed and brief:** sections per source, laid out from the vault; `write_brief`; email needing action posted by an outside triage task.
