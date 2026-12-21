@@ -12,6 +12,10 @@ declare global {
   }
 }
 
+// The review shows local wall time; the exact stored value stays in the tooltip.
+const when = (iso: string) => /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso
+  : new Date(iso).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+
 export function CalendarBundles({ refresh }: { refresh: unknown }) {
   const [pending, setPending] = useState<CalendarBundle[]>([])
   const [busy, setBusy] = useState(false)
@@ -51,8 +55,8 @@ export function CalendarBundles({ refresh }: { refresh: unknown }) {
               <li key={index}>
                 <div className="capitalize">{change.action} · {change.action === 'create' ? change.title : before?.title}</div>
                 <div className="text-muted">{calendar}</div>
-                {before && <div>Current · {before.start} → {before.end}</div>}
-                {change.action !== 'delete' && <div>Proposed · {change.start} → {change.end}</div>}
+                {before && <div title={`${before.start} → ${before.end}`}>Current · {when(before.start)} → {when(before.end)}</div>}
+                {change.action !== 'delete' && <div title={`${change.start} → ${change.end}`}>Proposed · {when(change.start)} → {when(change.end)}</div>}
               </li>
             ))}
           </ol>
