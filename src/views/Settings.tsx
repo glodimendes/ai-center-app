@@ -2,7 +2,7 @@ import { Bell } from 'lucide-react'
 import { NotificationSettings } from './settings/Notifications'
 import { ASSISTANT_SLOTS, assistantSettings } from '@shared/schedule'
 import { useEffect, useState, type ReactNode } from 'react'
-import { Mail, CalendarDays, Clock, Cpu, Plug, ExternalLink, FolderOpen, LayoutGrid, Settings as SettingsIcon } from 'lucide-react'
+import { Mail, CalendarDays, Clock, Cpu, Plug, FolderOpen, LayoutGrid, Settings as SettingsIcon } from 'lucide-react'
 import { cx } from '@/lib/util'
 import type { Preferences, Weekday } from '@shared/types'
 import { PREFERENCES_FILE, TODOS_FILE } from '@shared/paths'
@@ -38,8 +38,6 @@ export function Settings() {
   const s = useStore((st) => st.state)!
   const assistant = assistantSettings(s.settings.assistantSchedule)
   const [prefs, setPrefs] = useState<Preferences>(s.vault.preferences)
-  const [clientId, setClientId] = useState(s.settings.googleClientId ?? '')
-  const [secret, setSecret] = useState(s.settings.googleClientSecret ?? '')
   const [connecting, setConnecting] = useState(false)
   const [cleaning, setCleaning] = useState(false)
   const [page, setPageState] = useState<PageKey>(() => {
@@ -69,7 +67,6 @@ export function Settings() {
 
   const connect = async () => {
     setConnecting(true)
-    if (s.calendar.provider === 'google') await act(api.saveSettings({ googleClientId: clientId.trim(), googleClientSecret: secret.trim() }))
     await act(api.connectCalendar(), 'Calendar connected')
     setConnecting(false)
   }
@@ -175,7 +172,7 @@ export function Settings() {
               <div className="flex rounded-md border border-line overflow-hidden w-fit mb-4">
                 {(
                   [
-                    ['macos', 'macOS Calendar (recommended)'],
+                    ['macos', 'macOS Calendar'],
                     ['google', 'Google Calendar (direct)']
                   ] as const
                 ).map(([k, label]) => (
@@ -188,6 +185,7 @@ export function Settings() {
                   </button>
                 ))}
               </div>
+              <p className="text-muted mb-3">Google Calendar uses the same sign-in as Gmail. While Google is selected, calendars available only in macOS disappear from AI Center. Existing macOS time blocks stay in the planner and in macOS Calendar. Their events are skipped by Google planner sync.</p>
               {s.calendar.connected ? (
                 <div className="flex items-center gap-3">
                   <span className="text-ok text-[12.5px] font-medium">Connected</span>
@@ -217,45 +215,10 @@ export function Settings() {
                   </div>
                 </>
               ) : (
-                <>
-                  <p className="text-[12px] text-muted mb-2">Free (no billing). In “Testing” mode Google signs you out every 7 days; set the project to “In production” to avoid that.</p>
-                  <ol className="text-[12.5px] text-muted list-decimal pl-5 space-y-1 mb-4">
-                    <li>
-                      Open{' '}
-                      <a className="text-accent underline" href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noreferrer">
-                        Google Cloud Console <ExternalLink size={10} className="inline" />
-                      </a>{' '}
-                      and create a project (e.g. "AI Center").
-                    </li>
-                    <li>
-                      Enable the{' '}
-                      <a className="text-accent underline" href="https://console.cloud.google.com/apis/library/calendar-json.googleapis.com" target="_blank" rel="noreferrer">
-                        Google Calendar API
-                      </a>
-                      .
-                    </li>
-                    <li>
-                      Under <b>Google Auth Platform → Branding/Audience</b>, set up the consent screen as <b>External</b>, keep it in <b>Testing</b>, and add your own Gmail
-                      address as a test user.
-                    </li>
-                    <li>
-                      Under <b>Clients</b>, create an OAuth client of type <b>Desktop app</b>. Copy its client ID and secret here.
-                    </li>
-                    <li>Click Connect: your browser opens Google's sign-in, then you come back here.</li>
-                  </ol>
-                  <div className="grid grid-cols-[110px_1fr] gap-2 items-center text-[12.5px]">
-                    <span className="text-muted">Client ID</span>
-                    <input className={input} value={clientId} onChange={(e) => setClientId(e.target.value)} placeholder="…apps.googleusercontent.com" />
-                    <span className="text-muted">Client secret</span>
-                    <input className={input} value={secret} onChange={(e) => setSecret(e.target.value)} type="password" />
-                  </div>
-                  <div className="mt-3 flex items-center gap-3">
-                    <Button kind="primary" onClick={connect} disabled={!clientId || !secret || connecting}>
-                      {connecting ? 'Waiting for browser…' : 'Connect'}
-                    </Button>
-                    {s.calendar.error && <span className="text-danger text-[12px]">{s.calendar.error}</span>}
-                  </div>
-                </>
+                <div className="space-y-2">
+                  <p className="text-muted">Connect or reconnect Google in Settings → Mail. Enable both the Gmail and Google Calendar APIs for that OAuth client.</p>
+                  {s.calendar.error && <span className="text-danger">{s.calendar.error}</span>}
+                </div>
               )}
             </Card>
             </>

@@ -1,3 +1,4 @@
+import { CalendarBundles } from './CalendarBundles'
 import { useState } from 'react'
 import { Bot, Check, ChevronDown, ChevronRight, Play, Square, X } from 'lucide-react'
 import type { AgentRun } from '@shared/agents'
@@ -93,6 +94,7 @@ export function AgentPanel() {
       ) : (
         <p className="mt-3 text-[12.5px] text-muted">Set the daily slots in Settings → AI.</p>
       )}
+      <CalendarBundles refresh={runs} />
       <MailDrafts refresh={runs} account={gmailAccount} />
     </section>
   )

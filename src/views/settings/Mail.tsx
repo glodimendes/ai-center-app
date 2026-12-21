@@ -27,7 +27,7 @@ export function MailSettings() {
         </select>
       </label>
       <div className="mt-4 flex flex-col gap-2 text-[12.5px]">
-        <span className="text-muted">Your own Google OAuth client (Personal mode, Desktop app, “Use this client for an AI-powered agent”). One sign-in requests Gmail read, Gmail compose, and Calendar events permissions.</span>
+        <span className="text-muted">Your own Google OAuth client (Personal mode, Desktop app, “Use this client for an AI-powered agent”). One sign-in requests Gmail read, Gmail compose, Calendar events, and Calendar List read permissions.</span>
         <input className={input} placeholder="Client ID" value={clientId} onChange={(e) => setClientId(e.target.value)} />
         <input className={input} placeholder="Client secret (if your client has one)" type="password" value={secret} onChange={(e) => setSecret(e.target.value)} />
         <input className={input} placeholder="Search (default: is:unread in:inbox)" value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -36,11 +36,11 @@ export function MailSettings() {
           {s.gmail.connected ? (
             <>
               <span className="text-ok font-medium">{s.gmail.account ?? 'Connected. Reconnect to show the account.'}</span>
-              <Button kind="danger" onClick={() => act(api.disconnectGmail(), 'Gmail disconnected')}>Disconnect Gmail</Button>
+              <Button kind="danger" onClick={() => act(api.disconnectGmail(), 'Gmail disconnected')}>Disconnect Google</Button>
             </>
           ) : null}
           <Button kind="primary" disabled={!s.gmail.configured} onClick={() => act(api.connectGmail(), 'Gmail connected')}>
-            {s.gmail.connected ? 'Reconnect Gmail' : 'Connect Gmail'}
+            {s.gmail.connected ? 'Reconnect Google' : 'Connect or reconnect Google'}
           </Button>
         </div>
       </div>

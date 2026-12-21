@@ -21,10 +21,12 @@ const KEEP = 8
 const GMAIL_PREFETCH_NOTE = 'Gmail could not be reached or signed in. Try again later, or reconnect Gmail in Settings → Mail.'
 
 function withoutMail(role: Role): Role {
-  return { ...role, mail: false, tools: role.tools.filter((tool) => ![...SESSION_ONLY_TOOLS, 'post_result', 'propose_task'].includes(tool)) }
+  return { ...role, mail: false, tools: role.tools.filter((tool) => !['mail_list', 'mail_get', 'propose_mail_draft', 'post_result', 'propose_task'].includes(tool)) }
 }
 
 export interface HubDeps {
+  proposeCalendarBundle?: (changes: unknown) => Promise<{ id: string }>
+  calendarTargets?: () => unknown
   proposeMailDraft?: (draft: import('@shared/mail-drafts').MailDraft) => void
   dataDir: string
   /** The app's own binary and MCP server script: what the temp MCP config starts. */
@@ -185,6 +187,12 @@ export class AgentHub {
     const s = auth.session
     const scope = this.assistantScopes.get(s.runId)
     if (scope && scope !== this.deps.assistantScope?.()) throw new Error('The vault changed during the run.')
+    if (s.roleId === 'assistant' && tool === 'calendar_targets') return this.deps.calendarTargets?.()
+    if (s.roleId === 'assistant' && tool === 'propose_calendar_bundle') {
+      const result = await this.deps.proposeCalendarBundle?.((args as { changes?: unknown } | null)?.changes)
+      this.deps.changed()
+      return result
+    }
     if (tool === 'mail_list') return this.mail.get(s.runId)!.list()
     if (tool === 'propose_mail_draft') {
       const { id, body } = (args ?? {}) as { id?: unknown; body?: unknown }
@@ -252,6 +260,9 @@ export class AgentHub {
       role = withoutMail(role)
     }
     if (source instanceof Promise && this.deps.proposeMailDraft) role = { ...role, tools: [...role.tools, 'propose_mail_draft'] }
+    if (assistant && this.deps.proposeCalendarBundle && this.deps.calendarTargets) {
+      role = { ...role, tools: [...role.tools, 'calendar_targets', 'propose_calendar_bundle'] }
+    }
     const session = this.sessions.create(role, RUN_TIMEOUT_MS + 60_000)
     if (assistant) this.assistantScopes.set(session.runId, assistant.scope)
     if (source && !(source instanceof Promise)) this.mail.set(session.runId, new SessionMail(source))

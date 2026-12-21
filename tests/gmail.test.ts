@@ -113,25 +113,34 @@ describe('Gmail sign-in and gate', () => {
     return d
   }
 
-  it('requests the three MVP permissions together, with offline access', () => {
+  it('requests the four MVP permissions together, with offline access', () => {
     const url = new URL(auth(tmp()).authUrl(new google.auth.OAuth2('c', 's', 'http://127.0.0.1/x'), 'st', 'chal'))
     expect(url.searchParams.get('scope')?.split(' ')).toEqual([
       'https://www.googleapis.com/auth/gmail.readonly',
       'https://www.googleapis.com/auth/gmail.compose',
-      'https://www.googleapis.com/auth/calendar.events'
+      'https://www.googleapis.com/auth/calendar.events',
+      'https://www.googleapis.com/auth/calendar.calendarlist.readonly'
     ])
-    expect(GMAIL_SCOPES).toHaveLength(3)
+    expect(GMAIL_SCOPES).toHaveLength(4)
     expect(url.searchParams.get('access_type')).toBe('offline')
     expect(url.searchParams.get('state')).toBe('st')
     expect(url.searchParams.get('code_challenge')).toBe('chal')
     expect(url.searchParams.get('code_challenge_method')).toBe('S256')
   })
 
+  it('asks existing Gmail connections without Calendar List permission to reconnect', async () => {
+    const dir = tmp()
+    writeFileSync(join(dir, 'gmail-tokens.bin'), JSON.stringify({ refresh_token: 'fixture', scope: GMAIL_SCOPES.slice(0, -1).join(' ') }))
+    const a = auth(dir)
+    expect(a.connected).toBe(false)
+    await expect(a.accessToken()).rejects.toThrow('Reconnect Google')
+  })
+
   it('disconnect deletes the token file (no token inside, so no call to Google)', async () => {
     const dir = tmp()
     writeFileSync(join(dir, 'gmail-tokens.bin'), JSON.stringify({ scope: 'x' }))
     const a = auth(dir)
-    expect(a.connected).toBe(true)
+    expect(a.connected).toBe(false)
     await a.disconnect()
     expect(existsSync(join(dir, 'gmail-tokens.bin'))).toBe(false)
     expect(a.connected).toBe(false)
@@ -212,7 +221,7 @@ describe('Gmail hardening', () => {
     await expect(a.connect()).rejects.toThrow(/cannot encrypt/)
     writeFileSync(file, JSON.stringify({ refresh_token: 'plain' }))
     expect(a.connected).toBe(false)
-    await expect(a.accessToken()).rejects.toThrow(/not connected/)
+    await expect(a.accessToken()).rejects.toThrow(/Reconnect Google/)
   })
 
   it('a server that never answers, or answers too much, fails the prefetch', async () => {

@@ -119,6 +119,25 @@ export const TOOLS: ToolDef[] = [
 /** Reachable only with a session token (an agent run of the app). Outside tools never see these. */
 export const SESSION_TOOLS: ToolDef[] = [
   {
+    name: 'calendar_targets',
+    description: 'List Google calendars and the visible planner-tagged events available as bundle targets.',
+    inputSchema: { type: 'object', properties: {} }
+  },
+  {
+    name: 'propose_calendar_bundle',
+    description: 'Propose one to ten Google Calendar changes for review. Only use calendar and event ids from calendar_targets. This tool makes no calendar changes.',
+    inputSchema: { type: 'object', properties: { changes: {
+      type: 'array', minItems: 1, maxItems: 10, items: { type: 'object', properties: {
+        action: { type: 'string', enum: ['create', 'move', 'delete'] },
+        calendarId: str('Google calendar id.'),
+        eventId: str('Required for move or delete.'),
+        title: str('Required for create.'),
+        start: str('Required for create or move. Use YYYY-MM-DD for all-day events or ISO 8601 with an explicit UTC offset.'),
+        end: str('Required for create or move. Use an exclusive YYYY-MM-DD end for all-day events or ISO 8601 with an explicit UTC offset.')
+      }, required: ['action', 'calendarId'] }
+    } }, required: ['changes'] }
+  },
+  {
     name: 'propose_mail_draft',
     description: 'Propose a reply in AI Center for review. This does not write to Gmail.',
     inputSchema: { type: 'object', properties: { id: str('An id from mail_list.'), body: str('Plain-text reply.') }, required: ['id', 'body'] }

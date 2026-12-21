@@ -34,3 +34,12 @@ contextBridge.exposeInMainWorld('mailDrafts', {
     return ipcRenderer.invoke('mail-confirm', approval)
   }
 })
+
+contextBridge.exposeInMainWorld('calendarBundles', {
+  list: () => ipcRenderer.invoke('calendar-bundles', null),
+  reject: (id: string) => ipcRenderer.invoke('calendar-bundles', { reject: id }),
+  accept: (bundle: unknown) => {
+    if (!navigator.userActivation.isActive) throw new Error('Accept the bundle in the app window.')
+    return ipcRenderer.invoke('calendar-bundles', { accept: bundle })
+  }
+})

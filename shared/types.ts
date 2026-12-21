@@ -217,6 +217,7 @@ export interface CalEvent {
   description?: string
   /** Set on events created by the planner. */
   plannerBlockId?: string
+  calendarBundleEvent?: boolean
   /** Marked "free" (not busy) in the calendar itself (Google transparency / EventKit availability). */
   free?: boolean
 }

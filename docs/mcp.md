@@ -100,3 +100,5 @@ The mail-triage agent can read Gmail through Google's own Gmail MCP server (`htt
 ### Review a proposed reply
 
 Home → Daily assistant shows reply drafts proposed during Gmail triage. Drafts stay in app data. Edit the recipients, subject or body, then choose **Review send** or **Review Gmail draft**. Check the mailbox and the complete text before clicking **Send email** or **Save to Gmail drafts**. If Gmail does not confirm an action, check Gmail for its outcome. AI Center records the attempt in app data and never replays it.
+
+The app's assistant session can use `calendar_targets` to read Google Calendar IDs and `propose_calendar_bundle` to submit one to ten create, move or delete changes for review on Home. These tools are available only to the assistant role. Approval and execution are available from the main app window.

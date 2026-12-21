@@ -1,5 +1,5 @@
-// Gmail sign-in with the user's own Personal-mode OAuth client: loopback and offline access. Its tokens live in
-// their own file (never the calendar's). The app never shows them to a model. The Electron parts are passed in.
+// Shared Google sign-in for Gmail and Calendar, with loopback and offline access.
+// The app never shows credentials to a model. The Electron parts are passed in.
 import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -9,7 +9,8 @@ import { google, type Auth } from 'googleapis'
 export const GMAIL_SCOPES = [
   'https://www.googleapis.com/auth/gmail.readonly',
   'https://www.googleapis.com/auth/gmail.compose',
-  'https://www.googleapis.com/auth/calendar.events'
+  'https://www.googleapis.com/auth/calendar.events',
+  'https://www.googleapis.com/auth/calendar.calendarlist.readonly'
 ]
 
 type GmailCredentials = Auth.Credentials & { email?: string }
@@ -53,7 +54,8 @@ export class GmailAuth {
   }
 
   get connected() {
-    return this.load() !== null
+    const tokens = this.load()
+    return Boolean(tokens?.refresh_token && GMAIL_SCOPES.every((scope) => tokens.scope?.split(/\s+/).includes(scope)))
   }
 
   get account() {
@@ -118,7 +120,7 @@ export class GmailAuth {
   /** A fresh access token (the library refreshes it from the stored refresh token). */
   async accessToken(): Promise<string> {
     const tokens = this.load()
-    if (!tokens) throw new Error('Gmail is not connected.')
+    if (!tokens || !this.connected) throw new Error('Reconnect Google in Settings → Mail to grant all required permissions.')
     const c = this.client()
     c.setCredentials(tokens)
     let token: string | null | undefined

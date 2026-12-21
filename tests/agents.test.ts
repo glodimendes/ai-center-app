@@ -101,7 +101,7 @@ describe('the dispatcher: tokens in, no token unchanged', () => {
     const s = h.sessions.create(role, 60_000)
     expect(await h.dispatch('__tools', {}, now, s.token)).toEqual(role.tools)
     expect(TOOLS.map((t) => t.name)).not.toContain('mail_list')
-    expect(SESSION_TOOLS.map((t) => t.name)).toEqual(['propose_mail_draft', 'mail_list', 'mail_get'])
+    expect(SESSION_TOOLS.map((t) => t.name)).toEqual(['calendar_targets', 'propose_calendar_bundle', 'propose_mail_draft', 'mail_list', 'mail_get'])
     h.sessions.close(s.token)
     await expect(h.dispatch('__tools', {}, now, s.token)).rejects.toThrow('not open')
   })

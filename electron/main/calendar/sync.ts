@@ -1,3 +1,4 @@
+import { BUNDLE_TAG_PREFIX } from '@shared/calendar-bundles'
 import type { EventRepeat } from '@shared/api'
 import { isAppOnlyLog } from '@shared/record'
 import type { Block, CalEvent, CalendarInfo, Preferences, SyncOp, Task } from '@shared/types'
@@ -14,7 +15,7 @@ export function blockDescription(block: Block, tasks: Map<string, Task>): string
   return [...lines, '', 'Planned by AI Center'].join('\n').trim()
 }
 
-const isProtected = (name: string, prefs: Preferences) => prefs.protectedCalendars.some((p) => name.toLowerCase().startsWith(p.toLowerCase()))
+export const protectedCalendar = (name: string, names: string[]) => names.some((p) => name.toLowerCase().startsWith(p.toLowerCase()))
 
 const RRULES: Record<EventRepeat, string> = { daily: 'FREQ=DAILY', weekdays: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', weekly: 'FREQ=WEEKLY', monthly: 'FREQ=MONTHLY' }
 
@@ -25,7 +26,7 @@ export const rrule = (repeat: EventRepeat) => `RRULE:${RRULES[repeat]}`
 export function newEventProblem(ev: { calendarId: string; title: string; start: string; end: string; repeat?: string }, calendars: CalendarInfo[], prefs: Preferences): string | null {
   const cal = calendars.find((c) => c.id === ev.calendarId)
   if (!cal) return 'Pick a calendar.'
-  if (isProtected(cal.name, prefs)) return `"${cal.name}" is protected; the app never changes it.`
+  if (protectedCalendar(cal.name, prefs.protectedCalendars)) return `"${cal.name}" is protected; the app never changes it.`
   if (!cal.writable) return `"${cal.name}" is read-only.`
   if (!ev.title.trim()) return 'The title can’t be empty.'
   if (!(new Date(ev.end).getTime() > new Date(ev.start).getTime())) return 'The end must be after the start.'
@@ -39,7 +40,7 @@ export function newEventProblem(ev: { calendarId: string; title: string; start: 
 function targetCalendar(b: Block, byName: Map<string, CalendarInfo>, prefs: Preferences): { calendar?: CalendarInfo; problem?: string } {
   const cal = byName.get(b.calendarName)
   if (!cal) return { problem: `Calendar "${b.calendarName}" not found for "${b.title}". Check the category's calendar name in preferences.` }
-  if (isProtected(cal.name, prefs)) return { problem: `"${b.title}" targets the protected calendar "${cal.name}". Pick another calendar for this area in Settings.` }
+  if (protectedCalendar(cal.name, prefs.protectedCalendars)) return { problem: `"${b.title}" targets the protected calendar "${cal.name}". Pick another calendar for this area in Settings.` }
   if (!cal.writable) return { problem: `Calendar "${b.calendarName}" is read-only.` }
   return { calendar: cal }
 }
@@ -58,7 +59,7 @@ export function blockOps(
 ): { ops: SyncOp[]; problem?: string } {
   if (isAppOnlyLog(blockId)) return { ops: [] }
   const old = existing && calendars.find((c) => c.id === existing.calendarId)
-  if (old && isProtected(old.name, prefs)) return { ops: [], problem: `"${old.name}" is protected; the app never changes it.` }
+  if (old && protectedCalendar(old.name, prefs.protectedCalendars)) return { ops: [], problem: `"${old.name}" is protected; the app never changes it.` }
   const removal = (): SyncOp => ({ op: 'delete', blockId, title: block?.title ?? '', start: block?.start ?? '', end: block?.end ?? '', calendarName: old?.name ?? '', calendarId: existing!.calendarId, eventId: existing!.eventId })
   if (!block || !SYNCED_KINDS.has(block.kind)) return { ops: existing ? [removal()] : [] }
   const { calendar, problem } = targetCalendar(block, new Map(calendars.map((c) => [c.name, c])), prefs)
@@ -98,7 +99,7 @@ export function buildSyncDiff(
   const ops: SyncOp[] = []
 
   const desired = blocks.filter((b) => SYNCED_KINDS.has(b.kind) && !isAppOnlyLog(b.id) && inWindow(b.start))
-  const existing = new Map(events.filter((e) => e.plannerBlockId && inWindow(e.start)).map((e) => [e.plannerBlockId!, e]))
+  const existing = new Map(events.filter((e) => e.plannerBlockId && !e.plannerBlockId.startsWith(BUNDLE_TAG_PREFIX) && inWindow(e.start)).map((e) => [e.plannerBlockId!, e]))
 
   for (const b of desired) {
     const { calendar: cal, problem } = targetCalendar(b, byName, prefs)

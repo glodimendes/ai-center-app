@@ -4,17 +4,13 @@ import { dirname, join } from 'node:path'
 import { expect, it, vi } from 'vitest'
 import { AGENT_OUTPUT_DIR, briefFile } from '@shared/paths'
 import { Controller } from '../electron/main/controller'
-import { GoogleCalendar } from '../electron/main/calendar/google'
 import { FeedService } from '../electron/main/mcp/service'
 import { Metrics } from '../electron/main/metrics'
 import { loadSettings } from '../electron/main/settings'
 import { VaultService } from '../electron/main/vault/service'
 
-const { app, safeStorage } = vi.hoisted(() => ({
-  app: { isPackaged: true, getPath: vi.fn() },
-  safeStorage: { isEncryptionAvailable: () => true, decryptString: vi.fn() }
-}))
-vi.mock('electron', () => ({ app, safeStorage }))
+const { app } = vi.hoisted(() => ({ app: { isPackaged: true, getPath: vi.fn() } }))
+vi.mock('electron', () => ({ app }))
 
 it('reads copies of installed-format data without rewriting them', () => {
   const root = mkdtempSync(join(tmpdir(), 'planner-compatibility-'))
@@ -49,7 +45,6 @@ it('reads copies of installed-format data without rewriting them', () => {
       writeFileSync(path, content)
     }
     app.getPath.mockReturnValue(data)
-    safeStorage.decryptString.mockReturnValue(json({ refresh_token: 'fixture-refresh' }))
     const settings = loadSettings()
     expect(settings).toMatchObject({ ...oldSettings, setupDone: true })
     expect(settings.notifications).toBeUndefined()
@@ -74,12 +69,57 @@ it('reads copies of installed-format data without rewriting them', () => {
     const feed = new FeedService({ dataDir: data, vault: () => vault, state: async () => { throw new Error('Unexpected state request') }, idle: async () => {}, changed: () => {} })
     expect(feed.feed()).toMatchObject({ proposals, results: [{ title: 'Notes', summary: 'Reviewed notes.' }] })
     expect(vault.brief(date).codex?.sections).toEqual([{ title: 'Priorities', body: 'Review notes.' }])
-    expect(new GoogleCalendar(settings.googleClientId, settings.googleClientSecret).connected).toBe(true)
-    expect(safeStorage.decryptString).toHaveBeenCalledWith(Buffer.from('fixture encrypted bytes'))
     metrics.init(dirname(usageFile))
     for (const [path, content] of files) expect(readFileSync(path, 'utf8'), path).toBe(content)
   } finally {
     metrics.close()
     rmSync(root, { recursive: true, force: true })
+  }
+})
+
+it('keeps macOS sync records isolated when switching to Google and back', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'provider-switch-'))
+  try {
+    app.getPath.mockReturnValue(dir)
+    const settings = { vaultPath: dir, calendarProvider: 'macos', planning: 'auto' }
+    const start = '2026-12-22T12:00:00'
+    const end = '2026-12-22T13:00:00'
+    const synced = { block: { eventId: 'mac-event', calendarId: 'overlapping-cal-id', start, end } }
+    const file = join(dir, 'sync-state.json')
+    writeFileSync(file, JSON.stringify({ vaultPath: dir, synced }))
+    const preferences = { protectedCalendars: [], syncDays: 7 }
+    const dismissBlock = vi.fn()
+    const unpin = vi.fn()
+    const calendar = { id: 'overlapping-cal-id', name: 'Work', writable: true }
+    const controller = Object.assign(Object.create(Controller.prototype), {
+      settings,
+      gmail: { configure: vi.fn() },
+      google: { kind: 'google' },
+      mac: { kind: 'macos' },
+      syncStateFile: () => file,
+      calendarGeneration: 0,
+      push: vi.fn(),
+      refreshCalendar: vi.fn(),
+      pullRemote: vi.fn(),
+      vault: { dismissBlock, unpin, state: () => ({ preferences, tasks: [] }) },
+      currentPlan: () => ({ blocks: [{ id: 'block', start, end, title: 'Legacy block', kind: 'pinned', calendarName: 'Work', chunks: [] }] })
+    })
+    controller.loadSyncState()
+    expect(controller.synced).toEqual(synced)
+    await controller.saveSettings({ calendarProvider: 'google' })
+    expect(controller.synced).toEqual({})
+    controller.calendar.calendars = [calendar]
+    controller.adoptCalendarEdits(new Date('2026-12-21T00:00:00Z'), new Date('2026-12-24T00:00:00Z'), [calendar.id])
+    expect(dismissBlock).not.toHaveBeenCalled()
+    expect(unpin).not.toHaveBeenCalled()
+    // A mirror might already be visible through Google when macOS was syncing that Google account.
+    for (const events of [[], [{ id: 'google-event', calendarId: calendar.id, calendarName: 'Work', start, end, plannerBlockId: 'block' }]]) {
+      controller.events = events
+      expect(await controller.syncPreview('2026-12-22')).toEqual({ ops: [], problems: [] })
+    }
+    await controller.saveSettings({ calendarProvider: 'macos' })
+    expect(controller.synced).toEqual(synced)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
   }
 })

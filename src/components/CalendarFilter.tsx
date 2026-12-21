@@ -41,7 +41,7 @@ export function CalendarList() {
     setConnecting(true)
     await act(api.saveSettings({ calendarProvider: provider }))
     // Google sign-in needs the user's own OAuth client first; its steps are on the settings page.
-    if (provider === 'google' && !(state.settings.googleClientId && state.settings.googleClientSecret)) openSettings('calendar')
+    if (provider === 'google' && !state.gmail?.configured) openSettings('calendar')
     else await act(api.connectCalendar())
     setConnecting(false)
   }

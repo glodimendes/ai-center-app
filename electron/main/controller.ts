@@ -1,3 +1,5 @@
+import type { CalendarBundle } from '@shared/calendar-bundles'
+import { CalendarExecutor } from './executor/calendar'
 import { createHash } from 'node:crypto'
 import { execFile } from 'node:child_process'
 import { app, BrowserWindow, dialog, safeStorage, shell } from 'electron'
@@ -58,7 +60,6 @@ import { describeWish, focusPins, sanitizeWish, weeksWithWish, wishPrompt } from
 export class Controller implements Api {
   private settings: Settings = loadSettings()
   private vault!: VaultService
-  private google = new GoogleCalendar(this.settings.googleClientId, this.settings.googleClientSecret)
   private mac = new MacCalendar()
   private calendar: CalendarStatus = { provider: 'macos', connected: false, configured: false, calendars: [] }
   /** Active calendar backend: macOS Calendar by default, Google directly as the alternative. */
@@ -69,6 +70,8 @@ export class Controller implements Api {
   private refreshTimer: NodeJS.Timeout | null = null
   private pulling: Promise<boolean> | null = null
   private lastPull = 0
+  private calendarGeneration = 0
+  private syncApproval?: { generation: number; ops: Set<string> }
   private context = new ContextSession(() => this.vault, () => this.settings.contextEngine, (line) => this.emit('context-progress', line))
   private feed = new FeedService({
     dataDir: app.getPath('userData'),
@@ -95,6 +98,15 @@ export class Controller implements Api {
     script: join(app.getAppPath(), 'out/main/mcp-server.js'),
     feed: this.feed.call,
     notifyTriage: (category, path, now) => this.notifications.check(category, now, path),
+    proposeCalendarBundle: (changes) => this.calendarExecutor.propose(changes),
+    calendarTargets: () => {
+      if (!this.calendarBundleScope()) throw new Error('Connect Google and select Google Calendar first.')
+      return {
+        calendars: this.calendar.calendars.map(({ id, name, writable }) => ({ id, name, writable })),
+        events: this.events.filter((event) => event.plannerBlockId || event.calendarBundleEvent).slice(0, 200)
+          .map(({ id, calendarId, title, start, end, allDay }) => ({ id, calendarId, title, start, end, allDay }))
+      }
+    },
     proposeMailDraft: (draft) => this.mailDrafts.propose(draft),
     assistantScope: () => this.assistantScope(),
     assistantContext: (now) => this.feed.today(isoDate(now), true),
@@ -125,6 +137,17 @@ export class Controller implements Api {
     this.settings.gmailClientId,
     this.settings.gmailClientSecret
   )
+  private google = new GoogleCalendar(this.gmail)
+  private calendarBundleScope = () => this.cal === this.google && this.google.connected && this.gmail.account
+    ? JSON.stringify([this.settings.vaultPath, this.gmail.account, this.calendarGeneration]) : undefined
+  readonly calendarExecutor = new CalendarExecutor(this.google, this.calendarBundleScope,
+    () => this.vault.preferences.protectedCalendars, join(app.getPath('userData'), 'calendar-audit.jsonl'))
+
+  async confirmCalendarBundle(bundle: CalendarBundle) {
+    const result = await this.queueWrite(() => this.calendarExecutor.execute(bundle))
+    await this.refreshCalendar()
+    return result
+  }
   private mcp: ReturnType<typeof startBridge> | null = null
   private cli: CliInfo[] = []
   // Plan stability: full re-plans only on demand, once per day, or when preferences change.
@@ -269,11 +292,25 @@ export class Controller implements Api {
 
   private syncStateFile = () => join(app.getPath('userData'), 'sync-state.json')
 
+  private readSyncState() {
+    if (!existsSync(this.syncStateFile())) return {}
+    const disk = JSON.parse(readFileSync(this.syncStateFile(), 'utf8'))
+    if (disk.vaultPath !== this.settings.vaultPath) return {}
+    return disk.providers ?? { [this.settings.calendarProvider ?? 'macos']: disk }
+  }
+
+  private otherProviderBlocks = new Set<string>()
+
   private loadSyncState() {
+    this.synced = {}
+    this.dismissed = []
+    this.otherProviderBlocks = new Set()
     try {
-      if (!existsSync(this.syncStateFile())) return
-      const c = JSON.parse(readFileSync(this.syncStateFile(), 'utf8'))
-      if (c.vaultPath !== this.settings.vaultPath) return
+      const provider = this.settings.calendarProvider ?? 'macos'
+      const states = this.readSyncState()
+      this.otherProviderBlocks = new Set(Object.keys(states[provider === 'google' ? 'macos' : 'google']?.synced ?? {}))
+      const c = states[provider]
+      if (!c) return
       const from = savedClock(c)
       this.synced = Object.fromEntries(Object.entries((c.synced ?? {}) as Controller['synced']).map(([id, x]) => [id, from ? moveClock(x, from) : x]))
       this.dismissed = c.dismissed ?? []
@@ -282,14 +319,14 @@ export class Controller implements Api {
     }
   }
 
-  private saveSyncState() {
+  private saveSyncState(required = false) {
     // Forget dismissals older than a week (ids start with their date, e.g. 2026-11-09:thesis:1).
     const cutoff = isoDate(addDays(new Date(), -7))
     this.dismissed = this.dismissed.filter((id) => (id.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? '9999') >= cutoff)
     try {
-      writeFileSync(this.syncStateFile(), JSON.stringify({ vaultPath: this.settings.vaultPath, clock: this.clock, synced: this.synced, dismissed: this.dismissed }))
-    } catch {
-      /* best effort */
+      writeFileSync(this.syncStateFile(), JSON.stringify({ vaultPath: this.settings.vaultPath, providers: { ...this.readSyncState(), [this.settings.calendarProvider ?? 'macos']: { clock: this.clock, synced: this.synced, dismissed: this.dismissed } } }))
+    } catch (error) {
+      if (required) throw error
     }
   }
 
@@ -335,7 +372,7 @@ export class Controller implements Api {
     const weeks = Object.values(v.weeks)
     const held = new Set(weeks.flatMap((w) => [...w.pins.map((p) => p.blockId), ...(w.overrides?.dismissed ?? [])]))
     const now = Date.now()
-    const keep = this.lastPlan.blocks.filter((b) => (b.kind === 'proposed' || b.kind === 'topup') && this.synced[b.id] && !held.has(b.id) && !this.dismissed.includes(b.id) && new Date(b.end).getTime() > now)
+    const keep = this.lastPlan.blocks.filter((b) => (b.kind === 'proposed' || b.kind === 'topup') && (this.synced[b.id] || this.otherProviderBlocks.has(b.id)) && !held.has(b.id) && !this.dismissed.includes(b.id) && new Date(b.end).getTime() > now)
     if (!keep.length) return v
     for (const b of keep) this.vault.pin({ blockId: b.id, category: b.category, title: b.title, start: b.start, end: b.end, taskIds: b.chunks.map((c) => c.taskId), ...this.ownCalendar(b) })
     return this.vault.state()
@@ -822,13 +859,20 @@ export class Controller implements Api {
   }
 
   async connectGmail() {
+    if (this.cal === this.google && this.writing) throw new Error('Wait for calendar changes to finish before reconnecting Google.')
     this.gmail.configure(this.settings.gmailClientId, this.settings.gmailClientSecret)
     await this.gmail.connect()
+    if (this.cal === this.google) {
+      this.clearCalendar()
+      await this.refreshCalendar()
+    }
     this.push()
   }
 
   async disconnectGmail() {
+    if (this.cal === this.google && this.writing) throw new Error('Wait for calendar changes to finish before disconnecting Google.')
     await this.gmail.disconnect()
+    if (this.cal === this.google) this.clearCalendar()
     this.push()
   }
 
@@ -1000,7 +1044,9 @@ export class Controller implements Api {
     if (patch.googleClientSecret === '••••••') next.googleClientSecret = this.settings.googleClientSecret
     if (!app.isPackaged) next.vaultPath = this.settings.vaultPath
     const vaultChanged = next.vaultPath !== this.settings.vaultPath
-    const googleChanged = next.googleClientId !== this.settings.googleClientId || next.googleClientSecret !== this.settings.googleClientSecret
+    const providerChanged = next.calendarProvider !== this.settings.calendarProvider
+    if (providerChanged && this.writing) throw new Error('Wait for calendar changes to finish before switching providers.')
+    if (providerChanged) this.saveSyncState(true)
     if (patch.gmailClientSecret === '••••••') next.gmailClientSecret = this.settings.gmailClientSecret
     this.settings = next
     saveSettings(next)
@@ -1016,9 +1062,9 @@ export class Controller implements Api {
       this.lastPlan = null
       this.openVault(true)
     }
-    if (googleChanged && next.googleClientId && next.googleClientSecret) this.google.configure(next.googleClientId, next.googleClientSecret)
-    if (patch.calendarProvider) {
-      this.events = []
+    if (providerChanged) {
+      this.loadSyncState()
+      this.clearCalendar()
       void this.refreshCalendar()
     }
     this.push()
@@ -1036,18 +1082,27 @@ export class Controller implements Api {
 
   // --- calendar ------------------------------------------------------------
   async connectCalendar() {
-    await this.cal.connect()
-    await this.refreshCalendar()
+    if (this.cal === this.google) await this.connectGmail()
+    else {
+      await this.cal.connect()
+      await this.refreshCalendar()
+    }
     // Signing in starts with the calendars ticked as they are there; the sidebar changes it from then on.
     const unticked = this.calendar.calendars.filter((c) => c.unticked).map((c) => c.name)
     if (unticked.length) await this.saveSettings({ hiddenCalendars: [...new Set([...(this.settings.hiddenCalendars ?? []), ...unticked])] })
   }
 
   async disconnectCalendar() {
-    this.cal.disconnect()
+    if (this.cal === this.google) return this.disconnectGmail()
+    await this.cal.disconnect()
+    this.clearCalendar()
+    this.push()
+  }
+
+  private clearCalendar() {
+    this.calendarGeneration++
     this.events = []
     this.calendar = { provider: this.cal.kind, connected: false, configured: this.cal.configured, calendars: [] }
-    this.push()
   }
 
   /**
@@ -1085,26 +1140,30 @@ export class Controller implements Api {
 
   async refreshCalendar() {
     if (this.followClock()) this.push()
-    if (this.cal === this.mac && this.mac.connected === false) await this.mac.check().catch(() => {})
-    if (!this.cal.connected) return
+    const provider = this.cal
+    const generation = this.calendarGeneration
+    if (provider === this.mac && !provider.connected) await this.mac.check().catch(() => {})
+    if (!provider.connected) return
     try {
       const writes = this.writes
-      const calendars = await this.cal.calendars()
+      const calendars = await provider.calendars()
       const { from, to } = this.eventWindow()
-      const events = await metrics.time('calendar', () => this.cal.events(calendars, from, to), { provider: this.cal.kind })
+      const events = await metrics.time('calendar', () => provider.events(calendars, from, to), { provider: provider.kind })
       // The dates on screen, when they reach outside that window.
       if (this.viewed) {
         const seen = new Set(events.map((e) => `${e.calendarId}:${e.id}`))
-        events.push(...(await this.cal.events(calendars, this.viewed.from, this.viewed.to)).filter((e) => !seen.has(`${e.calendarId}:${e.id}`)))
+        events.push(...(await provider.events(calendars, this.viewed.from, this.viewed.to)).filter((e) => !seen.has(`${e.calendarId}:${e.id}`)))
       }
       // Calendars answer in UTC or their own zone; inside the app a time is the wall clock of its date.
       // All-day events are dates: a trip must not move them.
       const read = (e: CalEvent) => (e.allDay ? { ...e, start: localISOIfZoned(e.start), end: localISOIfZoned(e.end) } : { ...e, start: toWall(e.start), end: toWall(e.end) })
+      if (generation !== this.calendarGeneration || !provider.connected) return
       this.events = events.map(read)
       // Events read while the app was writing may lack what it just wrote: that is not the user deleting it.
       if (!this.context.running && !this.writing && writes === this.writes) this.adoptCalendarEdits(from, to, calendars.map((c) => c.id))
-      this.calendar = { provider: this.cal.kind, connected: true, configured: true, calendars, lastRefresh: new Date().toISOString() }
+      this.calendar = { provider: provider.kind, connected: true, configured: true, calendars, lastRefresh: new Date().toISOString() }
     } catch (err) {
+      if (generation !== this.calendarGeneration) return
       this.calendar = { ...this.calendar, error: String((err as Error).message ?? err) }
     }
     this.push()
@@ -1129,14 +1188,18 @@ export class Controller implements Api {
     await this.pullRemote()
     await this.refreshCalendar()
     const v = this.vault.state()
-    return buildSyncDiff(this.currentPlan().blocks, this.events, this.calendar.calendars, v.preferences, v.tasks, new Date(), day)
+    const diff = buildSyncDiff(this.currentPlan().blocks.filter((b) => !this.otherProviderBlocks.has(b.id)), this.events.filter((e) => !e.plannerBlockId || !this.otherProviderBlocks.has(e.plannerBlockId)), this.calendar.calendars, v.preferences, v.tasks, new Date(), day)
+    this.syncApproval = { generation: this.calendarGeneration, ops: new Set(diff.ops.map((op) => JSON.stringify(op))) }
+    return diff
   }
 
   async syncApply(ops: SyncOp[]) {
     // The preview's times belong to the clock it was built in.
-    if (this.followClock()) {
+    const preview = this.syncApproval
+    this.syncApproval = undefined
+    if (preview?.generation !== this.calendarGeneration || !ops.every((op) => preview.ops.delete(JSON.stringify(op))) || this.followClock()) {
       this.push()
-      return { done: 0, failed: ['The time zone changed since this preview. Preview again.'] }
+      return { done: 0, failed: ['The calendar connection or time zone changed since this preview. Preview again.'] }
     }
     const result = await this.queueWrite(() => this.writeOps(ops))
     await this.refreshCalendar()
@@ -1188,6 +1251,7 @@ export class Controller implements Api {
     const problems: string[] = []
     await this.queueWrite(async () => {
       for (const id of blockIds) {
+        if (this.otherProviderBlocks.has(id)) continue
         const v = this.vault.state()
         const known = this.synced[id]
         const seen = this.events.find((e) => e.plannerBlockId === id)
@@ -1292,7 +1356,7 @@ export class Controller implements Api {
   private editableEvent(calendarId: string, eventId: string): CalEvent {
     const ev = this.events.find((e) => e.calendarId === calendarId && e.id === eventId)
     if (!ev) throw new Error('That event changed in your calendar. Refresh and try again.')
-    if (ev.plannerBlockId) throw new Error('Planner events are changed through their block.')
+    if (ev.plannerBlockId || ev.calendarBundleEvent) throw new Error('Planner events are changed through their block.')
     const prefs = this.vault.preferences
     if (prefs.protectedCalendars.some((p) => ev.calendarName.toLowerCase().startsWith(p.toLowerCase()))) throw new Error(`"${ev.calendarName}" is protected; the app never changes it.`)
     if (this.calendar.calendars.find((c) => c.id === calendarId)?.writable === false) throw new Error(`"${ev.calendarName}" is read-only.`)

@@ -1,3 +1,4 @@
+import type { CalendarBundle } from '@shared/calendar-bundles'
 import { app, BrowserWindow, globalShortcut, ipcMain, nativeTheme } from 'electron'
 import { writeSync } from 'node:fs'
 import { join } from 'node:path'
@@ -110,6 +111,13 @@ app.whenReady().then(() => {
   ipcMain.handle('mail-confirm', async (event, approval: MailApproval) => {
     if (!main || event.sender !== main.webContents || event.senderFrame !== main.webContents.mainFrame) throw new Error('Use the main app window.')
     await executor.execute(approval)
+  })
+
+  ipcMain.handle('calendar-bundles', (event, request: { accept: CalendarBundle } | { reject: string } | null) => {
+    if (!main || event.sender !== main.webContents || event.senderFrame !== main.webContents.mainFrame) throw new Error('Use the main app window.')
+    if (!request) return controller.calendarExecutor.list()
+    if ('reject' in request) return controller.calendarExecutor.reject(request.reject)
+    return controller.confirmCalendarBundle(request.accept)
   })
 
   ipcMain.handle('api', async (_e, method: ApiMethod, ...args: unknown[]) => {
