@@ -13,6 +13,7 @@ export interface AgentCall {
 }
 
 export interface AgentRun {
+  gmail?: boolean
   id: string
   role: string
   label: string

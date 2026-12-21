@@ -207,17 +207,26 @@ export class AgentHub {
     if (this.active) throw new Error('A run is already going. Cancel it or wait.')
     if (!(this.deps.signedIn ?? (() => isSignedIn(this.claudeDir)))()) throw new Error('Sign in first: the agents use their own Claude login (Sign in to Claude for agents).')
     const gate = role.mail ? this.deps.mailGate?.(role.id) : null
-    const source = role.mail && !gate ? this.deps.mailSource(role.id) : null
+    this.takeLock(role.id)
+    let source: ReturnType<HubDeps['mailSource']>
+    try {
+      source = role.mail && !gate ? this.deps.mailSource(role.id) : null
+    } catch (err) {
+      this.dropLock(role.id)
+      throw err
+    }
     const mailNote = role.mail && !source ? gate ?? 'No mailbox connected.' : undefined
     if (mailNote) {
-      if (!assistant || assistant.slot === 'afternoon') throw new Error(mailNote)
+      if (!assistant || assistant.slot === 'afternoon') {
+        this.dropLock(role.id)
+        throw new Error(mailNote)
+      }
       role = { ...role, mail: false, tools: role.tools.filter((tool) => !['mail_list', 'mail_get', 'post_result', 'propose_task'].includes(tool)) }
     }
-    this.takeLock(role.id)
     const session = this.sessions.create(role, RUN_TIMEOUT_MS + 60_000)
     if (assistant) this.assistantScopes.set(session.runId, assistant.scope)
     if (source && !(source instanceof Promise)) this.mail.set(session.runId, new SessionMail(source))
-    const run: AgentRun = { id: session.runId, role: role.id, label: role.label, status: 'starting', startedAt: new Date().toISOString(), calls: session.calls, note: mailNote }
+    const run: AgentRun = { id: session.runId, role: role.id, label: role.label, status: 'starting', startedAt: new Date().toISOString(), calls: session.calls, note: mailNote, gmail: source instanceof Promise || undefined }
     this.runs = [run, ...this.runs].slice(0, KEEP)
     this.active = { runId: run.id, cancel: () => {} }
     // The record is best effort: a folder that can't be written must not leave a run half started.

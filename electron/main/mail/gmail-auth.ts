@@ -1,4 +1,4 @@
-// Gmail sign-in with the user's own Personal-mode OAuth client: loopback, gmail.readonly only, offline access. Its tokens live in
+// Gmail sign-in with the user's own Personal-mode OAuth client: loopback and offline access. Its tokens live in
 // their own file (never the calendar's). The app never shows them to a model. The Electron parts are passed in.
 import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
@@ -6,7 +6,13 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
 import { google, type Auth } from 'googleapis'
 
-export const GMAIL_SCOPES = ['https://www.googleapis.com/auth/gmail.readonly']
+export const GMAIL_SCOPES = [
+  'https://www.googleapis.com/auth/gmail.readonly',
+  'https://www.googleapis.com/auth/gmail.compose',
+  'https://www.googleapis.com/auth/calendar.events'
+]
+
+type GmailCredentials = Auth.Credentials & { email?: string }
 
 export interface GmailAuthDeps {
   tokenFile: string
@@ -50,7 +56,11 @@ export class GmailAuth {
     return this.load() !== null
   }
 
-  private load(): Auth.Credentials | null {
+  get account() {
+    return this.load()?.email
+  }
+
+  private load(): GmailCredentials | null {
     if (!this.deps.encryptionAvailable() || !existsSync(this.deps.tokenFile)) return null
     try {
       return JSON.parse(this.deps.decrypt(readFileSync(this.deps.tokenFile)))
@@ -59,15 +69,13 @@ export class GmailAuth {
     }
   }
 
-  private save(tokens: Auth.Credentials) {
+  private save(tokens: GmailCredentials) {
     if (!this.deps.encryptionAvailable()) throw new Error('This computer cannot encrypt the Gmail sign-in, so it is not stored.')
     writeFileSync(this.deps.tokenFile, this.deps.encrypt(JSON.stringify(tokens)), { mode: 0o600 })
   }
 
   private client(redirect = 'http://127.0.0.1') {
-    const c = new google.auth.OAuth2(this.clientId, this.clientSecret || undefined, redirect)
-    c.on('tokens', (t) => this.save({ ...c.credentials, ...t }))
-    return c
+    return new google.auth.OAuth2(this.clientId, this.clientSecret || undefined, redirect)
   }
 
   authUrl(client: Auth.OAuth2Client, state: string, challenge: string) {
@@ -98,7 +106,13 @@ export class GmailAuth {
       this.deps.openUrl(this.authUrl(client, state, codeChallenge!))
     }).finally(() => server.close())
     const { tokens } = await client.getToken({ code, codeVerifier })
-    this.save(tokens)
+    if (!tokens.refresh_token || !GMAIL_SCOPES.every((scope) => tokens.scope?.split(' ').includes(scope))) {
+      throw new Error('Google did not grant offline access and all required permissions. Connect Gmail again and grant all permissions.')
+    }
+    client.setCredentials(tokens)
+    const { data } = await google.gmail({ version: 'v1', auth: client }).users.getProfile({ userId: 'me' }, { timeout: 20_000 })
+    if (!data.emailAddress) throw new Error('Google did not return the Gmail account address.')
+    this.save({ ...tokens, email: data.emailAddress })
   }
 
   /** A fresh access token (the library refreshes it from the stored refresh token). */
@@ -107,8 +121,19 @@ export class GmailAuth {
     if (!tokens) throw new Error('Gmail is not connected.')
     const c = this.client()
     c.setCredentials(tokens)
-    const { token } = await c.getAccessToken()
-    if (!token) throw new Error('Gmail sign-in expired. Connect Gmail again.')
+    let token: string | null | undefined
+    try {
+      ({ token } = await c.getAccessToken())
+    } catch {
+      throw new Error('Gmail sign-in could not be refreshed. Connect Gmail again in Settings → Mail.')
+    }
+    if (!token) throw new Error('Gmail sign-in expired. Connect Gmail again in Settings → Mail.')
+    // A refresh finishing after disconnect or another sign-in must not restore old credentials.
+    const current = this.load()
+    if (!current || current.refresh_token !== tokens.refresh_token || current.access_token !== tokens.access_token) {
+      throw new Error('Gmail sign-in changed during triage. Start triage again.')
+    }
+    if (token !== tokens.access_token) this.save({ ...tokens, ...c.credentials })
     return token
   }
 

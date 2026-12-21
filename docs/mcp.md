@@ -61,14 +61,14 @@ The daily brief and email triage can be scheduled in an outside tool instead of 
 
 ## Agent runs (preview)
 
-The app can start a Claude Code session of its own for a role. Home shows a "Mail triage (test mailbox)" panel with Run and Cancel, the run's status and every tool call it made, allowed or refused. It works only in the dev app, on a made-up mailbox in the dev data folder (`mail-fixtures/*.json`, copied from `tests/sample/mail` on the first dev start). The packaged app answers "No mailbox connected".
+The app can start a Claude Code session of its own for a role. Home shows the run status and each allowed or refused tool call. The dev app can use a made-up mailbox in the dev data folder (`mail-fixtures/*.json`, copied from `tests/sample/mail` on the first dev start), or Gmail when selected in Settings → Mail. The packaged app uses Gmail.
 
 - **Role, token, allowlist** (`shared/roles.ts`, `electron/main/agents/sessions.ts`): a run gets a random token and its role's tool list. The MCP server started for the run reads `AI_CENTER_SESSION` and sends it with every call; the app refuses an unknown, expired or closed token and any tool outside the role, and logs each call on the run. Calls without a token behave as before, and outside tools never see the mail tools (`mail_list`, `mail_get`). A run never queues writes for later.
 - **Mail broker** (`electron/main/mail/broker.ts`): read-only by construction. A run sees the newest 10 unread mails (id, sender, subject, date, a 200-character snippet), fixed at its first `mail_list`; `mail_get` works only for ids in that batch, returns plain text cut to 4000 characters, and a run may make 20 mail calls.
 - **Runner** (`electron/main/agents/runner.ts`): `claude` with `--tools ""`, `--allowedTools` exactly the role's `mcp__ai-center__*` tools, `--strict-mcp-config` with a temporary config (mode 600) that starts the app's own server, `--permission-mode dontAsk`, `--permission-prompts none`, no settings files, no slash commands, no session saved, in an empty temp folder; the prompt goes in on stdin. The runner refuses to start without a permission mode, or with `bypassPermissions` or `auto`. The model and effort are the app's cheapest (`CONTEXT_MODELS`). A run stops after 5 minutes.
 - **Init check:** mail is released only after the CLI's start event lists exactly the role's tools and no other MCP server. Otherwise the process is stopped and the run fails with the reason. The plugin list is recorded.
 - **Results and tasks:** a session's `post_result` and `propose_task` have links removed (`[link removed]`), the source set to `ai-center/<role>`, and results marked `email`. Proposed tasks still wait for Accept.
-- **Not done yet:** a real mailbox (Gmail), the run's own Claude login folder (it uses the CLI's existing login), schedules, pause, duplicate-run protection, de-duplicating a task proposed again by a later run, and roles defined in the vault.
+
 
 ## Daily assistant in the app
 
@@ -85,6 +85,14 @@ The mail-triage agent can read Gmail through Google's own Gmail MCP server (`htt
 - **The agent never sees that server.** Before a run starts, the app (not the agent) connects with the user's own OAuth client, calls `search_threads` (default `is:unread in:inbox`, at most 10) and `get_message`, and hands the result to the mail broker as a snapshot. The broker's batch, call limit, role allowlist and URL stripping are the same as for the test mailbox.
 - **Three tools only.** The Gmail client refuses every tool but `search_threads`, `get_message` and `get_thread` before a request is made; the server's 23 write tools (send, reply, drafts, labels, trash, filters) are unreachable from the app.
 - **Minimal data.** Per mail: sender, subject, date and the plain-text body cut to 2,000 characters. No attachments, no other headers.
-- **Sign-in** (Settings → Mail): your own Personal-mode OAuth client (Desktop app, "Use this client for an AI-powered agent"), only the `gmail.readonly` scope, tokens in `gmail-tokens.bin` in the app data folder (encrypted with the system keychain). The calendar's Google client and tokens are separate and never reused.
+- **Sign-in:** the app requests `gmail.readonly`, `gmail.compose` and `calendar.events` together on the same client. Triage uses the read permission. Compose and Calendar events are for later user-approved actions. The existing calendar sync still has its own sign-in. The app stores the Gmail account address and tokens together in `gmail-tokens.bin`, encrypted with the system keychain.
 - **Gate:** a mail run on Gmail does not start until Gmail is connected and you have ticked "I have turned off model training for this Claude account".
 - **Disconnect Gmail** deletes the token file and asks Google to revoke it. To be sure, also remove access by hand: Google Account → Security → Third-party apps & services (Your connections) → select the client → Delete all connections.
+
+
+### Live check in the dev app
+
+1. Follow [Google's Personal mode quick setup](https://developers.google.com/workspace/gmail/api/guides/configure-mcp-server#quick_setup_for_personal_use). Select or create a Personal-mode project for the Gmail account you want to triage. Choose **Desktop app**, confirm **Use this client for an AI-powered agent**, and enable Gmail API, Gmail MCP and Google Calendar API in the project. Copy the desktop client ID and secret.
+2. In the dev app, open **Settings → Mail**, choose **Gmail**, enter the client ID and secret, and click **Save**. Click **Connect Gmail** (or **Reconnect Gmail** for a previous sign-in), choose the intended account, and grant all three permissions. Confirm the account address appears. Keep the credentials in the app.
+3. Turn off model training for the separate agent account and tick its confirmation in **Settings → Mail**. Sign in with **Sign in to Claude for agents** on Home.
+4. Leave an unread inbox message that needs a follow-up. In **Settings → AI**, unpause the daily assistant and enable the afternoon slot at an upcoming local time. Leave the dev app open through the slot. Check the run on Home and **Last Gmail triage** in **Settings → Mail**, then check the feed and review any proposed task before accepting it.

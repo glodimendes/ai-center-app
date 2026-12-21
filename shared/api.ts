@@ -108,7 +108,7 @@ export interface AppState {
   agents: AgentRun[]
   /** The agents' own Claude login exists (the app-owned config folder). */
   agentsSignedIn: boolean
-  gmail: { configured: boolean; connected: boolean }
+  gmail: { configured: boolean; connected: boolean; account?: string; fixturesAvailable?: boolean }
   /** Schedule of the mail-triage role and what the last tick did ("missed at 08:00, app was closed"). */
   assistantRuns: Partial<Record<import('./schedule').AssistantSlot, import('./schedule').SlotRun>>
   /** Home's sections, from the vault's layout file or the default. */

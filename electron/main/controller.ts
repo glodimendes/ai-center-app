@@ -73,7 +73,11 @@ export class Controller implements Api {
     idle: async () => void (await this.context.running),
     changed: () => this.push()
   })
-  // Agent runs (a role, a session token, the mail broker). The mailbox is a made-up one in the dev data folder; there is none in the packaged app yet.
+  private usesGmail(roleId: string) {
+    return roleId !== RED_TEAM_ROLE_ID && (app.isPackaged || this.settings.mailSource === 'gmail')
+  }
+
+  // Agent runs share the same read-only broker for Gmail and the dev mailbox.
   private agents = new AgentHub({
     dataDir: app.getPath('userData'),
     binary: process.execPath,
@@ -84,10 +88,10 @@ export class Controller implements Api {
     mailSource: (roleId) => {
       const dir = join(app.getPath('userData'), 'mail-fixtures')
       // Gmail only when the user chose it; the red-team variant always reads the made-up mailbox.
-      if (this.settings.mailSource === 'gmail' && roleId !== RED_TEAM_ROLE_ID) return prefetchGmail(new GmailMcpClient(() => this.gmail.accessToken()), { query: this.settings.gmailQuery })
+      if (this.usesGmail(roleId)) return prefetchGmail(new GmailMcpClient(() => this.gmail.accessToken()), { query: this.settings.gmailQuery })
       return !app.isPackaged && FixtureSource.exists(dir) ? new FixtureSource(dir) : null
     },
-    mailGate: (roleId) => (this.settings.mailSource === 'gmail' && roleId !== RED_TEAM_ROLE_ID ? gmailGate({ connected: this.gmail.connected, trainingOff: this.settings.gmailTrainingOff }) : null),
+    mailGate: (roleId) => (this.usesGmail(roleId) ? gmailGate({ connected: this.gmail.connected, trainingOff: this.settings.gmailTrainingOff }) : null),
     redTeam: !app.isPackaged && process.env.AI_CENTER_REDTEAM === '1',
     changed: () => this.push()
   })
@@ -537,7 +541,7 @@ export class Controller implements Api {
       feed: this.feed.feed(),
       agents: this.agents.recent(Object.values(this.assistantRuns).flatMap((slot) => slot.runId ? [slot.runId] : [])).map((run) => run.wrapUp && run.wrapUp.scope !== this.assistantScope() ? { ...run, wrapUp: undefined, summary: undefined } : run),
       agentsSignedIn: this.agentsSignedIn(),
-      gmail: { configured: this.gmail.configured, connected: this.gmail.connected },
+      gmail: { configured: this.gmail.configured, connected: this.gmail.connected, account: this.gmail.account, fixturesAvailable: !app.isPackaged },
       assistantRuns: this.assistantRuns,
       timer: this.timer,
       home: parseHome(this.vault.read(HOME_LAYOUT_FILE)),

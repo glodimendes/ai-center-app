@@ -3,7 +3,7 @@ import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { google } from 'googleapis'
 import { AgentHub } from '../electron/main/agents/hub'
 import { SessionMail } from '../electron/main/mail/broker'
@@ -75,6 +75,12 @@ describe('Gmail MCP client', () => {
     expect(source.list()).toHaveLength(10)
   })
 
+  it('returns an empty broker batch without fetching any message for an empty inbox', async () => {
+    const { client, calls } = await fakeServer({ threads: 0 })
+    expect(new SessionMail(await prefetchGmail(client)).list()).toEqual([])
+    expect(calls.map((c) => c.tool)).toEqual(['search_threads'])
+  })
+
   it('understands an event-stream reply', async () => {
     const { client } = await fakeServer({ sse: true, threads: 1 })
     expect((await prefetchGmail(client)).list()).toHaveLength(1)
@@ -107,10 +113,14 @@ describe('Gmail sign-in and gate', () => {
     return d
   }
 
-  it('asks for the gmail.readonly scope and nothing else, offline', () => {
+  it('requests the three MVP permissions together, with offline access', () => {
     const url = new URL(auth(tmp()).authUrl(new google.auth.OAuth2('c', 's', 'http://127.0.0.1/x'), 'st', 'chal'))
-    expect(GMAIL_SCOPES).toEqual(['https://www.googleapis.com/auth/gmail.readonly'])
-    expect(url.searchParams.get('scope')).toBe('https://www.googleapis.com/auth/gmail.readonly')
+    expect(url.searchParams.get('scope')?.split(' ')).toEqual([
+      'https://www.googleapis.com/auth/gmail.readonly',
+      'https://www.googleapis.com/auth/gmail.compose',
+      'https://www.googleapis.com/auth/calendar.events'
+    ])
+    expect(GMAIL_SCOPES).toHaveLength(3)
     expect(url.searchParams.get('access_type')).toBe('offline')
     expect(url.searchParams.get('state')).toBe('st')
     expect(url.searchParams.get('code_challenge')).toBe('chal')
@@ -127,6 +137,28 @@ describe('Gmail sign-in and gate', () => {
     expect(a.connected).toBe(false)
   })
 
+  it('records a safe reconnect message on a scheduled run when token refresh fails', async () => {
+    const dir = tmp()
+    writeFileSync(join(dir, 'gmail-tokens.bin'), JSON.stringify({ refresh_token: 'private-token', email: 'mailbox@example.test' }))
+    const a = auth(dir)
+    expect(a.account).toBe('mailbox@example.test')
+    const { url, headers } = await fakeServer()
+    const refresh = vi.spyOn(google.auth.OAuth2.prototype, 'getAccessToken').mockRejectedValue(new Error('invalid_grant: private-token'))
+    cleanup.push(() => refresh.mockRestore())
+    const launch = vi.fn()
+    const h = new AgentHub({
+      dataDir: dir, binary: 'x', script: 'y', feed: async () => 'ok', changed: () => {},
+      signedIn: () => true, launch,
+      mailSource: () => prefetchGmail(new GmailMcpClient(() => a.accessToken(), url))
+    })
+    h.start('assistant', { slot: 'afternoon', scope: 'test' })
+    await vi.waitFor(() => expect(h.recent()[0]).toMatchObject({
+      gmail: true, status: 'failed', reason: 'Gmail sign-in could not be refreshed. Connect Gmail again in Settings → Mail.'
+    }))
+    expect(headers).toHaveLength(0)
+    expect(launch).not.toHaveBeenCalled()
+  })
+
   it('the gate names what is missing', () => {
     expect(gmailGate({ connected: true, trainingOff: true })).toBeNull()
     expect(gmailGate({ connected: false, trainingOff: true })).toMatch(/connect Gmail/)
@@ -140,7 +172,7 @@ describe('Gmail sign-in and gate', () => {
     expect(() => h.start(getRole('mail-triage')!.id)).toThrow(/Gmail source not ready/)
     expect(h.recent()).toHaveLength(0)
     gate = null
-    const id = h.start('mail-triage')
+    const id = h.start('assistant', { slot: 'afternoon', scope: 'test' })
     for (let i = 0; i < 100 && ['starting', 'running'].includes(h.recent().find((r) => r.id === id)!.status); i++) await new Promise((r) => setTimeout(r, 20))
     const run = h.recent().find((r) => r.id === id)!
     expect(run.status).toBe('failed')
@@ -198,7 +230,7 @@ describe('Gmail hardening', () => {
     cleanup.push(() => rmSync(dir, { recursive: true, force: true }))
     const fed: any[] = []
     const h: AgentHub = new AgentHub({
-      dataDir: dir, binary: 'x', script: 'y', changed: () => {}, signedIn: () => true, claudeBinary: async () => 'x',
+      dataDir: dir, binary: 'x', script: 'y', changed: () => {}, signedIn: () => true, claudeBinary: async () => 'x', assistantScope: () => 'test',
       feed: async (tool, args) => (fed.push({ tool, args }), 'ok'),
       mailSource: () => prefetchGmail(client),
       launch: (spec) => {
@@ -210,15 +242,17 @@ describe('Gmail hardening', () => {
           const mail: any = await h.dispatch('mail_get', { id: 'm2' }, new Date(), token)
           expect(mail.body).toContain('https://example.invalid/2')
           await h.dispatch('post_result', { ref: 'm2', title: 'x', summary: `Reply needed, see ${mail.body}` }, new Date(), token)
+          await h.dispatch('propose_task', { ref: 'm2', text: 'Reply to the message' }, new Date(), token)
           return { code: 0, text: 'done', isError: false, limits: [], attempts: [] }
         })()
         return { done, cancel: () => {} }
       }
     })
-    const id = h.start('mail-triage')
+    const id = h.start('assistant', { slot: 'afternoon', scope: 'test' })
     for (let i = 0; i < 100 && ['starting', 'running'].includes(h.recent().find((r) => r.id === id)!.status); i++) await new Promise((r) => setTimeout(r, 20))
     const rec = h.recent().find((r) => r.id === id)!
     expect(rec.reason ?? rec.status).toBe('done')
+    expect(fed.map((call) => call.tool)).toEqual(['post_result', 'propose_task'])
     expect(JSON.stringify(fed)).not.toMatch(/example\.invalid/)
   })
 })

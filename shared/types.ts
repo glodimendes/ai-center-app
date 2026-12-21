@@ -401,7 +401,7 @@ export interface Settings {
   eventAvailability: Record<string, 'busy' | 'free'>
   googleClientId?: string
   googleClientSecret?: string
-  /** Gmail for the mail-triage role: its own OAuth client (never the calendar's), gmail.readonly only. */
+  /** Google OAuth client for assistant features. Existing calendar sync has its own sign-in. */
   gmailClientId?: string
   gmailClientSecret?: string
   /** Which mailbox a mail run reads: the made-up one (dev) or Gmail. */
