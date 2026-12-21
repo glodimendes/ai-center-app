@@ -20,6 +20,7 @@ export const RUN_TIMEOUT_MS = 5 * 60_000
 const KEEP = 8
 
 export interface HubDeps {
+  proposeMailDraft?: (draft: import('@shared/mail-drafts').MailDraft) => void
   dataDir: string
   /** The app's own binary and MCP server script: what the temp MCP config starts. */
   binary: string
@@ -179,6 +180,18 @@ export class AgentHub {
     const scope = this.assistantScopes.get(s.runId)
     if (scope && scope !== this.deps.assistantScope?.()) throw new Error('The vault changed during the run.')
     if (tool === 'mail_list') return this.mail.get(s.runId)!.list()
+    if (tool === 'propose_mail_draft') {
+      const { id, body } = (args ?? {}) as { id?: unknown; body?: unknown }
+      const mailbox = this.mail.get(s.runId)
+      if (!mailbox?.account || !this.deps.proposeMailDraft) throw new Error('No Gmail mailbox for this draft.')
+      if (typeof id !== 'string' || typeof body !== 'string' || !body.trim() || body.length > 20_000) throw new Error('Provide a message id and reply body.')
+      const mail = mailbox.get(id)
+      const to = (mail.from.match(/<([^<>]+)>$/)?.[1] ?? mail.from).trim()
+      const subject = /^re:/i.test(mail.subject) ? mail.subject : `Re: ${mail.subject}`
+      this.deps.proposeMailDraft({ id, account: mailbox.account, to, subject, body: stripUrls(body) })
+      this.deps.changed()
+      return { proposed: true }
+    }
     if (tool === 'mail_get') {
       const id = String((args as { id?: unknown } | null)?.id ?? '')
       const call = s.calls.at(-1)
@@ -223,6 +236,7 @@ export class AgentHub {
       }
       role = { ...role, mail: false, tools: role.tools.filter((tool) => !['mail_list', 'mail_get', 'post_result', 'propose_task'].includes(tool)) }
     }
+    if (source instanceof Promise && this.deps.proposeMailDraft) role = { ...role, tools: [...role.tools, 'propose_mail_draft'] }
     const session = this.sessions.create(role, RUN_TIMEOUT_MS + 60_000)
     if (assistant) this.assistantScopes.set(session.runId, assistant.scope)
     if (source && !(source instanceof Promise)) this.mail.set(session.runId, new SessionMail(source))

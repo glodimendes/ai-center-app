@@ -1,0 +1,87 @@
+import { useEffect, useState } from 'react'
+import type { MailAction, MailApproval, MailDraft, MailText } from '@shared/mail-drafts'
+import { Button, Modal } from './ui'
+
+declare global {
+  interface Window {
+    mailDrafts: {
+      list(): Promise<MailDraft[]>
+      review(request: { id: string; action: MailAction; text: MailText }): Promise<MailApproval>
+      confirm(approval: MailApproval): Promise<void>
+    }
+  }
+}
+
+export function MailDrafts({ refresh, account }: { refresh: unknown; account?: string }) {
+  const [drafts, setDrafts] = useState<MailDraft[]>([])
+  const [editing, setEditing] = useState<MailDraft>()
+  const [approval, setApproval] = useState<MailApproval>()
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState('')
+  const reload = () => window.mailDrafts.list().then(setDrafts).catch((error: Error) => setNotice(error.message))
+  useEffect(() => { void reload() }, [refresh, account])
+
+  async function review(action: MailAction) {
+    if (!editing || busy) return
+    setBusy(true)
+    setNotice('')
+    try {
+      setApproval(await window.mailDrafts.review({ id: editing.id, action, text: editing }))
+    } catch (error) {
+      setNotice((error as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function confirm(shown: MailApproval) {
+    if (busy) return
+    setBusy(true)
+    try {
+      await window.mailDrafts.confirm(shown)
+      setNotice(shown.action === 'send' ? 'Email sent.' : 'Draft saved to Gmail.')
+    } catch (error) {
+      setNotice((error as Error).message)
+    } finally {
+      setApproval(undefined)
+      setEditing(undefined)
+      setBusy(false)
+      await reload()
+    }
+  }
+
+  return <>
+    {drafts.length > 0 && <div className="mt-3 border-t border-line pt-3">
+      <h3 className="font-semibold">Mail drafts</h3>
+      {drafts.map((draft) => <div key={draft.id} className="mt-2 flex items-center gap-2">
+        <span className="flex-1 break-all">{draft.subject}</span>
+        <Button onClick={() => { setEditing(draft); setNotice('') }}>Edit reply</Button>
+      </div>)}
+    </div>}
+    {!editing && notice && <p role="status" className="mt-2">{notice}</p>}
+    {editing && <Modal onClose={() => { if (!busy) { setApproval(undefined); setEditing(undefined) } }}>
+      <div className="space-y-3 p-5">
+        <h3 className="font-semibold">{approval ? 'Confirm Gmail action' : 'Edit reply'}</h3>
+        {approval && <p>From {approval.account}</p>}
+        {(['to', 'subject', 'body'] as const).map((key) => <label key={key} className="block capitalize">
+          {key}
+          {approval ? <span className="block whitespace-pre-wrap break-all normal-case">{approval[key]}</span> :
+            <textarea rows={key === 'body' ? 8 : 1} className="block w-full rounded border border-line bg-panel p-2 normal-case"
+              value={editing[key]} onChange={(e) => setEditing({ ...editing, [key]: e.target.value })} />}
+        </label>)}
+        {notice && <p role="status">{notice}</p>}
+        <div className="flex flex-wrap gap-2">
+          {approval ? <>
+            <Button disabled={busy} onClick={() => setApproval(undefined)}>Back to editing</Button>
+            <Button disabled={busy} kind="primary" onClick={(e) => { if (e.nativeEvent.isTrusted) void confirm(approval) }}>
+              {approval.action === 'send' ? 'Send email' : 'Save to Gmail drafts'}
+            </Button>
+          </> : <>
+            <Button disabled={busy} onClick={() => void review('send')}>Review send</Button>
+            <Button disabled={busy} onClick={() => void review('save')}>Review Gmail draft</Button>
+          </>}
+        </div>
+      </div>
+    </Modal>}
+  </>
+}

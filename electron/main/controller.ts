@@ -21,6 +21,7 @@ import { AgentHub } from './agents/hub'
 import type { Rating } from '@shared/ratings'
 import { assistantSettings, assistantTick, type AssistantSlot, type SlotRun } from '@shared/schedule'
 import { RED_TEAM_ROLE_ID } from '@shared/roles'
+import { MailDrafts } from './mail/drafts'
 import { GmailAuth, gmailGate } from './mail/gmail-auth'
 import { GmailMcpClient, prefetchGmail } from './mail/gmail-mcp'
 import { ensureAgentClaudeDir, isSignedIn, signInCommand, terminalArgs } from './agents/login'
@@ -77,18 +78,29 @@ export class Controller implements Api {
     return roleId !== RED_TEAM_ROLE_ID && (app.isPackaged || this.settings.mailSource === 'gmail')
   }
 
+  readonly mailDrafts = new MailDrafts(join(app.getPath('userData'), 'mail-drafts.json'))
+  gmailExecutorAccount = () => this.gmail.account
+  gmailExecutorToken = () => this.gmail.accessToken()
+
   // Agent runs share the same read-only broker for Gmail and the dev mailbox.
   private agents = new AgentHub({
     dataDir: app.getPath('userData'),
     binary: process.execPath,
     script: join(app.getAppPath(), 'out/main/mcp-server.js'),
     feed: this.feed.call,
+    proposeMailDraft: (draft) => this.mailDrafts.propose(draft),
     assistantScope: () => this.assistantScope(),
     assistantContext: (now) => this.feed.today(isoDate(now), true),
     mailSource: (roleId) => {
       const dir = join(app.getPath('userData'), 'mail-fixtures')
       // Gmail only when the user chose it; the red-team variant always reads the made-up mailbox.
-      if (this.usesGmail(roleId)) return prefetchGmail(new GmailMcpClient(() => this.gmail.accessToken()), { query: this.settings.gmailQuery })
+      if (this.usesGmail(roleId)) {
+        const account = this.gmail.account
+        return prefetchGmail(new GmailMcpClient(() => {
+          if (account !== this.gmail.account) throw new Error('The Gmail mailbox changed.')
+          return this.gmail.accessToken()
+        }), { query: this.settings.gmailQuery }).then((source) => ({ ...source, account }))
+      }
       return !app.isPackaged && FixtureSource.exists(dir) ? new FixtureSource(dir) : null
     },
     mailGate: (roleId) => (this.usesGmail(roleId) ? gmailGate({ connected: this.gmail.connected, trainingOff: this.settings.gmailTrainingOff }) : null),

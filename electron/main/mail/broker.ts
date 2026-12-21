@@ -19,6 +19,7 @@ export interface Mail extends MailMeta {
 }
 
 export interface MailSource {
+  account?: string
   /** Every unread mail it knows (the broker decides how many a session sees). */
   list(): MailMeta[]
   get(id: string): Mail
@@ -108,6 +109,10 @@ export class SessionMail {
     private source: MailSource,
     private limits = MAIL_LIMITS
   ) {}
+
+  get account() {
+    return this.source.account
+  }
 
   private count() {
     if (++this.calls > this.limits.calls) throw new Error(`Mail call limit reached (${this.limits.calls} per run).`)

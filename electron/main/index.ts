@@ -2,6 +2,9 @@ import { app, BrowserWindow, globalShortcut, ipcMain, nativeTheme } from 'electr
 import { writeSync } from 'node:fs'
 import { join } from 'node:path'
 import { API_METHODS, type ApiMethod, type AppState } from '@shared/api'
+import type { MailAction, MailApproval, MailText } from '@shared/mail-drafts'
+import { MailExecutor } from './executor/mail'
+import { MailDrafts } from './mail/drafts'
 import { Controller } from './controller'
 import { asksForMcp } from './mcp/connect'
 import { metrics, startedAt } from './metrics'
@@ -86,6 +89,23 @@ app.whenReady().then(() => {
   metrics.event('startup', { phase: 'ready', ms: Date.now() - startedAt, packaged: app.isPackaged })
   const broadcast = (state: AppState) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.send('state', state))
   controller = new Controller(broadcast, (channel, payload) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.send(channel, payload)))
+
+  // An unpackaged smoke test can use a loopback mailbox with no real credentials.
+  const testPort = !app.isPackaged && process.env.AI_CENTER_TEST_GMAIL_PORT
+  const testing = typeof testPort === 'string' && /^\d{1,5}$/.test(testPort) && Number(testPort) > 0 && Number(testPort) <= 65535
+  const drafts = testing ? new MailDrafts(join(app.getPath('userData'), 'test-mail-drafts.json')) : controller.mailDrafts
+  const account = testing ? () => 'fixture@example.invalid' : controller.gmailExecutorAccount
+  const executor = new MailExecutor(drafts, join(app.getPath('userData'), testing ? 'test-mail-audit.jsonl' : 'mail-audit.jsonl'),
+    account, testing ? async () => 'fixture-token' : controller.gmailExecutorToken,
+    testing ? `http://127.0.0.1:${testPort}` : undefined)
+  ipcMain.handle('mail-review', (event, request: { id: string; action: MailAction; text: MailText } | null) => {
+    if (!main || event.sender !== main.webContents || event.senderFrame !== main.webContents.mainFrame) throw new Error('Use the main app window.')
+    return request ? executor.review(request.id, request.action, request.text) : drafts.list().filter((draft) => draft.account === account())
+  })
+  ipcMain.handle('mail-confirm', async (event, approval: MailApproval) => {
+    if (!main || event.sender !== main.webContents || event.senderFrame !== main.webContents.mainFrame) throw new Error('Use the main app window.')
+    await executor.execute(approval)
+  })
 
   ipcMain.handle('api', async (_e, method: ApiMethod, ...args: unknown[]) => {
     // Only the public API: the controller's internal methods (restore, computePlan…) are not reachable.

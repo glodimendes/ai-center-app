@@ -7,6 +7,8 @@ import { act, useStore } from '@/store/app'
 import { cx } from '@/lib/util'
 import { Button } from '@/components/ui'
 
+import { MailDrafts } from './MailDrafts'
+
 const LABEL: Record<AgentRun['status'], string> = { starting: 'Starting', running: 'Running', done: 'Done', failed: 'Failed', cancelled: 'Cancelled' }
 
 const clock = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '')
@@ -15,6 +17,7 @@ const clock = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString([], { ho
 export function AgentPanel() {
   const runs = useStore((st) => st.state)!.agents
   const signedIn = useStore((st) => st.state)!.agentsSignedIn
+  const gmailAccount = useStore((st) => st.state)!.gmail.account
   const slots = useStore((st) => st.state)!.assistantRuns
   const [open, setOpen] = useState(false)
   const last = runs[0]
@@ -89,6 +92,7 @@ export function AgentPanel() {
       ) : (
         <p className="mt-3 text-[12.5px] text-muted">Set the daily slots in Settings → AI.</p>
       )}
+      <MailDrafts refresh={runs} account={gmailAccount} />
     </section>
   )
 }

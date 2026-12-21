@@ -5,7 +5,7 @@ import type { AgentCall } from '@shared/agents'
 import type { Role } from '@shared/roles'
 
 /** Tools only a session can reach. Outside tools never see them. */
-export const SESSION_ONLY_TOOLS = ['mail_list', 'mail_get']
+export const SESSION_ONLY_TOOLS = ['mail_list', 'mail_get', 'propose_mail_draft']
 
 export type SessionState = 'pending' | 'armed' | 'closed'
 

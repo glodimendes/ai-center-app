@@ -118,6 +118,11 @@ export const TOOLS: ToolDef[] = [
 /** Reachable only with a session token (an agent run of the app). Outside tools never see these. */
 export const SESSION_TOOLS: ToolDef[] = [
   {
+    name: 'propose_mail_draft',
+    description: 'Propose a reply in AI Center for review. This does not write to Gmail.',
+    inputSchema: { type: 'object', properties: { id: str('An id from mail_list.'), body: str('Plain-text reply.') }, required: ['id', 'body'] }
+  },
+  {
     name: 'mail_list',
     description: "The user's newest unread emails for this run (a bounded batch): id, sender, subject, date and a short snippet. Call it once.",
     inputSchema: { type: 'object', properties: {} }

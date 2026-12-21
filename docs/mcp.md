@@ -83,9 +83,9 @@ The morning brief uses the normal brief file. The evening run drafts a summary f
 The mail-triage agent can read Gmail through Google's own Gmail MCP server (`https://gmailmcp.googleapis.com/mcp/v1`). It is read-only by construction:
 
 - **The agent never sees that server.** Before a run starts, the app (not the agent) connects with the user's own OAuth client, calls `search_threads` (default `is:unread in:inbox`, at most 10) and `get_message`, and hands the result to the mail broker as a snapshot. The broker's batch, call limit, role allowlist and URL stripping are the same as for the test mailbox.
-- **Three tools only.** The Gmail client refuses every tool but `search_threads`, `get_message` and `get_thread` before a request is made; the server's 23 write tools (send, reply, drafts, labels, trash, filters) are unreachable from the app.
+- **Three tools only.** The Gmail client refuses every tool but `search_threads`, `get_message` and `get_thread` before a request is made; the server's 23 write tools (send, reply, drafts, labels, trash, filters) are unreachable through the Gmail MCP client.
 - **Minimal data.** Per mail: sender, subject, date and the plain-text body cut to 2,000 characters. No attachments, no other headers.
-- **Sign-in:** the app requests `gmail.readonly`, `gmail.compose` and `calendar.events` together on the same client. Triage uses the read permission. Compose and Calendar events are for later user-approved actions. The existing calendar sync still has its own sign-in. The app stores the Gmail account address and tokens together in `gmail-tokens.bin`, encrypted with the system keychain.
+- **Sign-in:** the app requests `gmail.readonly`, `gmail.compose` and `calendar.events` together on the same client. Triage uses the read permission. The mail executor uses compose for user-approved sends and mailbox drafts. Calendar events is reserved for user-approved calendar bundles. The existing calendar sync still has its own sign-in. The app stores the Gmail account address and tokens together in `gmail-tokens.bin`, encrypted with the system keychain.
 - **Gate:** a mail run on Gmail does not start until Gmail is connected and you have ticked "I have turned off model training for this Claude account".
 - **Disconnect Gmail** deletes the token file and asks Google to revoke it. To be sure, also remove access by hand: Google Account → Security → Third-party apps & services (Your connections) → select the client → Delete all connections.
 
@@ -96,3 +96,7 @@ The mail-triage agent can read Gmail through Google's own Gmail MCP server (`htt
 2. In the dev app, open **Settings → Mail**, choose **Gmail**, enter the client ID and secret, and click **Save**. Click **Connect Gmail** (or **Reconnect Gmail** for a previous sign-in), choose the intended account, and grant all three permissions. Confirm the account address appears. Keep the credentials in the app.
 3. Turn off model training for the separate agent account and tick its confirmation in **Settings → Mail**. Sign in with **Sign in to Claude for agents** on Home.
 4. Leave an unread inbox message that needs a follow-up. In **Settings → AI**, unpause the daily assistant and enable the afternoon slot at an upcoming local time. Leave the dev app open through the slot. Check the run on Home and **Last Gmail triage** in **Settings → Mail**, then check the feed and review any proposed task before accepting it.
+
+### Review a proposed reply
+
+Home → Daily assistant shows reply drafts proposed during Gmail triage. Drafts stay in app data. Edit the recipients, subject or body, then choose **Review send** or **Review Gmail draft**. Check the mailbox and the complete text before clicking **Send email** or **Save to Gmail drafts**. If Gmail does not confirm an action, check Gmail for its outcome. AI Center records the attempt in app data and never replays it.

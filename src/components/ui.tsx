@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEventHandler, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { MoreHorizontal } from 'lucide-react'
 import { cx } from '@/lib/util'
@@ -15,7 +15,7 @@ export function Button({
   children?: ReactNode
   /** Text after the icon; hidden when the view is narrow (it stays in the tooltip). */
   label?: string
-  onClick?: () => void
+  onClick?: MouseEventHandler<HTMLButtonElement>
   kind?: 'default' | 'primary' | 'ghost' | 'danger'
   disabled?: boolean
   title?: string

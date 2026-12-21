@@ -25,3 +25,12 @@ contextBridge.exposeInMainWorld('api', {
     return () => ipcRenderer.removeListener('context-progress', listener)
   }
 })
+
+contextBridge.exposeInMainWorld('mailDrafts', {
+  list: () => ipcRenderer.invoke('mail-review', null),
+  review: (request: unknown) => ipcRenderer.invoke('mail-review', request),
+  confirm: (approval: unknown) => {
+    if (!navigator.userActivation.isActive) throw new Error('Confirm the Gmail action in the app window.')
+    return ipcRenderer.invoke('mail-confirm', approval)
+  }
+})

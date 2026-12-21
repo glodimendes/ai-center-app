@@ -100,7 +100,7 @@ describe('the dispatcher: tokens in, no token unchanged', () => {
     const s = h.sessions.create(role, 60_000)
     expect(await h.dispatch('__tools', {}, now, s.token)).toEqual(role.tools)
     expect(TOOLS.map((t) => t.name)).not.toContain('mail_list')
-    expect(SESSION_TOOLS.map((t) => t.name)).toEqual(['mail_list', 'mail_get'])
+    expect(SESSION_TOOLS.map((t) => t.name)).toEqual(['propose_mail_draft', 'mail_list', 'mail_get'])
     h.sessions.close(s.token)
     await expect(h.dispatch('__tools', {}, now, s.token)).rejects.toThrow('not open')
   })
@@ -193,7 +193,7 @@ describe('the mail broker', () => {
 
   it('the broker has no write operation', () => {
     expect(Object.getOwnPropertyNames(FixtureSource.prototype).filter((n) => n !== 'constructor').sort()).toEqual(['all', 'get', 'list'])
-    expect(Object.getOwnPropertyNames(SessionMail.prototype).filter((n) => n !== 'constructor').sort()).toEqual(['count', 'get', 'list', 'snapshot'])
+    expect(Object.getOwnPropertyNames(SessionMail.prototype).filter((n) => n !== 'constructor').sort()).toEqual(['account', 'count', 'get', 'list', 'snapshot'])
   })
 })
 
