@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight, ClipboardCheck } from 'lucide-react'
 import { addDays, fmtDuration, isoDate, isoWeek, parseDate, weekStart } from '@shared/time'
+import { summarizeBaseline } from '@shared/ratings'
 import { useStore } from '@/store/app'
 import { categoryOf, cx, inlineMd } from '@/lib/util'
 import { BudgetBars } from '@/components/BudgetBars'
@@ -18,6 +19,7 @@ export function Review() {
   const log = [...(s.vault.weeks[week]?.log ?? [])].sort((a, b) => a.start.localeCompare(b.start))
   const actual = log.reduce((a, l) => a + l.actualMin, 0)
   const planned = log.reduce((a, l) => a + l.plannedMin, 0)
+  const base = summarizeBaseline(s.vault.weeks[week])
   const skipped = log.filter((l) => l.status === 'skipped').length
   const weekEnd = isoDate(addDays(start, 6))
   const slipped = s.vault.tasks.filter((t) => !t.done && t.due && !t.dueFromParent && t.due <= weekEnd)
@@ -46,6 +48,13 @@ export function Review() {
             <Stat label="Time logged" value={fmtDuration(actual)} note={`of ${fmtDuration(planned)} planned`} />
             <Stat label="Against plan" value={`${actual >= planned ? '+' : ''}${fmtDuration(actual - planned)}`} tone={actual >= planned ? 'ok' : 'warn'} />
             {skipped > 0 && <Stat label="Blocks skipped" value={String(skipped)} tone="warn" />}
+          </div>
+
+          <h2 className="text-[14px] font-semibold mb-3">Baseline</h2>
+          <div className="grid grid-cols-3 @max-3xl:grid-cols-2 gap-3 mb-6">
+            <Stat label="Inbox and admin time" value={fmtDuration(base.minutes)} note="timer titled inbox or admin" />
+            <Stat label="Rated useful" value={base.rated ? `${base.useful} of ${base.rated}` : 'No taps yet'} note="triage cards and the brief" />
+            <Stat label="Missed" value={String(base.misses)} note="“Something was missed” on Home" />
           </div>
 
           <h2 className="text-[14px] font-semibold mb-3">Budgets</h2>

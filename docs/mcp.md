@@ -56,3 +56,14 @@ The app can start a Claude Code session of its own for a role. Home shows a "Mai
 - **Init check:** mail is released only after the CLI's start event lists exactly the role's tools and no other MCP server. Otherwise the process is stopped and the run fails with the reason. The plugin list is recorded.
 - **Results and tasks:** a session's `post_result` and `propose_task` have links removed (`[link removed]`), the source set to `ai-center/<role>`, and results marked `email`. Proposed tasks still wait for Accept.
 - **Not done yet:** a real mailbox (Gmail), the run's own Claude login folder (it uses the CLI's existing login), schedules, pause, duplicate-run protection, de-duplicating a task proposed again by a later run, and roles defined in the vault.
+
+## Gmail for the mail-triage agent
+
+The mail-triage agent can read Gmail through Google's own Gmail MCP server (`https://gmailmcp.googleapis.com/mcp/v1`). It is read-only by construction:
+
+- **The agent never sees that server.** Before a run starts, the app (not the agent) connects with the user's own OAuth client, calls `search_threads` (default `is:unread in:inbox`, at most 10) and `get_message`, and hands the result to the mail broker as a snapshot. The broker's batch, call limit, role allowlist and URL stripping are the same as for the test mailbox.
+- **Three tools only.** The Gmail client refuses every tool but `search_threads`, `get_message` and `get_thread` before a request is made; the server's 23 write tools (send, reply, drafts, labels, trash, filters) are unreachable from the app.
+- **Minimal data.** Per mail: sender, subject, date and the plain-text body cut to 2,000 characters. No attachments, no other headers.
+- **Sign-in** (Settings → Mail): your own Personal-mode OAuth client (Desktop app, "Use this client for an AI-powered agent"), only the `gmail.readonly` scope, tokens in `gmail-tokens.bin` in the app data folder (encrypted with the system keychain). The calendar's Google client and tokens are separate and never reused.
+- **Gate:** a mail run on Gmail does not start until Gmail is connected and you have ticked "I have turned off model training for this Claude account".
+- **Disconnect Gmail** deletes the token file and asks Google to revoke it. To be sure, also remove access by hand: Google Account → Security → Third-party apps & services (Your connections) → select the client → Delete all connections.

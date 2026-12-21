@@ -36,6 +36,7 @@ export function parseWeekly(text: string, week: string, read: (s: string) => str
   const data = rawData(text)
   const out: WeekData = { week, log: data?.log ?? [], pins: data?.pins ?? [] }
   if (data?.notes) out.notes = data.notes
+  if (Array.isArray(data?.ratings) && data.ratings.length) out.ratings = data.ratings.filter((r) => r && typeof r.date === 'string' && r.kind)
   const o = cleanOverrides(data?.overrides)
   if (o) out.overrides = o
   return mapTimes(out, read)
@@ -58,7 +59,7 @@ export function cleanOverrides(o: WeekOverrides | undefined): WeekOverrides | un
 
 function yamlData(data: WeekData) {
   const overrides = cleanOverrides(data.overrides)
-  return { ...(data.notes ? { notes: data.notes } : {}), log: data.log, pins: data.pins satisfies Pin[], ...(overrides ? { overrides } : {}) }
+  return { ...(data.notes ? { notes: data.notes } : {}), log: data.log, pins: data.pins satisfies Pin[], ...(data.ratings?.length ? { ratings: data.ratings } : {}), ...(overrides ? { overrides } : {}) }
 }
 
 const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/\n/g, ' ')

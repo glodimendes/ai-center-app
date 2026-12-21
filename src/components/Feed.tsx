@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Check, ChevronDown, ChevronRight, FileText, Inbox, Plus, X } from 'lucide-react'
+import { RateBar } from './Rate'
 import { defaultSection, type Proposal, type ResultItem } from '@shared/feed'
 import type { Task } from '@shared/types'
 import { dueDay, endClock, isOverdue } from '@shared/deadline'
@@ -117,6 +118,7 @@ export function Feed({ due = [], results, card }: { due?: Task[]; results: Resul
                   <X size={12} />
                 </Button>
               </div>
+              {r.source.startsWith('ai-center/') && <div className="pl-5"><RateBar kind="triage" refKey={r.path} /></div>}
               {open.has(r.path) && (
                 <div className="pl-5 pt-1 text-[13px] select-text min-w-0">
                   <Markdown text={r.summary} onOpenDoc={openDoc} />

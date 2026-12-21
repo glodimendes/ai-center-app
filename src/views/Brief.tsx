@@ -14,6 +14,7 @@ import { inline } from '@/lib/markdown'
 import { cx, inlineMd } from '@/lib/util'
 import { Button, Header, MoreMenu } from '@/components/ui'
 import { AgentPanel } from '@/components/AgentPanel'
+import { MissedButton, RateBar } from '@/components/Rate'
 import { Feed } from '@/components/Feed'
 import { NowNext } from '@/components/NowNext'
 import { SetupChecklist, SetupNotice } from '@/components/SetupPanel'
@@ -85,6 +86,7 @@ export function Brief() {
         node: (
           <Card key={key} title={x.title ?? section.title} icon={/email/i.test(section.title) ? <Mail size={14} /> : <Sparkles size={14} />} source="Brief">
             <Md text={section.body} limit={4} />
+            <div className="mt-2"><RateBar kind="brief" refKey={`brief:${today}:${section.title}`} /></div>
           </Card>
         )
       }
@@ -157,6 +159,7 @@ export function Brief() {
             {toLog.length} block{toLog.length > 1 ? 's' : ''} to log
           </Button>
         )}
+        <MissedButton />
         <MoreMenu items={[{ label: 'Edit the Home layout', icon: <LayoutList size={14} />, onClick: () => void act(api.openHomeLayout()).then((path) => path && openDoc(path)) }]} />
         <Button onClick={() => openCalendar(today, 'day')}>Open calendar</Button>
       </Header>

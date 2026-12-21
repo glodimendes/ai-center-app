@@ -4,7 +4,8 @@ import { basename, dirname, join, relative, resolve } from 'node:path'
 import { watch, type FSWatcher } from 'chokidar'
 import type { ResultItem } from '@shared/feed'
 import type { BriefData, DocContent, DocInfo, LogEntry, Pin, Preferences, TaskPatch, VaultState, WeekData, WeekOverrides, Weekday } from '@shared/types'
-import { isoDate, isoWeek } from '@shared/time'
+import { withRating, type Rating } from '@shared/ratings'
+import { isoDate, isoWeek, parseDate } from '@shared/time'
 import { parseInbox, parseTasks } from './parser'
 import { addInboxItem, addSubtask, deleteTask, indentTask, insertTask, patchTask, removeInboxItem, reorderTask, stampLastUpdated, takeDone } from './edits'
 import { AGENT_OUTPUT_DIR, CONTEXT_DIR, DECISIONS_DIR, INBOX_FILE, PREFERENCES_FILE, PROJECTS_DIR, PROMPTS_DIR, TASKS_DIR, TODOS_FILE, WEEKLY_DIR, WORKFLOWS_DIR, archiveFile, briefFile, weeklyFile } from '@shared/paths'
@@ -240,6 +241,11 @@ export class VaultService {
       },
       `log ${entry.actualMin} min on "${entry.title}"`
     )
+  }
+
+  /** A baseline tap goes into the weekly file of the day it was given. */
+  addRating(r: Rating) {
+    this.updateWeek(isoWeek(parseDate(r.date)), (w) => (w.ratings = withRating(w.ratings, r)), `rating: ${r.kind}`)
   }
 
   unlog(blockId: string, _start: string) {

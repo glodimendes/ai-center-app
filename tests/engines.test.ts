@@ -1,6 +1,9 @@
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { claudeCli } from '../electron/main/ai/engines/claude-cli'
-import { codexCli } from '../electron/main/ai/engines/codex-cli'
+import { codexCli, codexMcpOff, codexMcpServerNames } from '../electron/main/ai/engines/codex-cli'
 import { profileEnv } from '../electron/main/ai/engines/process'
 import { DEFAULT_PROFILES, findProfile } from '../electron/main/ai/profiles'
 import type { RunSpec } from '../electron/main/ai/engines/types'
@@ -62,6 +65,16 @@ describe('codex engine', () => {
     expect(after(p.args, '-C')).toEqual([p.cwd])
     expect(p.args).not.toContain('--json')
     expect(p.output).toBe('none')
+  })
+  it("switches the user's own MCP servers off for every run", () => {
+    const toml = '[mcp_servers.alpha]\ncommand="x"\n[mcp_servers.alpha.env]\nK="v"\n[mcp_servers."b.c"]\nurl="u"\n[other]\n'
+    expect(codexMcpServerNames(toml)).toEqual(['alpha', 'b.c'])
+    expect(codexMcpOff(['alpha', 'b.c'])).toEqual(['-c', 'mcp_servers.alpha.enabled=false'])
+    const dir = mkdtempSync(join(tmpdir(), 'cx-'))
+    writeFileSync(join(dir, 'config.toml'), toml)
+    const p = codexCli.prepare(spec('ask', 'codex', { profile: { ...findProfile('codex'), configDir: dir } }))
+    expect(p.args).toContain('mcp_servers.alpha.enabled=false')
+    for (const f of ['apps', 'plugins', 'computer_use', 'browser_use']) expect(p.args).toContain(`features.${f}=false`)
   })
   it("refuses tools mode: Codex can't limit tools", () => {
     expect(() => codexCli.prepare(spec('tools', 'codex'))).toThrow(/per-tool/)

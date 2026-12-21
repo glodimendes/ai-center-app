@@ -322,6 +322,8 @@ export interface WeekData {
   log: LogEntry[]
   pins: Pin[]
   overrides?: WeekOverrides
+  /** Baseline taps (shared/ratings.ts). */
+  ratings?: import('./ratings').Rating[]
 }
 
 export interface VaultState {
@@ -377,6 +379,8 @@ export interface Settings {
   contextEngine: ContextEngine
   /** Who answers the one-shot planning questions (Suggest estimates, Plan with a wish). */
   askEngine: ContextEngine
+  /** Scheduled agent runs by role (shared/schedule.ts). Runs only while the app is open. */
+  agentSchedules?: Record<string, import('./schedule').AgentSchedule>
   calendarProvider: 'macos' | 'google'
   /** 'manual' (default): time is planned only when asked. 'auto': the planner places tasks on its own, and Sync writes them. */
   planning?: 'manual' | 'auto'
@@ -396,6 +400,14 @@ export interface Settings {
   eventAvailability: Record<string, 'busy' | 'free'>
   googleClientId?: string
   googleClientSecret?: string
+  /** Gmail for the mail-triage role: its own OAuth client (never the calendar's), gmail.readonly only. */
+  gmailClientId?: string
+  gmailClientSecret?: string
+  /** Which mailbox a mail run reads: the made-up one (dev) or Gmail. */
+  mailSource?: 'fixtures' | 'gmail'
+  gmailQuery?: string
+  /** The user ticked once: model training is off for the Claude account the agents use. */
+  gmailTrainingOff?: boolean
 }
 
 export interface SyncOp {

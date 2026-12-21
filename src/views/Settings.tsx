@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { CalendarDays, Clock, Cpu, Plug, ExternalLink, FolderOpen, LayoutGrid, Settings as SettingsIcon } from 'lucide-react'
+import { Mail, CalendarDays, Clock, Cpu, Plug, ExternalLink, FolderOpen, LayoutGrid, Settings as SettingsIcon } from 'lucide-react'
 import { cx } from '@/lib/util'
 import type { Preferences, Weekday } from '@shared/types'
 import { PREFERENCES_FILE, TODOS_FILE } from '@shared/paths'
@@ -10,6 +10,7 @@ import { HeadingMap } from './settings/HeadingMap'
 import { AreaSettings, DurationInput, input } from './settings/AreaSettings'
 import { StrategySettings } from './settings/StrategySettings'
 import { DayRules } from './settings/DayRules'
+import { MailSettings } from './settings/Mail'
 import { ConnectSettings } from './settings/Connect'
 import { SetupStatus } from '@/components/SetupPanel'
 import { TimeZoneSettings } from './settings/TimeZone'
@@ -21,6 +22,7 @@ const PAGES = [
   { key: 'calendar', label: 'Calendar', icon: CalendarDays },
   { key: 'connect', label: 'Connect AI tools', icon: Plug },
   { key: 'ai', label: 'AI in the app', icon: Cpu },
+  { key: 'mail', label: 'Mail', icon: Mail },
   { key: 'areas', label: 'Areas', icon: LayoutGrid },
   { key: 'schedule', label: 'Schedule', icon: Clock }
 ] as const
@@ -267,9 +269,13 @@ export function Settings() {
                 </select>
                 <span className="text-[11.5px] text-faint">gets only the question's text and can't change anything (Codex runs read-only from an empty folder)</span>
               </label>
+              {(s.settings.askEngine === 'codex' || s.settings.contextEngine === 'codex') && (
+                <p className="mt-2 text-[11.5px] text-warn">Codex may still load tools from its own plugins; Claude is the safer choice for questions.</p>
+              )}
             </Card>
             </>
           )}
+          {page === 'mail' && <MailSettings />}
           {page === 'areas' && (
             <>
             <Card title="Todo headings → areas" desc={`Every heading from ${TODOS_FILE}. Click a colour to assign it; sub-headings inherit from their parent unless you set them. The number is how many tasks sit directly under the heading.`}>

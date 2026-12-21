@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Play, Square } from 'lucide-react'
 import type { Timer } from '@shared/record'
+import { BASELINE_LABELS } from '@shared/ratings'
 import { fmtDuration, localISO } from '@shared/time'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
@@ -26,9 +27,16 @@ export function TimerControl({ init }: { init?: Partial<Omit<Timer, 'startedAt'>
   const [stopping, setStopping] = useState<SlotDraft | null>(null)
   if (!timer)
     return (
-      <Button onClick={() => void act(api.timerStart(init))} title={init?.title ? `Time “${init.title}”` : 'Start timing; name it when you stop'}>
-        <Play size={13} /> Start timer
-      </Button>
+      <span className="inline-flex items-center gap-1">
+        <Button onClick={() => void act(api.timerStart(init))} title={init?.title ? `Time “${init.title}”` : 'Start timing; name it when you stop'}>
+          <Play size={13} /> Start timer
+        </Button>
+        {!init?.title && BASELINE_LABELS.map((l) => (
+          <Button key={l} kind="ghost" onClick={() => void act(api.timerStart({ title: l }))} title={`Time ${l}: counted in the Baseline card of the weekly review`}>
+            {l}
+          </Button>
+        ))}
+      </span>
     )
   const minutes = Math.max(0, Math.floor((now.getTime() - Date.parse(timer.startedAt)) / 60_000))
   return (

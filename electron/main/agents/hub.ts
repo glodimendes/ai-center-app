@@ -1,14 +1,17 @@
 // Agent runs of the app: starts a run, answers its MCP calls (token + allowlist), keeps the run records.
 // The enforcement is in SessionStore; this file wires it to the mail broker, the feed and the runner. No Electron imports.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { existsSync, linkSync, mkdirSync, renameSync, unlinkSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { AgentRun } from '@shared/agents'
-import { getRole, type Role } from '@shared/roles'
+import { RED_TEAM_ROLE, RED_TEAM_ROLE_ID, getRole, type Role } from '@shared/roles'
 import { CONTEXT_MODELS } from '../ai/engines/models'
 import { resolveBinary } from '../ai/engines/process'
 import type { Handle } from '../mcp/bridge'
 import { SessionMail, type MailSource } from '../mail/broker'
+import { lockHeld, type Lock } from '@shared/schedule'
+import { agentClaudeDir, agentEnv, ensureAgentClaudeDir, isSignedIn } from './login'
 import { InitFailed, buildClaudeArgs, runClaude as launchClaude } from './runner'
 import { SESSION_ONLY_TOOLS, SessionStore, type Session } from './sessions'
 import { stripArgs, stripUrls } from './urls'
@@ -24,11 +27,18 @@ export interface HubDeps {
   /** The outside-tool handler (the feed): post_result and propose_task go through it after URL stripping. */
   feed: Handle
   /** Null when no mailbox is connected. */
-  mailSource: () => MailSource | null
+  /** The mailbox for a role: a made-up one, or a Gmail snapshot fetched at run start (then a promise). Null when none is connected. */
+  mailSource: (roleId: string) => MailSource | null | Promise<MailSource>
+  /** What is missing before a run on this source may start (connection, the training checkbox), or null. */
+  mailGate?: (roleId: string) => string | null
   changed: () => void
   /** Overridable for tests. */
   launch?: typeof launchClaude
   claudeBinary?: () => Promise<string>
+  /** Is there a login in the agents' own Claude folder? Defaults to the real check. */
+  signedIn?: () => boolean
+  /** Offers the test-only red-team role. False unless the controller sets it (unpackaged app and an explicit flag). */
+  redTeam?: boolean
 }
 
 export class AgentHub {
@@ -39,6 +49,64 @@ export class AgentHub {
 
   constructor(private deps: HubDeps) {
     this.runs = this.loadRecent()
+  }
+
+  /** One run per role at a time, across a crash: a lock file with the process id, stale after the run timeout. */
+  private lockFile(roleId: string) {
+    return join(this.deps.dataDir, 'agent-locks', `${roleId}.json`)
+  }
+
+  private owners = new Map<string, string>()
+
+  /**
+   * Creates the lock file exclusively (`wx`), so two starts can't both win. A stale lock (dead process or past the timeout) is moved
+   * aside by rename, which only one starter can do, and checked to be the stale one we read before the exclusive create is tried again.
+   */
+  private takeLock(roleId: string) {
+    const file = this.lockFile(roleId)
+    const alive = (pid: number) => { try { process.kill(pid, 0); return true } catch (e) { return (e as NodeJS.ErrnoException).code === 'EPERM' } }
+    const owner = randomUUID()
+    mkdirSync(join(this.deps.dataDir, 'agent-locks'), { recursive: true })
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        writeFileSync(file, JSON.stringify({ pid: process.pid, startedAt: Date.now(), owner } satisfies Lock), { flag: 'wx' })
+        this.owners.set(roleId, owner)
+        return
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e
+      }
+      let text = ''
+      try { text = readFileSync(file, 'utf8') } catch { continue /* released meanwhile: try the create again */ }
+      let held: Lock | null = null
+      try { held = JSON.parse(text) as Lock } catch { /* unreadable: treated as stale */ }
+      if (lockHeld(held, Date.now(), RUN_TIMEOUT_MS + 60_000, alive)) throw new Error('This role is already running.')
+      const aside = `${file}.stale-${owner}`
+      try { renameSync(file, aside) } catch { continue /* someone else replaced it first */ }
+      let moved = ''
+      try { moved = readFileSync(aside, 'utf8') } catch { /* gone */ }
+      if (moved !== text) {
+        // What was moved is not the stale lock we read: put it back if the path is still free, and give way.
+        try { linkSync(aside, file) } catch { /* taken again already */ }
+        try { unlinkSync(aside) } catch { /* ignore */ }
+        throw new Error('This role is already running.')
+      }
+      try { unlinkSync(aside) } catch { /* ignore */ }
+    }
+    throw new Error('This role is already running.')
+  }
+
+  /** Only the lock this hub created is removed: a successor's stays. */
+  private dropLock(roleId: string) {
+    const owner = this.owners.get(roleId)
+    this.owners.delete(roleId)
+    if (!owner) return
+    try {
+      if ((JSON.parse(readFileSync(this.lockFile(roleId), 'utf8')) as Lock).owner === owner) unlinkSync(this.lockFile(roleId))
+    } catch { /* already gone */ }
+  }
+
+  get claudeDir() {
+    return agentClaudeDir(this.deps.dataDir)
   }
 
   private get dir() {
@@ -108,13 +176,17 @@ export class AgentHub {
 
   /** Starts a run in the background; the id returns at once and the state changes arrive through `changed`. */
   start(roleId: string): string {
-    const role = getRole(roleId)
+    const role = roleId === RED_TEAM_ROLE_ID && this.deps.redTeam ? RED_TEAM_ROLE : getRole(roleId)
     if (!role) throw new Error('Unknown role.')
     if (this.active) throw new Error('A run is already going. Cancel it or wait.')
-    const source = role.mail ? this.deps.mailSource() : null
+    if (!(this.deps.signedIn ?? (() => isSignedIn(this.claudeDir)))()) throw new Error('Sign in first: the agents use their own Claude login (Sign in to Claude for agents).')
+    const gate = role.mail ? this.deps.mailGate?.(role.id) : null
+    if (gate) throw new Error(gate)
+    const source = role.mail ? this.deps.mailSource(role.id) : null
     if (role.mail && !source) throw new Error('No mailbox connected.')
+    this.takeLock(role.id)
     const session = this.sessions.create(role, RUN_TIMEOUT_MS + 60_000)
-    if (source) this.mail.set(session.runId, new SessionMail(source))
+    if (source && !(source instanceof Promise)) this.mail.set(session.runId, new SessionMail(source))
     const run: AgentRun = { id: session.runId, role: role.id, label: role.label, status: 'starting', startedAt: new Date().toISOString(), calls: session.calls }
     this.runs = [run, ...this.runs].slice(0, KEEP)
     this.active = { runId: run.id, cancel: () => {} }
@@ -125,7 +197,7 @@ export class AgentHub {
       console.error('[agents] saving the run record:', (err as Error).message)
     }
     this.deps.changed()
-    void this.execute(run, session, role)
+    void this.execute(run, session, role, source instanceof Promise ? source : undefined)
     return run.id
   }
 
@@ -138,9 +210,12 @@ export class AgentHub {
     this.active?.cancel()
   }
 
-  private async execute(run: AgentRun, session: Session, role: Role) {
+  private async execute(run: AgentRun, session: Session, role: Role, pending?: Promise<MailSource>) {
     let tmp: string | undefined
     try {
+      // A snapshot is fetched before the CLI starts, so a failure here releases nothing.
+      if (pending) this.mail.set(session.runId, new SessionMail(await pending))
+      ensureAgentClaudeDir(this.claudeDir)
       tmp = mkdtempSync(join(tmpdir(), 'ai-center-run-'))
       const config = join(tmp, 'mcp.json')
       const server = { command: '/usr/bin/env', args: ['ELECTRON_RUN_AS_NODE=1', `AI_CENTER_DATA=${this.deps.dataDir}`, `AI_CENTER_SESSION=${session.token}`, this.deps.binary, this.deps.script] }
@@ -155,6 +230,7 @@ export class AgentHub {
         args,
         prompt: role.prompt,
         cwd,
+        env: agentEnv(this.claudeDir),
         role,
         timeoutMs: RUN_TIMEOUT_MS,
         onArmed: (check) => {
@@ -182,6 +258,7 @@ export class AgentHub {
     } finally {
       // First what must never be skipped: the session closes and the next run may start. Then the cleanup that can fail, each step guarded.
       this.sessions.close(session.token)
+      this.dropLock(role.id)
       this.mail.delete(session.runId)
       this.active = null
       run.endedAt = new Date().toISOString()

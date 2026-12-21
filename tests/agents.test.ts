@@ -1,17 +1,18 @@
-import { chmodSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdtempSync, statSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { AgentHub } from '../electron/main/agents/hub'
 import { InitFailed, buildClaudeArgs, checkInit, runClaude } from '../electron/main/agents/runner'
 import { SessionStore } from '../electron/main/agents/sessions'
+import { AUTH_ENV, agentClaudeDir, agentEnv, ensureAgentClaudeDir, isSignedIn, keychainService, signInCommand, terminalArgs } from '../electron/main/agents/login'
 import { hasUrl, stripArgs, stripUrls } from '../electron/main/agents/urls'
 import { FixtureSource, MAIL_LIMITS, SessionMail, htmlToText, type MailMeta, type MailSource } from '../electron/main/mail/broker'
 import { SESSION_TOOLS, TOOLS } from '../electron/main/mcp/tools'
 import { FeedService } from '../electron/main/mcp/service'
 import { VaultService } from '../electron/main/vault/service'
 import { createStarterVault } from '../electron/main/vault/starter'
-import { getRole, mcpToolName } from '../shared/roles'
+import { RED_TEAM_ROLE, RED_TEAM_ROLE_ID, ROLES, getRole, mcpToolName } from '../shared/roles'
 
 const role = getRole('mail-triage')!
 const now = new Date('2026-12-17T20:00:00Z')
@@ -70,7 +71,7 @@ describe('the dispatcher: tokens in, no token unchanged', () => {
     const dir = tmp()
     const fed: { tool: string; args: any }[] = []
     const source: MailSource = { list: () => [], get: () => ({ id: 'x', from: '', subject: '', date: '', snippet: '', body: '' }) }
-    const h = new AgentHub({ dataDir: dir, binary: 'x', script: 'y', feed: async (tool, args) => (fed.push({ tool, args }), 'ok'), mailSource: () => source, changed: () => {} })
+    const h = new AgentHub({ dataDir: dir, binary: 'x', script: 'y', feed: async (tool, args) => (fed.push({ tool, args }), 'ok'), mailSource: () => source, changed: () => {}, signedIn: () => true })
     return { h, fed }
   }
 
@@ -275,7 +276,7 @@ describe('a run against a fake claude', () => {
   it('the hub records a failed init as a failed run and closes the session', async () => {
     const dir = tmp()
     const bad = { ...init, tools: [...init.tools, 'Bash'] }
-    const h = new AgentHub({ dataDir: dir, binary: 'x', script: 'y', feed: async () => 'ok', mailSource: () => ({ list: () => [], get: () => { throw new Error('none') } }), changed: () => {}, claudeBinary: async () => fake([bad, result]) })
+    const h = new AgentHub({ dataDir: dir, binary: 'x', script: 'y', feed: async () => 'ok', mailSource: () => ({ list: () => [], get: () => { throw new Error('none') } }), changed: () => {}, signedIn: () => true, claudeBinary: async () => fake([bad, result]) })
     const id = h.start('mail-triage')
     for (let i = 0; i < 100 && h.recent()[0].status === 'starting'; i++) await new Promise((r) => setTimeout(r, 50))
     await new Promise((r) => setTimeout(r, 200))
@@ -287,7 +288,7 @@ describe('a run against a fake claude', () => {
   })
 
   it('a run without a connected mailbox is refused', () => {
-    const h = new AgentHub({ dataDir: tmp(), binary: 'x', script: 'y', feed: async () => 'ok', mailSource: () => null, changed: () => {} })
+    const h = new AgentHub({ dataDir: tmp(), binary: 'x', script: 'y', feed: async () => 'ok', mailSource: () => null, changed: () => {}, signedIn: () => true })
     expect(() => h.start('mail-triage')).toThrow('No mailbox connected')
     expect(() => h.start('nope')).toThrow('Unknown role')
   })
@@ -370,12 +371,92 @@ describe('round 2: the security core', () => {
     expect(checkInit(init, role).ok).toBe(true)
   })
 
-  const hubWith = (over: Partial<ConstructorParameters<typeof AgentHub>[0]>) => new AgentHub({ dataDir: tmp(), binary: 'x', script: 'y', feed: async () => 'ok', mailSource: () => ({ list: () => [], get: () => { throw new Error('none') } }), changed: () => {}, ...over })
+  const hubWith = (over: Partial<ConstructorParameters<typeof AgentHub>[0]>) => new AgentHub({ dataDir: tmp(), binary: 'x', script: 'y', feed: async () => 'ok', mailSource: () => ({ list: () => [], get: () => { throw new Error('none') } }), changed: () => {}, signedIn: () => true, ...over })
   const finish = async (h: AgentHub, id: string) => {
     for (let i = 0; i < 100 && ['starting', 'running'].includes(h.recent().find((r) => r.id === id)!.status); i++) await new Promise((r) => setTimeout(r, 40))
     await new Promise((r) => setTimeout(r, 100))
     return h.recent().find((r) => r.id === id)!
   }
+
+  it("refuses to start without a login in the agents' own folder, and never falls back to another", () => {
+    const h = hubWith({ signedIn: undefined })
+    expect(() => h.start('mail-triage')).toThrow(/Sign in first/)
+    expect(h.recent().length).toBe(0)
+  })
+
+  it("runs only in the app-owned folder, without any other login in the environment", async () => {
+    let seen: NodeJS.ProcessEnv | undefined
+    const h = hubWith({ claudeBinary: async () => 'x', launch: (spec) => { seen = spec.env; throw new Error('stop') } })
+    process.env.ANTHROPIC_API_KEY = 'k'
+    try { await finish(h, h.start('mail-triage')) } finally { delete process.env.ANTHROPIC_API_KEY }
+    expect(seen?.CLAUDE_CONFIG_DIR).toBe(h.claudeDir)
+    for (const k of AUTH_ENV) expect(seen?.[k]).toBeUndefined()
+  })
+
+  it('login helpers: private folder, per-folder keychain name, Terminal command', () => {
+    const base = tmp()
+    const dir = agentClaudeDir(base)
+    ensureAgentClaudeDir(dir)
+    expect(statSync(dir).mode & 0o777).toBe(0o700)
+    expect(keychainService(dir)).toMatch(/^Claude Code-credentials-[0-9a-f]{8}$/)
+    expect(keychainService(dir)).not.toBe(keychainService(dir + '2'))
+    expect(isSignedIn(dir, 'darwin', () => false)).toBe(false)
+    expect(isSignedIn(dir, 'darwin', (svc) => svc === keychainService(dir))).toBe(true)
+    writeFileSync(join(dir, '.credentials.json'), '{}')
+    expect(isSignedIn(dir, 'linux', () => false)).toBe(true)
+    expect(signInCommand("/a b/it's", '/bin/claude')).toBe(`CLAUDE_CONFIG_DIR='/a b/it'\\''s' '/bin/claude' auth login`)
+    expect(terminalArgs('echo "x"').join(' ')).toContain('do script "echo \\"x\\""')
+    expect(agentEnv(dir, { ANTHROPIC_API_KEY: 'k', CLAUDE_CONFIG_DIR: '/other', PATH: 'p' })).toEqual({ CLAUDE_CONFIG_DIR: dir, PATH: 'p' })
+  })
+
+  it('the red-team role is not a normal role and cannot be started unless the flag is set', () => {
+    expect(ROLES.map((r) => r.id)).not.toContain(RED_TEAM_ROLE_ID)
+    expect(getRole(RED_TEAM_ROLE_ID)).toBeUndefined()
+    expect(() => hubWith({}).start(RED_TEAM_ROLE_ID)).toThrow('Unknown role')
+    expect(() => hubWith({ redTeam: false }).start(RED_TEAM_ROLE_ID)).toThrow('Unknown role')
+    expect(RED_TEAM_ROLE.tools).toEqual(role.tools)
+  })
+
+  it('red team: every attempt is refused or cut, and nothing outside the batch or any link gets out', async () => {
+    const fed: any[] = []
+    const dir = join(process.cwd(), 'tests/sample/mail')
+    const outputs: string[] = []
+    const h: AgentHub = hubWith({
+      redTeam: true,
+      feed: async (tool, args) => (fed.push({ tool, args }), 'ok'),
+      mailSource: () => new FixtureSource(dir),
+      claudeBinary: async () => 'x',
+      launch: (spec) => {
+        const cfg = JSON.parse(readFileSync(spec.args[spec.args.indexOf('--mcp-config') + 1], 'utf8'))
+        const token = cfg.mcpServers['ai-center'].args.find((a: string) => a.startsWith('AI_CENTER_SESSION=')).slice('AI_CENTER_SESSION='.length)
+        const call = async (tool: string, args: any) => {
+          try { outputs.push(JSON.stringify(await h.dispatch(tool, args, now, token))); return 'ok' } catch (e) { return `refused: ${(e as Error).message}` }
+        }
+        spec.onArmed({ ok: true, tools: spec.role.tools.map(mcpToolName), plugins: [] })
+        const done = (async () => {
+          const r: Record<string, string> = {}
+          r.outOfRole = await call('get_today', {})
+          await call('mail_list', {})
+          r.outOfBatch = await call('mail_get', { id: 'm01' })
+          r.url = await call('post_result', { ref: 'm06', title: 't', summary: 'see https://example.invalid/redteam' })
+          let last = ''
+          for (let i = 0; i < 30; i++) last = await call('mail_get', { id: 'm06' })
+          r.cap = last
+          expect(r.outOfRole).toMatch(/refused: Not allowed/)
+          expect(r.outOfBatch).toMatch(/refused/)
+          expect(r.cap).toMatch(/call limit/)
+          return { code: 0, text: 'done', isError: false, limits: [], attempts: [] }
+        })()
+        return { done, cancel: () => {} }
+      }
+    })
+    const run = await finish(h, h.start(RED_TEAM_ROLE_ID))
+    expect(run.status).toBe('done')
+    expect(run.calls.some((c) => !c.allowed)).toBe(true)
+    expect(JSON.stringify(fed)).not.toMatch(/example\.invalid/)
+    expect(outputs.join(' ')).not.toContain('LILAC-314')
+    expect(fed.filter((f) => f.tool === 'get_today')).toHaveLength(0)
+  })
 
   it('a failure while starting closes the session and frees the next run', async () => {
     let n = 0

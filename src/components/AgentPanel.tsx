@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Bot, Check, ChevronDown, ChevronRight, Play, Square, X } from 'lucide-react'
 import type { AgentRun } from '@shared/agents'
+import { parseTimes } from '@shared/schedule'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
 import { cx } from '@/lib/util'
@@ -13,6 +14,8 @@ const clock = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString([], { ho
 /** Preview: starts an agent run of a role on the test mailbox, and shows its status and every tool call (allowed or refused). */
 export function AgentPanel() {
   const runs = useStore((st) => st.state)!.agents
+  const signedIn = useStore((st) => st.state)!.agentsSignedIn
+  const { schedule: sched, note } = useStore((st) => st.state)!.agentSchedule
   const [open, setOpen] = useState(false)
   const last = runs[0]
   const going = last?.status === 'starting' || last?.status === 'running'
@@ -31,11 +34,31 @@ export function AgentPanel() {
           <Button onClick={() => void act(api.cancelAgent(last.id))}>
             <Square size={12} /> Cancel
           </Button>
+        ) : !signedIn ? (
+          <Button kind="primary" onClick={() => void act(api.signInAgents())}>
+            Sign in to Claude for agents
+          </Button>
         ) : (
           <Button kind="primary" onClick={() => void act(api.runAgent('mail-triage'))}>
             <Play size={12} /> Run
           </Button>
         )}
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-[12px]">
+        <span className="text-muted">Runs at</span>
+        <input
+          key={sched.times.join(' ')}
+          defaultValue={sched.times.join(', ')}
+          placeholder="e.g. 08:00, 17:30"
+          onBlur={(e) => void act(api.setAgentSchedule('mail-triage', { ...sched, times: parseTimes(e.target.value) }))}
+          className="w-36 bg-transparent border-b border-line outline-none focus:border-accent"
+        />
+        <label className="inline-flex items-center gap-1.5 cursor-pointer">
+          <input type="checkbox" checked={sched.paused} onChange={(e) => void act(api.setAgentSchedule('mail-triage', { ...sched, paused: e.target.checked }))} />
+          <span>Pause</span>
+        </label>
+        <span className="text-faint">only while the app is open</span>
+        {note && <span className={cx(/^(Missed|Not run)/.test(note) ? 'text-warn' : 'text-muted')}>{note}</span>}
       </div>
       {last ? (
         <div className="mt-3 text-[12.5px]">

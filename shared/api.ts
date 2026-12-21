@@ -106,6 +106,11 @@ export interface AppState {
   feed: FeedState
   /** The last agent runs (status and every tool call, allowed or denied). */
   agents: AgentRun[]
+  /** The agents' own Claude login exists (the app-owned config folder). */
+  agentsSignedIn: boolean
+  gmail: { configured: boolean; connected: boolean }
+  /** Schedule of the mail-triage role and what the last tick did ("missed at 08:00, app was closed"). */
+  agentSchedule: { schedule: import('./schedule').AgentSchedule; note?: string }
   /** Home's sections, from the vault's layout file or the default. */
   home: HomeSection[]
   /** The running timer, kept across restarts. */
@@ -174,6 +179,13 @@ export interface Api {
   /** Starts an agent run of a role (the mail triage on the test mailbox); returns the run id. */
   runAgent(roleId: string): Promise<string>
   cancelAgent(runId: string): Promise<void>
+  /** Opens Terminal to sign in to Claude in the agents' own folder. */
+  signInAgents(): Promise<void>
+  connectGmail(): Promise<void>
+  disconnectGmail(): Promise<void>
+  setAgentSchedule(roleId: string, schedule: import('./schedule').AgentSchedule): Promise<void>
+  /** A baseline tap: card useful or not, or "something was missed". The date is the local day. */
+  addRating(rating: import('./ratings').Rating): Promise<void>
   /** How to point outside tools at the app's MCP server. */
   connectInfo(): Promise<ConnectInfo>
   /** Writes the work-protocol skill into a Claude Code profile folder. */
@@ -273,7 +285,7 @@ export type ApiMethod = keyof Api
 
 /** The renderer may call these and nothing else on the controller. Typed so it can't drift from Api. */
 export const API_METHODS: Record<ApiMethod, true> = {
-  getState: true, convertTimes: true, feedAccept: true, feedDismiss: true, feedResult: true, feedAddSuggested: true, runAgent: true, cancelAgent: true, connectInfo: true, cleanupPreview: true, cleanupRun: true, cleanupUndo: true, installSkill: true, checkSetup: true, applySetup: true, track: true, patchTask: true, addTask: true, deleteTask: true, indentTask: true, addSubtask: true, reorderTask: true,
+  getState: true, convertTimes: true, feedAccept: true, feedDismiss: true, feedResult: true, feedAddSuggested: true, runAgent: true, cancelAgent: true, signInAgents: true, connectGmail: true, disconnectGmail: true, setAgentSchedule: true, addRating: true, connectInfo: true, cleanupPreview: true, cleanupRun: true, cleanupUndo: true, installSkill: true, checkSetup: true, applySetup: true, track: true, patchTask: true, addTask: true, deleteTask: true, indentTask: true, addSubtask: true, reorderTask: true,
   completeTask: true, skipOccurrence: true, addInbox: true, inboxToTask: true, removeInbox: true, replan: true, planOption: true,
   applyPlanOption: true, pin: true, unpin: true, logBlock: true, unlog: true, timerStart: true, timerStop: true, timerCancel: true, recordTime: true, planWrapUp: true, applyWrapUp: true, openHomeLayout: true, getBrief: true,   setCalendarVisible: true, setCalendarBusy: true, setEventAvailability: true, createEvent: true, acceptBlocks: true, editEvent: true, deleteEvent: true,
   addTaskToBlock: true, removeTaskFromBlock: true, removeBlock: true, postponeBlock: true, restoreBlock: true, releaseHold: true,
