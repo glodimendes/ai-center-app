@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Bot, Check, ChevronDown, ChevronRight, Play, Square, X } from 'lucide-react'
 import type { AgentRun } from '@shared/agents'
-import { parseTimes } from '@shared/schedule'
+import { ASSISTANT_SLOTS } from '@shared/schedule'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
 import { cx } from '@/lib/util'
@@ -15,7 +15,7 @@ const clock = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString([], { ho
 export function AgentPanel() {
   const runs = useStore((st) => st.state)!.agents
   const signedIn = useStore((st) => st.state)!.agentsSignedIn
-  const { schedule: sched, note } = useStore((st) => st.state)!.agentSchedule
+  const slots = useStore((st) => st.state)!.assistantRuns
   const [open, setOpen] = useState(false)
   const last = runs[0]
   const going = last?.status === 'starting' || last?.status === 'running'
@@ -28,8 +28,7 @@ export function AgentPanel() {
         <span className="grid place-items-center w-7 h-7 rounded-lg bg-accent-soft text-accent">
           <Bot size={14} />
         </span>
-        <h2 className="text-[14px] font-semibold flex-1 min-w-0 truncate">Mail triage (test mailbox)</h2>
-        <span className="text-[10.5px] text-faint">Preview</span>
+        <h2 className="text-[14px] font-semibold flex-1 min-w-0 truncate">Daily assistant</h2>
         {going ? (
           <Button onClick={() => void act(api.cancelAgent(last.id))}>
             <Square size={12} /> Cancel
@@ -40,26 +39,24 @@ export function AgentPanel() {
           </Button>
         ) : (
           <Button kind="primary" onClick={() => void act(api.runAgent('mail-triage'))}>
-            <Play size={12} /> Run
+            <Play size={12} /> Run mail triage
           </Button>
         )}
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2 text-[12px]">
-        <span className="text-muted">Runs at</span>
-        <input
-          key={sched.times.join(' ')}
-          defaultValue={sched.times.join(', ')}
-          placeholder="e.g. 08:00, 17:30"
-          onBlur={(e) => void act(api.setAgentSchedule('mail-triage', { ...sched, times: parseTimes(e.target.value) }))}
-          className="w-36 bg-transparent border-b border-line outline-none focus:border-accent"
-        />
-        <label className="inline-flex items-center gap-1.5 cursor-pointer">
-          <input type="checkbox" checked={sched.paused} onChange={(e) => void act(api.setAgentSchedule('mail-triage', { ...sched, paused: e.target.checked }))} />
-          <span>Pause</span>
-        </label>
-        <span className="text-faint">only while the app is open</span>
-        {note && <span className={cx(/^(Missed|Not run)/.test(note) ? 'text-warn' : 'text-muted')}>{note}</span>}
-      </div>
+      <ul className="mt-3 space-y-1 text-[12px]">
+        {ASSISTANT_SLOTS.map(({ id, label }) => {
+          const slot = slots[id]
+          const run = runs.find((item) => item.id === slot?.runId)
+          return <li key={id}>{label} · {slot ? `${new Date(slot.at).toLocaleString()} · ${run ? LABEL[run.status] : slot.note ?? 'Run details expired'}` : 'No run yet'}{run?.reason ? ` · ${run.reason}` : ''}{run?.note ? ` · Mail skipped: ${run.note}` : ''}</li>
+        })}
+      </ul>
+      {runs.filter((run) => run.wrapUp).map((run) => (
+        <div key={run.id} className="mt-3 border-t border-line pt-3 text-sm">
+          <h3 className="font-semibold">Proposed evening wrap-up · {new Date(run.startedAt).toLocaleDateString()}</h3>
+          <p className="my-2 whitespace-pre-wrap">{run.wrapUp?.text}</p>
+          <Button onClick={() => void act(api.saveAssistantWrapUp(run.id))}>Save wrap-up</Button>
+        </div>
+      ))}
       {last ? (
         <div className="mt-3 text-[12.5px]">
           <div className="flex items-center gap-2 flex-wrap">
@@ -90,7 +87,7 @@ export function AgentPanel() {
           )}
         </div>
       ) : (
-        <p className="mt-3 text-[12.5px] text-muted">Reads a made-up mailbox through a read-only broker and posts what needs action to the feed below. Nothing is sent or changed.</p>
+        <p className="mt-3 text-[12.5px] text-muted">Set the daily slots in Settings → AI.</p>
       )}
     </section>
   )

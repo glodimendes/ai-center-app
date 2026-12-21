@@ -380,6 +380,7 @@ export interface Settings {
   /** Who answers the one-shot planning questions (Suggest estimates, Plan with a wish). */
   askEngine: ContextEngine
   /** Scheduled agent runs by role (shared/schedule.ts). Runs only while the app is open. */
+  assistantSchedule?: import('./schedule').AssistantSchedule
   agentSchedules?: Record<string, import('./schedule').AgentSchedule>
   calendarProvider: 'macos' | 'google'
   /** 'manual' (default): time is planned only when asked. 'auto': the planner places tasks on its own, and Sync writes them. */

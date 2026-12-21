@@ -69,7 +69,6 @@ export function Brief() {
         wide: true,
         node: (
           <div key={key} className="flex flex-col gap-6">
-            <AgentPanel />
             <Feed due={[...overdue, ...dueToday].filter((t) => !s.newTaskIds.includes(t.id))} results={s.feed.results.filter((r) => !claimed.has(sourceKey(r.source)))} />
           </div>
         )
@@ -123,7 +122,7 @@ export function Brief() {
     }
   }
   // Narrow cards that follow each other share a two-column row.
-  const rows: ReactNode[] = []
+  const rows: ReactNode[] = [<AgentPanel key="daily-assistant" />]
   let pair: ReactNode[] = []
   const flush = () => {
     if (pair.length)

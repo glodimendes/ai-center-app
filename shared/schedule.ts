@@ -69,3 +69,40 @@ export function lockHeld(lock: Lock | null, now: number, staleMs: number, alive:
   if (now - lock.startedAt > staleMs) return false
   return alive(lock.pid)
 }
+
+export const ASSISTANT_SLOTS = [
+  { id: 'morning', label: 'Morning brief and mail triage', time: '07:00' },
+  { id: 'afternoon', label: 'Afternoon mail triage', time: '14:00' },
+  { id: 'evening', label: 'Evening wrap-up and mail triage', time: '19:00' }
+] as const
+
+export type AssistantSlot = typeof ASSISTANT_SLOTS[number]['id']
+export interface AssistantSchedule {
+  paused: boolean
+  slots: Record<AssistantSlot, { time: string; enabled: boolean }>
+}
+export interface SlotRun {
+  at: number
+  runId?: string
+  note?: string
+}
+
+export function assistantSettings(saved?: AssistantSchedule): AssistantSchedule {
+  const slots = {} as AssistantSchedule['slots']
+  for (const { id, time } of ASSISTANT_SLOTS) {
+    const slot = saved?.slots?.[id]
+    slots[id] = { time: typeof slot?.time === 'string' ? parseTimes(slot.time)[0] ?? time : time, enabled: slot?.enabled !== false }
+  }
+  return { paused: saved?.paused === true, slots }
+}
+
+export function assistantTick(schedule: AssistantSchedule, last: number, now: number, startedAt: number) {
+  return ASSISTANT_SLOTS.flatMap(({ id }) => {
+    const slot = schedule.slots[id]
+    if (!slot.enabled) return []
+    const { due, missed, pausedSkip } = tick({ times: [slot.time], paused: schedule.paused }, last, now, startedAt)
+    const at = due ?? pausedSkip ?? missed
+    if (!at) return []
+    return [{ id, at: at.getTime(), due: !!due, note: pausedSkip ? 'Skipped: paused.' : due ? undefined : 'Missed while the app was closed or inactive.' }]
+  }).sort((a, b) => b.at - a.at)
+}

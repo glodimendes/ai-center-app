@@ -12,7 +12,7 @@ import { SESSION_TOOLS, TOOLS } from '../electron/main/mcp/tools'
 import { FeedService } from '../electron/main/mcp/service'
 import { VaultService } from '../electron/main/vault/service'
 import { createStarterVault } from '../electron/main/vault/starter'
-import { RED_TEAM_ROLE, RED_TEAM_ROLE_ID, ROLES, getRole, mcpToolName } from '../shared/roles'
+import { RED_TEAM_ROLE, RED_TEAM_ROLE_ID, ROLES, assistantRole, getRole, mcpToolName } from '../shared/roles'
 
 const role = getRole('mail-triage')!
 const now = new Date('2026-12-17T20:00:00Z')
@@ -385,6 +385,43 @@ describe('round 2: the security core', () => {
     const h = hubWith({ signedIn: undefined })
     expect(() => h.start('mail-triage')).toThrow(/Sign in first/)
     expect(h.recent().length).toBe(0)
+  })
+
+  it.each(['morning', 'afternoon', 'evening'] as const)('limits the %s assistant tools', (slot) => {
+    const role = assistantRole(slot)
+    const expected = ['mail_list', 'mail_get', 'post_result', 'propose_task']
+    if (slot !== 'afternoon') expected.push('get_today')
+    if (slot === 'morning') expected.push('write_brief')
+    expect(role.tools).toEqual(expected)
+    const sessions = new SessionStore()
+    const session = sessions.create(role, 60_000)
+    sessions.arm(session.token)
+    for (const tool of ['send_email', 'calendar_write', 'log_work', 'applyWrapUp']) {
+      expect(sessions.authorize(session.token, tool).ok).toBe(false)
+    }
+  })
+
+  it('skips an unsigned assistant without launching and keeps an evening summary pending', async () => {
+    const evening = { slot: 'evening', scope: 'vault' } as const
+    const signedOut = hubWith({ signedIn: () => false, launch: () => { throw new Error('unexpected launch') } })
+    expect(() => signedOut.start('assistant', evening)).toThrow(/Sign in first/)
+    expect(signedOut.recent()).toEqual([])
+
+    const writes: string[] = []
+    const h = hubWith({
+      mailSource: () => null,
+      feed: async (tool) => { writes.push(tool) },
+      claudeBinary: async () => 'stub',
+      launch: (spec) => {
+        expect(spec.role.tools).toEqual(['get_today'])
+        spec.onArmed({ ok: true, tools: spec.role.tools.map(mcpToolName), plugins: [] })
+        return { done: Promise.resolve({ code: 0, text: 'Today’s recorded work', isError: false, limits: [], attempts: [] }), cancel: () => {} }
+      }
+    })
+    expect(await finish(h, h.start('assistant', evening))).toMatchObject({
+      status: 'done', note: 'No mailbox connected.', wrapUp: { text: 'Today’s recorded work', scope: 'vault' }
+    })
+    expect(writes).toEqual([])
   })
 
   it("runs only in the app-owned folder, without any other login in the environment", async () => {

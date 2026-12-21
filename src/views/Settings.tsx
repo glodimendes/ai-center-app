@@ -1,3 +1,4 @@
+import { ASSISTANT_SLOTS, assistantSettings } from '@shared/schedule'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Mail, CalendarDays, Clock, Cpu, Plug, ExternalLink, FolderOpen, LayoutGrid, Settings as SettingsIcon } from 'lucide-react'
 import { cx } from '@/lib/util'
@@ -32,6 +33,7 @@ const DAYS: Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
 
 export function Settings() {
   const s = useStore((st) => st.state)!
+  const assistant = assistantSettings(s.settings.assistantSchedule)
   const [prefs, setPrefs] = useState<Preferences>(s.vault.preferences)
   const [clientId, setClientId] = useState(s.settings.googleClientId ?? '')
   const [secret, setSecret] = useState(s.settings.googleClientSecret ?? '')
@@ -252,6 +254,25 @@ export function Settings() {
           )}
           {page === 'ai' && (
             <>
+            <Card title="Daily assistant" desc="Runs while the app is open, using the agents’ own sign-in. Missed slots are skipped.">
+              <label className="flex items-center gap-2 mb-3">
+                <input type="checkbox" checked={assistant.paused} onChange={(event) => void act(api.saveSettings({ assistantSchedule: { ...assistant, paused: event.target.checked } }))} />
+                Pause daily assistant
+              </label>
+              {ASSISTANT_SLOTS.map(({ id, label }) => {
+                const slot = assistant.slots[id]
+                const save = (patch: Partial<typeof slot>) => void act(api.saveSettings({ assistantSchedule: { ...assistant, slots: { ...assistant.slots, [id]: { ...slot, ...patch } } } }))
+                return <div key={id} className="flex flex-wrap items-center gap-3 mb-2">
+                  <label className="flex items-center gap-2">
+                    <input type="checkbox" checked={slot.enabled} onChange={(event) => save({ enabled: event.target.checked })} />
+                    {label}
+                  </label>
+                  <input className={input} type="time" aria-label={`${label} time`} value={slot.time} onChange={(event) => {
+                    if (event.target.value) save({ time: event.target.value })
+                  }} />
+                </div>
+              })}
+            </Card>
             <Card title="AI in the app" desc="Which command-line tool answers the app's own AI features. Both use your existing login; the app asks them only when you press a button.">
               <label className="flex flex-wrap items-center gap-2 text-[12.5px]">
                 <span className="text-muted">“Update context” runs with</span>

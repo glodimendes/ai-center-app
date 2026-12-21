@@ -1,6 +1,7 @@
+import { createHash } from 'node:crypto'
 import { execFile } from 'node:child_process'
 import { app, BrowserWindow, dialog, safeStorage, shell } from 'electron'
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from 'node:fs'
 import { metrics, startedAt } from './metrics'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -18,7 +19,7 @@ import { importQueue, startBridge } from './mcp/bridge'
 import { connectInfo, installSkill } from './mcp/connect'
 import { AgentHub } from './agents/hub'
 import type { Rating } from '@shared/ratings'
-import { NO_SCHEDULE, hhmm, parseTimes, tick, type AgentSchedule } from '@shared/schedule'
+import { assistantSettings, assistantTick, type AssistantSlot, type SlotRun } from '@shared/schedule'
 import { RED_TEAM_ROLE_ID } from '@shared/roles'
 import { GmailAuth, gmailGate } from './mail/gmail-auth'
 import { GmailMcpClient, prefetchGmail } from './mail/gmail-mcp'
@@ -49,7 +50,6 @@ import { sanitizeWrap, wrapPrompt } from './context/wrapup'
 import { describeWish, focusPins, sanitizeWish, weeksWithWish, wishPrompt } from './scheduler/wish'
 
 /** Owns vault, calendar and the current plan; implements the renderer API. */
-const SCHEDULED_ROLE = 'mail-triage'
 
 export class Controller implements Api {
   private settings: Settings = loadSettings()
@@ -79,6 +79,8 @@ export class Controller implements Api {
     binary: process.execPath,
     script: join(app.getAppPath(), 'out/main/mcp-server.js'),
     feed: this.feed.call,
+    assistantScope: () => this.assistantScope(),
+    assistantContext: (now) => this.feed.today(isoDate(now), true),
     mailSource: (roleId) => {
       const dir = join(app.getPath('userData'), 'mail-fixtures')
       // Gmail only when the user chose it; the red-team variant always reads the made-up mailbox.
@@ -141,7 +143,7 @@ export class Controller implements Api {
     this.mcp = startBridge(app.getPath('userData'), this.agents.dispatch)
     void importQueue(app.getPath('userData'), this.feed.call).catch((err) => console.error('[mcp]', err))
     this.refreshTimer = setInterval(() => void this.refreshCalendar().catch(() => {}), 10 * 60_000)
-    this.scheduleTick(true)
+    this.scheduleTick()
     this.scheduleTimer = setInterval(() => this.scheduleTick(), 30_000)
     void detectCli().then((cli) => ((this.cli = cli), this.push()))
   }
@@ -533,10 +535,10 @@ export class Controller implements Api {
       cli: this.cli,
       newTaskIds: this.newTaskIds(vault),
       feed: this.feed.feed(),
-      agents: this.agents.recent(),
+      agents: this.agents.recent(Object.values(this.assistantRuns).flatMap((slot) => slot.runId ? [slot.runId] : [])).map((run) => run.wrapUp && run.wrapUp.scope !== this.assistantScope() ? { ...run, wrapUp: undefined, summary: undefined } : run),
       agentsSignedIn: this.agentsSignedIn(),
       gmail: { configured: this.gmail.configured, connected: this.gmail.connected },
-      agentSchedule: { schedule: this.settings.agentSchedules?.[SCHEDULED_ROLE] ?? NO_SCHEDULE, note: this.scheduleNote },
+      assistantRuns: this.assistantRuns,
       timer: this.timer,
       home: parseHome(this.vault.read(HOME_LAYOUT_FILE)),
       setup: { check: { ...checkFramework(this.settings.vaultPath), added: this.setupAdded }, synced: Object.keys(this.synced).length > 0 }
@@ -730,46 +732,58 @@ export class Controller implements Api {
   async runAgent(roleId: string) {
     return this.agents.start(roleId)
   }
-  // --- scheduled agent runs: only while the app is open; a slot missed while it was closed is skipped, with one line saying so ---
   private startedAt = Date.now()
   private scheduleTimer: NodeJS.Timeout | null = null
-  private scheduleNote: string | undefined
-  private scheduleFile = () => join(app.getPath('userData'), 'agent-schedule.json')
+  private assistantRuns: Partial<Record<AssistantSlot, SlotRun>> = {}
 
-  private scheduleTick(first = false) {
+  private assistantScope() {
+    return createHash('sha256').update(this.vault.root).digest('hex')
+  }
+
+  private scheduleTick() {
+    const file = join(app.getPath('userData'), 'assistant-schedule.json')
     try {
-      let last = Date.now() - 30_000
-      let note: string | undefined
-      try {
-        const saved = JSON.parse(readFileSync(this.scheduleFile(), 'utf8')) as { lastTick?: number; note?: string }
-        if (typeof saved.lastTick === 'number') last = saved.lastTick
-        note = saved.note
-      } catch { /* first start: nothing missed */ }
       const now = Date.now()
-      const t = tick(this.settings.agentSchedules?.[SCHEDULED_ROLE] ?? NO_SCHEDULE, last, now, this.startedAt)
-      if (t.missed) note = `Missed at ${hhmm(t.missed)}, ${first ? 'app was closed' : 'the computer was asleep'}.`
-      if (t.pausedSkip) note = `Skipped at ${hhmm(t.pausedSkip)}: paused.`
-      if (t.due) {
+      let last = this.startedAt
+      try {
+        const saved = JSON.parse(readFileSync(file, 'utf8')) as { last: number; runs: Partial<Record<AssistantSlot, SlotRun>> }
+        if (Number.isFinite(saved.last)) last = saved.last
+        this.assistantRuns = saved.runs ?? {}
+      } catch { /* first start */ }
+      if (now <= last) return
+      const changes = assistantTick(assistantSettings(this.settings.assistantSchedule), last, now, this.startedAt)
+      const selected = changes.find((slot) => slot.due)
+      for (const slot of changes) {
+        this.assistantRuns[slot.id] = { at: slot.at, note: slot.note ?? (slot === selected ? 'Interrupted before the run was recorded.' : 'Skipped: another slot was due.') }
+      }
+      const save = () => {
+        writeFileSync(`${file}.tmp`, JSON.stringify({ last: now, runs: this.assistantRuns }), { mode: 0o600 })
+        renameSync(`${file}.tmp`, file)
+      }
+      // Checkpoint before launching, so a crash cannot replay a slot.
+      save()
+      if (selected) {
         try {
-          this.agents.start(SCHEDULED_ROLE)
-          note = `Started at ${hhmm(t.due)}.`
+          const runId = this.agents.start('assistant', { slot: selected.id, scope: this.assistantScope() })
+          this.assistantRuns[selected.id] = { at: selected.at, runId }
         } catch (err) {
-          note = `Not run at ${hhmm(t.due)}: ${(err as Error).message}`
+          this.assistantRuns[selected.id] = { at: selected.at, note: `Skipped: ${(err as Error).message}` }
         }
+        save()
       }
-      writeFileSync(this.scheduleFile(), JSON.stringify({ lastTick: now, note }))
-      if (note !== this.scheduleNote) {
-        this.scheduleNote = note
-        this.push()
-      }
+      if (changes.length) this.push()
     } catch (err) {
-      console.error('[agents] schedule:', (err as Error).message)
+      console.error('[assistant schedule]', (err as Error).message)
     }
   }
 
-  async setAgentSchedule(roleId: string, schedule: AgentSchedule) {
-    if (roleId !== SCHEDULED_ROLE) throw new Error('This role cannot be scheduled.')
-    await this.saveSettings({ agentSchedules: { ...this.settings.agentSchedules, [roleId]: { times: parseTimes(schedule.times.join(' ')), paused: !!schedule.paused } } })
+  async saveAssistantWrapUp(runId: string) {
+    const run = this.agents.recent([runId]).find((candidate) => candidate.id === runId)
+    if (!run?.wrapUp || run.wrapUp.scope !== this.assistantScope()) throw new Error('That wrap-up is unavailable in this vault.')
+    await this.feed.call('post_result', {
+      source: 'ai-center/assistant', title: 'Evening wrap-up', summary: run.wrapUp.text, ref: run.id
+    }, new Date(run.startedAt))
+    this.agents.clearWrapUp(run.id)
   }
 
   async connectGmail() {

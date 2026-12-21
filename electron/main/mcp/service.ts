@@ -169,7 +169,7 @@ export class FeedService {
       .join('\n\n')
   }
 
-  private async today(date: string) {
+  async today(date: string, assistant = false) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('date must be YYYY-MM-DD.')
     const s = await this.host.state()
     const hidden = new Set(s.settings.hiddenCalendars ?? [])
@@ -182,6 +182,15 @@ export class FeedService {
       ...(zoneOn(date) !== currentZone() ? { timeZone: zoneOn(date) } : {}),
       events: s.events.filter((e) => !hidden.has(e.calendarName) && !e.plannerBlockId && e.start.slice(0, 10) === date).map((e) => ({ title: e.title, start: e.start, end: e.end, allDay: e.allDay, calendar: e.calendarName })),
       blocks: s.plan.blocks.filter((b) => b.start.slice(0, 10) === date).map((b) => ({ title: b.title, kind: b.kind, start: b.start, end: b.end, tasks: b.chunks.map((c) => byId.get(c.taskId)?.title ?? c.taskId) })),
+      ...(assistant ? {
+        feed: {
+          proposals: s.feed.proposals.slice(0, 20).map(({ text }) => text),
+          results: s.feed.results.slice(0, 20).map(({ title, summary }) => ({ title, summary: summary.slice(0, 500) }))
+        },
+        logged: Object.values(s.vault.weeks).flatMap((week) => week.log)
+          .filter((entry) => entry.start.slice(0, 10) === date && entry.status !== 'skipped' && entry.actualMin > 0)
+          .map(({ title, start, actualMin }) => ({ title, start, actualMin }))
+      } : {}),
       overdue: open.filter(late).map(brief),
       due: open.filter((t) => dueDay(t) === date && !late(t)).map(brief)
     }

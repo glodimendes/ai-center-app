@@ -5,12 +5,12 @@ import { existsSync, linkSync, mkdirSync, renameSync, unlinkSync, mkdtempSync, r
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { AgentRun } from '@shared/agents'
-import { RED_TEAM_ROLE, RED_TEAM_ROLE_ID, getRole, type Role } from '@shared/roles'
+import { RED_TEAM_ROLE, RED_TEAM_ROLE_ID, assistantRole, getRole, type Role } from '@shared/roles'
 import { CONTEXT_MODELS } from '../ai/engines/models'
 import { resolveBinary } from '../ai/engines/process'
 import type { Handle } from '../mcp/bridge'
 import { SessionMail, type MailSource } from '../mail/broker'
-import { lockHeld, type Lock } from '@shared/schedule'
+import { lockHeld, type Lock, type AssistantSlot } from '@shared/schedule'
 import { agentClaudeDir, agentEnv, ensureAgentClaudeDir, isSignedIn } from './login'
 import { InitFailed, buildClaudeArgs, runClaude as launchClaude } from './runner'
 import { SESSION_ONLY_TOOLS, SessionStore, type Session } from './sessions'
@@ -31,6 +31,8 @@ export interface HubDeps {
   mailSource: (roleId: string) => MailSource | null | Promise<MailSource>
   /** What is missing before a run on this source may start (connection, the training checkbox), or null. */
   mailGate?: (roleId: string) => string | null
+  assistantScope?: () => string
+  assistantContext?: (now: Date) => Promise<unknown>
   changed: () => void
   /** Overridable for tests. */
   launch?: typeof launchClaude
@@ -43,6 +45,8 @@ export interface HubDeps {
 
 export class AgentHub {
   readonly sessions = new SessionStore()
+  private assistantScopes = new Map<string, string>()
+  private briefsWritten = new Set<string>()
   private mail = new Map<string, SessionMail>()
   private runs: AgentRun[] = []
   private active: { runId: string; cancel: () => void } | null = null
@@ -139,8 +143,17 @@ export class AgentHub {
       .slice(0, KEEP)
   }
 
-  recent(): AgentRun[] {
-    return this.runs
+  recent(include: string[] = []): AgentRun[] {
+    const earlier = include.flatMap((id) => {
+      if (!/^[0-9a-f-]{36}$/.test(id) || this.runs.some((run) => run.id === id)) return []
+      try {
+        const run = JSON.parse(readFileSync(join(this.dir, `${id}.json`), 'utf8')) as AgentRun
+        return [run]
+      } catch {
+        return []
+      }
+    })
+    return [...this.runs, ...earlier]
   }
 
   private save(run: AgentRun) {
@@ -163,6 +176,8 @@ export class AgentHub {
     this.deps.changed()
     if (!auth.ok) throw new Error(`Not allowed: ${auth.reason}`)
     const s = auth.session
+    const scope = this.assistantScopes.get(s.runId)
+    if (scope && scope !== this.deps.assistantScope?.()) throw new Error('The vault changed during the run.')
     if (tool === 'mail_list') return this.mail.get(s.runId)!.list()
     if (tool === 'mail_get') {
       const id = String((args as { id?: unknown } | null)?.id ?? '')
@@ -170,24 +185,39 @@ export class AgentHub {
       if (call) call.detail = id.slice(0, 60)
       return this.mail.get(s.runId)!.get(id)
     }
-    // post_result and propose_task: no live links, and the source is the role, whatever the model wrote.
-    return this.deps.feed(tool, { ...stripArgs(args), source: `ai-center/${s.roleId}`, ...(tool === 'post_result' ? { kind: 'email' } : {}) }, now)
+    if (s.roleId === 'assistant' && tool === 'get_today') return this.deps.assistantContext?.(now)
+    const clean = stripArgs(args)
+    if (scope && tool === 'write_brief') {
+      if (typeof clean.markdown === 'string') clean.markdown = stripUrls(clean.markdown)
+      clean.date = undefined
+    }
+    const result = await this.deps.feed(tool, {
+      ...clean,
+      source: `ai-center/${scope && tool !== 'write_brief' ? 'mail-triage' : s.roleId}`,
+      ...(tool === 'post_result' ? { kind: 'email' } : {})
+    }, now)
+    if (scope && tool === 'write_brief') this.briefsWritten.add(s.runId)
+    return result
   }
 
   /** Starts a run in the background; the id returns at once and the state changes arrive through `changed`. */
-  start(roleId: string): string {
-    const role = roleId === RED_TEAM_ROLE_ID && this.deps.redTeam ? RED_TEAM_ROLE : getRole(roleId)
+  start(roleId: string, assistant?: { slot: AssistantSlot; scope: string }): string {
+    let role = assistant ? assistantRole(assistant.slot) : roleId === RED_TEAM_ROLE_ID && this.deps.redTeam ? RED_TEAM_ROLE : getRole(roleId)
     if (!role) throw new Error('Unknown role.')
     if (this.active) throw new Error('A run is already going. Cancel it or wait.')
     if (!(this.deps.signedIn ?? (() => isSignedIn(this.claudeDir)))()) throw new Error('Sign in first: the agents use their own Claude login (Sign in to Claude for agents).')
     const gate = role.mail ? this.deps.mailGate?.(role.id) : null
-    if (gate) throw new Error(gate)
-    const source = role.mail ? this.deps.mailSource(role.id) : null
-    if (role.mail && !source) throw new Error('No mailbox connected.')
+    const source = role.mail && !gate ? this.deps.mailSource(role.id) : null
+    const mailNote = role.mail && !source ? gate ?? 'No mailbox connected.' : undefined
+    if (mailNote) {
+      if (!assistant || assistant.slot === 'afternoon') throw new Error(mailNote)
+      role = { ...role, mail: false, tools: role.tools.filter((tool) => !['mail_list', 'mail_get', 'post_result', 'propose_task'].includes(tool)) }
+    }
     this.takeLock(role.id)
     const session = this.sessions.create(role, RUN_TIMEOUT_MS + 60_000)
+    if (assistant) this.assistantScopes.set(session.runId, assistant.scope)
     if (source && !(source instanceof Promise)) this.mail.set(session.runId, new SessionMail(source))
-    const run: AgentRun = { id: session.runId, role: role.id, label: role.label, status: 'starting', startedAt: new Date().toISOString(), calls: session.calls }
+    const run: AgentRun = { id: session.runId, role: role.id, label: role.label, status: 'starting', startedAt: new Date().toISOString(), calls: session.calls, note: mailNote }
     this.runs = [run, ...this.runs].slice(0, KEEP)
     this.active = { runId: run.id, cancel: () => {} }
     // The record is best effort: a folder that can't be written must not leave a run half started.
@@ -197,8 +227,17 @@ export class AgentHub {
       console.error('[agents] saving the run record:', (err as Error).message)
     }
     this.deps.changed()
-    void this.execute(run, session, role, source instanceof Promise ? source : undefined)
+    void this.execute(run, session, role, source instanceof Promise ? source : undefined, assistant)
     return run.id
+  }
+
+  clearWrapUp(runId: string) {
+    const run = this.recent([runId]).find((candidate) => candidate.id === runId)
+    if (!run?.wrapUp) return
+    const accepted = { ...run, wrapUp: undefined }
+    this.save(accepted)
+    this.runs = this.runs.map((candidate) => candidate === run ? accepted : candidate)
+    this.deps.changed()
   }
 
   cancel(runId: string) {
@@ -210,7 +249,7 @@ export class AgentHub {
     this.active?.cancel()
   }
 
-  private async execute(run: AgentRun, session: Session, role: Role, pending?: Promise<MailSource>) {
+  private async execute(run: AgentRun, session: Session, role: Role, pending?: Promise<MailSource>, assistant?: { slot: AssistantSlot; scope: string }) {
     let tmp: string | undefined
     try {
       // A snapshot is fetched before the CLI starts, so a failure here releases nothing.
@@ -247,6 +286,14 @@ export class AgentHub {
       // What the model or the CLI wrote is shown in the panel: no live links there either.
       if (end.isError) run.reason = stripUrls(end.text.slice(0, 300))
       run.summary = stripUrls(end.text.split('\n').filter(Boolean).at(-1)?.slice(0, 300) ?? '') || undefined
+      if (!end.isError && assistant?.slot === 'evening') {
+        const text = stripUrls(end.text.slice(0, 4000)).trim()
+        if (text) run.wrapUp = { text, scope: assistant.scope }
+      }
+      if (!end.isError && assistant?.slot === 'morning' && !this.briefsWritten.has(run.id)) {
+        run.status = 'failed'
+        run.reason = 'The assistant did not write a brief.'
+      }
       run.usage = end.usage
       if (end.limits.length) run.limits = end.limits.map(stripUrls)
       // Tools outside the role that the model asked for: refused by the CLI, shown in the call log all the same.
@@ -260,6 +307,8 @@ export class AgentHub {
       this.sessions.close(session.token)
       this.dropLock(role.id)
       this.mail.delete(session.runId)
+      this.assistantScopes.delete(run.id)
+      this.briefsWritten.delete(run.id)
       this.active = null
       run.endedAt = new Date().toISOString()
       const guard = (what: string, fn: () => void) => {

@@ -23,6 +23,8 @@ export interface AgentRun {
   reason?: string
   /** The model's closing line. */
   summary?: string
+  wrapUp?: { text: string; scope: string }
+  note?: string
   calls: AgentCall[]
   /** Tool and plugin lists the CLI reported at start, as checked before mail was released. */
   tools?: string[]
