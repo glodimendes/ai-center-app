@@ -87,6 +87,9 @@ describe('the dispatcher: tokens in, no token unchanged', () => {
     const { h, fed } = hub()
     const s = h.sessions.create(role, 60_000)
     h.sessions.arm(s.token)
+    for (const tool of ['vault_map', 'read_section', 'search_vault']) {
+      await expect(h.dispatch(tool, {}, now, s.token)).rejects.toThrow('Not allowed')
+    }
     await expect(h.dispatch('write_brief', { markdown: '## x' }, now, s.token)).rejects.toThrow('Not allowed')
     await expect(h.dispatch('mail_list', {}, now, 'bad')).rejects.toThrow('Not allowed')
     expect(fed).toHaveLength(0)

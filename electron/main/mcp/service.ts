@@ -11,6 +11,7 @@ import { fmtDuration, isoDate, localISO } from '@shared/time'
 import { currentZone, zoneOn } from '@shared/zones'
 import type { AppState } from '@shared/api'
 import type { VaultService } from '../vault/service'
+import { vaultMap, readSection, searchVault } from './retrieval'
 import { PROTOCOL_STEPS } from './protocol'
 
 export interface FeedHost {
@@ -134,6 +135,9 @@ export class FeedService {
   // --- tools -----------------------------------------------------------------
   call = async (tool: string, raw: unknown, now: Date): Promise<unknown> => {
     const args = (raw && typeof raw === 'object' ? raw : {}) as Args
+    if (tool === 'vault_map') return vaultMap(this.host.vault().root, args)
+    if (tool === 'read_section') return readSection(this.host.vault().root, args)
+    if (tool === 'search_vault') return searchVault(this.host.vault().root, this.host.dataDir, args)
     if (tool === 'get_context') return this.context(line(args, 'project'))
     if (tool === 'get_today') return this.today(line(args, 'date') ?? isoDate(now))
     if (tool === 'list_tasks') return this.tasks(line(args, 'query'), Number(args.limit) || 100)

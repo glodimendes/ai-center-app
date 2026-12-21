@@ -7,6 +7,9 @@ Claude Code, Codex, AionUI or any other MCP client can read your plan and report
 | Tool | What it does |
 |---|---|
 | `get_context` | Vault location, its entry point, the work protocol, current priorities, project notes, task headings |
+| `vault_map` | Markdown paths, headings and routing headers (`Hub:` and `Open when:`), optionally within a folder |
+| `read_section` | One section by vault-relative path and exact heading |
+| `search_vault` | Keyword matches ranked by section, with paths, heading lines and snippets |
 | `get_today` | A day's calendar events (visible calendars only), planned blocks, overdue and due tasks |
 | `list_tasks` | Open tasks with ids |
 | `propose_task` | A task that waits in the feed until you accept it |
@@ -15,6 +18,16 @@ Claude Code, Codex, AionUI or any other MCP client can read your plan and report
 | `log_work` | Time spent: a log entry and a block on that day. It never completes a task |
 
 The shared work pattern ships as `workflows/agent-work-protocol.md` in the vault; the server repeats it in its instructions.
+
+## Vault retrieval
+
+Start with `vault_map` (optional `folder`, `offset`, `limit`). It returns up to 20 files per page and up to 20 headings per file, with heading levels and 1-based line numbers. Pass `nextOffset` to get the next page. Long fields and heading lists are flagged as truncated.
+
+Pass a file's `path` and the exact `heading` text to `read_section`. For repeated headings or a shortened heading from the map, also pass its `line`. The response includes the heading and its subsections, ending before the next heading of equal or higher level. It returns up to 8,000 characters and flags truncation.
+
+Use `search_vault` with a keyword `query` of up to 200 characters. Case-insensitive matching requires all keywords in the same heading or its direct body, or across both. SQLite FTS5 ranks matches by BM25 with extra weight on headings. The tool returns 10 results by default (at most 20), each with a snippet of up to 300 characters. The app rebuilds a temporary index in app data on each search and removes it afterward.
+
+Retrieval recognizes Markdown headings prefixed with `#` and skips hidden entries, symbolic links and file contents larger than 1 MiB. It requires the app open and uses no model calls. Outside MCP clients can use all three tools. Neither mail-triage role has access.
 
 ## The feed
 

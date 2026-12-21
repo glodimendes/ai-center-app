@@ -1,4 +1,4 @@
-import { appendFileSync, mkdtempSync, rmSync } from 'node:fs'
+import { appendFileSync, copyFileSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { connect } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -10,7 +10,7 @@ import { INBOX_QUEUE, SOCKET } from '../electron/main/mcp/wire'
 import { createStarterVault } from '../electron/main/vault/starter'
 import { VaultService } from '../electron/main/vault/service'
 import { isoWeek } from '../shared/time'
-import { PROTOCOL_FILE, TODOS_FILE } from '../shared/paths'
+import { PROJECTS_DIR, PROTOCOL_FILE, TODOS_FILE } from '../shared/paths'
 
 const cleanup: (() => void)[] = []
 afterEach(() => cleanup.splice(0).forEach((f) => f()))
@@ -27,6 +27,60 @@ function setup() {
 const now = new Date('2026-12-03T15:02:00')
 
 describe('mcp tools and feed', () => {
+  it('maps sample headings and routing headers with bounded pages', async () => {
+    const { vault, feed } = setup()
+    copyFileSync(join(import.meta.dirname, 'sample/daily-todos.md'), join(vault.root, TODOS_FILE))
+    const part = `${PROJECTS_DIR}/part.md`
+    writeFileSync(join(vault.root, part), '# Part\nHub: [[Example]]\nOpen when: Reviewing\n' + '## Detail\n'.repeat(25))
+    expect(await feed.call('vault_map', { folder: PROJECTS_DIR }, now)).toMatchObject({
+      files: [{ path: part, hub: '[[Example]]', openWhen: 'Reviewing', headings: Array.from({ length: 20 }, (_, i) => i ? { heading: 'Detail' } : { heading: 'Part' }), truncated: true }],
+      nextOffset: null
+    })
+    expect(await feed.call('vault_map', { limit: 1 }, now)).toMatchObject({ files: [expect.anything()], nextOffset: 1 })
+    expect(await feed.call('vault_map', { folder: 'tasks' }, now)).toMatchObject({
+      files: expect.arrayContaining([expect.objectContaining({
+        path: TODOS_FILE, headings: expect.arrayContaining([expect.objectContaining({ heading: 'Thesis' })])
+      })])
+    })
+  })
+
+  it('reads one section and its children, caps long sections, and refuses unsafe paths', async () => {
+    const { base, vault, feed } = setup()
+    copyFileSync(join(import.meta.dirname, 'sample/daily-todos.md'), join(vault.root, TODOS_FILE))
+    const section = await feed.call('read_section', { path: TODOS_FILE, heading: 'School' }, now) as { markdown: string }
+    expect(section.markdown).toContain('### Thesis')
+    expect(section.markdown).not.toContain('## Work')
+    appendFileSync(join(vault.root, TODOS_FILE), '\n## Long\n' + 'x'.repeat(9000))
+    expect(await feed.call('read_section', { path: TODOS_FILE, heading: 'Long' }, now)).toMatchObject({
+      markdown: expect.stringMatching(/^[\s\S]{8000}$/), truncated: true
+    })
+    const outside = join(base, 'outside.md')
+    writeFileSync(outside, '# Private')
+    symlinkSync(outside, join(vault.root, 'link.md'))
+    symlinkSync(base, join(vault.root, 'linked-folder'))
+    for (const path of ['../outside.md', outside, 'link.md', 'linked-folder/outside.md']) {
+      await expect(feed.call('read_section', { path, heading: 'Private' }, now)).rejects.toThrow(/vault/i)
+    }
+    for (const folder of ['..', base, 'linked-folder']) {
+      await expect(feed.call('vault_map', { folder }, now)).rejects.toThrow(/vault/i)
+    }
+    expect(await feed.call('search_vault', { query: 'Private' }, now)).toMatchObject({ results: [] })
+  })
+
+  it('ranks sample sections, bounds results, and rebuilds search from current files', async () => {
+    const { vault, feed } = setup()
+    copyFileSync(join(import.meta.dirname, 'sample/daily-todos.md'), join(vault.root, TODOS_FILE))
+    appendFileSync(join(vault.root, TODOS_FILE), '\n## Example\nThesis ' + 'unrelated '.repeat(100) + '\n')
+    expect(await feed.call('search_vault', { query: '"Thesis"', limit: 1 }, now)).toMatchObject({
+      results: [{ path: TODOS_FILE, heading: 'Thesis' }], truncated: true
+    })
+    writeFileSync(join(vault.root, TODOS_FILE), '# Replacement\nA fresh keyword\n')
+    expect(await feed.call('search_vault', { query: 'Thesis' }, now)).toMatchObject({ results: [] })
+    expect(await feed.call('search_vault', { query: 'fresh keyword' }, now)).toMatchObject({
+      results: [{ path: TODOS_FILE, heading: 'Replacement', line: 1, snippet: 'A fresh keyword' }]
+    })
+  })
+
   it('a proposed task reaches the todo file only on accept, as one line', async () => {
     const { vault, feed } = setup()
     const before = vault.read(TODOS_FILE)!

@@ -48,3 +48,6 @@ export const APP_OWNED_DIRS = [BRIEFS_DIR, WEEKLY_DIR, PLANNER_DIR, AGENT_OUTPUT
 
 // Prompts
 export const BRIEF_PROMPT_FILE = `${PROMPTS_DIR}/daily-brief.md`
+
+/** Disposable section search databases live in app data. */
+export const VAULT_SEARCH_PREFIX = 'vault-search-'

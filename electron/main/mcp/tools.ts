@@ -20,6 +20,21 @@ export const TOOLS: ToolDef[] = [
     inputSchema: { type: 'object', properties: { project: str('Optional project name, to get its note.') } }
   },
   {
+    name: 'vault_map',
+    description: 'List Markdown paths, headings and routing headers. Use a folder or the returned nextOffset to narrow the map.',
+    inputSchema: { type: 'object', properties: { folder: str('Optional vault-relative folder.'), offset: int('Start at this file offset, default 0.'), limit: int('Files to return, default and maximum 20.') } }
+  },
+  {
+    name: 'read_section',
+    description: 'Read a single Markdown section through the next heading of equal or higher level.',
+    inputSchema: { type: 'object', properties: { path: str('Vault-relative Markdown path.'), heading: str('Exact heading text without the Markdown heading marker.'), line: int('Optional 1-based heading line to disambiguate repeated headings.') }, required: ['path', 'heading'] }
+  },
+  {
+    name: 'search_vault',
+    description: 'Find vault sections containing all query keywords, ranked by relevance.',
+    inputSchema: { type: 'object', properties: { query: str('Keywords, at most 200 characters.'), limit: int('Results to return, default 10 and maximum 20.') }, required: ['query'] }
+  },
+  {
     name: 'get_today',
     description: "A day's calendar events and planned blocks, plus overdue and due tasks.",
     inputSchema: { type: 'object', properties: { date: str('YYYY-MM-DD; default today.') } }
