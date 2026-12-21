@@ -25,6 +25,7 @@ export interface HubDeps {
   /** The app's own binary and MCP server script: what the temp MCP config starts. */
   binary: string
   script: string
+  notifyTriage?: (category: 'replies' | 'projects', path: string, now: Date) => void
   /** The outside-tool handler (the feed): post_result and propose_task go through it after URL stripping. */
   feed: Handle
   /** Null when no mailbox is connected. */
@@ -209,6 +210,11 @@ export class AgentHub {
       source: `ai-center/${scope && tool !== 'write_brief' ? 'mail-triage' : s.roleId}`,
       ...(tool === 'post_result' ? { kind: 'email' } : {})
     }, now)
+    const category = clean.notification_category
+    if (tool === 'post_result' && (scope || s.roleId === 'mail-triage') && (category === 'replies' || category === 'projects')) {
+      const path = typeof result === 'string' ? result.match(/^Posted to the AI Center feed \((.+)\)\.$/)?.[1] : undefined
+      if (path) this.deps.notifyTriage?.(category, path, now)
+    }
     if (scope && tool === 'write_brief') this.briefsWritten.add(s.runId)
     return result
   }

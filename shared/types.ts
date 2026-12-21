@@ -364,6 +364,7 @@ export interface SetupCheck {
 }
 
 export interface Settings {
+  notifications?: import('./notifications').NotificationRules
   vaultPath: string
   /** The first-run setup has been completed or skipped. */
   setupDone?: boolean

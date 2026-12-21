@@ -1,3 +1,5 @@
+import { Bell } from 'lucide-react'
+import { NotificationSettings } from './settings/Notifications'
 import { ASSISTANT_SLOTS, assistantSettings } from '@shared/schedule'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Mail, CalendarDays, Clock, Cpu, Plug, ExternalLink, FolderOpen, LayoutGrid, Settings as SettingsIcon } from 'lucide-react'
@@ -25,6 +27,7 @@ const PAGES = [
   { key: 'ai', label: 'AI in the app', icon: Cpu },
   { key: 'mail', label: 'Mail', icon: Mail },
   { key: 'areas', label: 'Areas', icon: LayoutGrid },
+  { key: 'notifications', label: 'Notifications', icon: Bell },
   { key: 'schedule', label: 'Schedule', icon: Clock }
 ] as const
 type PageKey = (typeof PAGES)[number]['key']
@@ -94,6 +97,11 @@ export function Settings() {
         </nav>
         <div className="flex-1 min-w-0 overflow-y-auto">
         <div className="max-w-3xl mx-auto px-6 @max-3xl:px-4 py-8 flex flex-col gap-10">
+          {page === 'notifications' && (
+            <Card title="Proactive notifications" desc="AI Center shows short labels and reasons on this Mac.">
+              <NotificationSettings saved={s.settings.notifications} />
+            </Card>
+          )}
           {page === 'general' && (
             <>
             <Card title="Vault" desc="Where tasks, docs and logs are read from and written to.">

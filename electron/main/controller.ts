@@ -17,6 +17,9 @@ import { VaultService } from './vault/service'
 import { FeedService } from './mcp/service'
 import { importQueue, startBridge } from './mcp/bridge'
 import { connectInfo, installSkill } from './mcp/connect'
+import { dueEndMs } from '@shared/deadline'
+import { notificationDay } from '@shared/notifications'
+import { ProactiveNotifications } from './notifications'
 import { AgentHub } from './agents/hub'
 import type { Rating } from '@shared/ratings'
 import { assistantSettings, assistantTick, type AssistantSlot, type SlotRun } from '@shared/schedule'
@@ -82,12 +85,16 @@ export class Controller implements Api {
   gmailExecutorAccount = () => this.gmail.account
   gmailExecutorToken = () => this.gmail.accessToken()
 
+  private notifications = new ProactiveNotifications(join(app.getPath('userData'), 'notifications.json'), () => this.settings.notifications, () => this.focusMain())
+  private deadlineDay = ''
+
   // Agent runs share the same read-only broker for Gmail and the dev mailbox.
   private agents = new AgentHub({
     dataDir: app.getPath('userData'),
     binary: process.execPath,
     script: join(app.getAppPath(), 'out/main/mcp-server.js'),
     feed: this.feed.call,
+    notifyTriage: (category, path, now) => this.notifications.check(category, now, path),
     proposeMailDraft: (draft) => this.mailDrafts.propose(draft),
     assistantScope: () => this.assistantScope(),
     assistantContext: (now) => this.feed.today(isoDate(now), true),
@@ -147,7 +154,8 @@ export class Controller implements Api {
 
   constructor(
     private broadcast: (state: AppState) => void,
-    private emit: (channel: string, payload: unknown) => void
+    private emit: (channel: string, payload: unknown) => void,
+    private focusMain: () => void = () => {}
   ) {
     setTrips(this.settings.trips)
     this.clock = clockNow()
@@ -616,6 +624,7 @@ export class Controller implements Api {
     const running = this.currentPlan().blocks.some((b) => b.chunks.some((c) => c.taskId === taskId) && new Date(b.start) <= now && now < new Date(b.end))
     const made = this.mutate(() => {
       this.vault.patchTask(taskId, { done: true }, `complete "${task.title}"`)
+      this.notifications.acted(taskId)
       if (!minutes || running) return []
       const end = new Date(Math.floor(now.getTime() / 300_000) * 300_000)
       const start = localISO(new Date(end.getTime() - minutes * 60_000))
@@ -733,9 +742,11 @@ export class Controller implements Api {
   }
   async feedResult(path: string, status: ResultStatus) {
     await this.feed.setResult(path, status)
+    if (status === 'done') this.notifications.acted(path)
   }
   async feedAddSuggested(path: string, task: string, section: string[]) {
     await this.feed.addSuggested(path, task, section)
+    this.notifications.acted(path)
   }
   /** Dev only: a made-up mailbox for the first agent runs, copied from the test samples once. */
   private seedMailFixtures() {
@@ -760,6 +771,14 @@ export class Controller implements Api {
     const file = join(app.getPath('userData'), 'assistant-schedule.json')
     try {
       const now = Date.now()
+      const date = new Date(now)
+      const day = notificationDay(date)
+      const deadline = this.settings.notifications && this.deadlineDay !== day && this.vault.state().tasks.find((task) => {
+        if (task.done || task.status === 'canceled' || !task.due || task.dueFromParent) return false
+        const remaining = dueEndMs(task) - now
+        return remaining > 0 && remaining <= 24 * 60 * 60_000
+      })
+      if (this.notifications.check('deadlines', date, deadline ? deadline.id : undefined)) this.deadlineDay = day
       let last = this.startedAt
       try {
         const saved = JSON.parse(readFileSync(file, 'utf8')) as { last: number; runs: Partial<Record<AssistantSlot, SlotRun>> }

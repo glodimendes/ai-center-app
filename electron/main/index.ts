@@ -88,7 +88,12 @@ app.whenReady().then(() => {
   metrics.init(join(app.getPath('userData'), 'metrics'))
   metrics.event('startup', { phase: 'ready', ms: Date.now() - startedAt, packaged: app.isPackaged })
   const broadcast = (state: AppState) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.send('state', state))
-  controller = new Controller(broadcast, (channel, payload) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.send(channel, payload)))
+  controller = new Controller(broadcast, (channel, payload) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.send(channel, payload)), () => {
+    if (!main) createMain()
+    if (main?.isMinimized()) main.restore()
+    main?.show()
+    main?.focus()
+  })
 
   // An unpackaged smoke test can use a loopback mailbox with no real credentials.
   const testPort = !app.isPackaged && process.env.AI_CENTER_TEST_GMAIL_PORT

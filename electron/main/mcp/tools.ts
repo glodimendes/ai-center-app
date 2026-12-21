@@ -73,6 +73,7 @@ export const TOOLS: ToolDef[] = [
         source,
         title: str('Short title of the outcome.'),
         summary: str('Markdown: what was done, where it is, what is open.'),
+        notification_category: { type: 'string', enum: ['replies', 'projects'], description: 'Only for in-app mail triage. Choose replies for a required reply or projects for a project update.' },
         kind: str('Optional type, e.g. "email", "research", "code".'),
         files: list('Paths or URLs of what was produced.'),
         suggested_tasks: list('Follow-up tasks, one line each. The user adds the ones they want.'),
