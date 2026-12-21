@@ -1,6 +1,6 @@
 // What the app shows of an agent run: its status and every tool call it made, allowed or denied.
 
-export type AgentStatus = 'starting' | 'running' | 'done' | 'failed' | 'cancelled'
+export type AgentStatus = 'starting' | 'running' | 'done' | 'failed' | 'cancelled' | 'skipped'
 
 export interface AgentCall {
   tool: string

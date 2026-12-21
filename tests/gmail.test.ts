@@ -153,8 +153,9 @@ describe('Gmail sign-in and gate', () => {
     })
     h.start('assistant', { slot: 'afternoon', scope: 'test' })
     await vi.waitFor(() => expect(h.recent()[0]).toMatchObject({
-      gmail: true, status: 'failed', reason: 'Gmail sign-in could not be refreshed. Connect Gmail again in Settings → Mail.'
+      gmail: true, status: 'skipped', note: expect.stringContaining('reconnect Gmail in Settings → Mail')
     }))
+    expect(JSON.stringify(h.recent()[0])).not.toContain('private-token')
     expect(headers).toHaveLength(0)
     expect(launch).not.toHaveBeenCalled()
   })
@@ -171,12 +172,13 @@ describe('Gmail sign-in and gate', () => {
     const h = new AgentHub({ dataDir: tmp(), binary: 'x', script: 'y', feed: async () => 'ok', changed: () => {}, signedIn: () => true, mailGate: () => gate, mailSource: () => Promise.reject(new Error('Gmail is not connected.')), claudeBinary: async () => { throw new Error('the CLI must not start') } })
     expect(() => h.start(getRole('mail-triage')!.id)).toThrow(/Gmail source not ready/)
     expect(h.recent()).toHaveLength(0)
+    const gatedId = h.start('assistant', { slot: 'afternoon', scope: 'test' })
+    expect(h.recent().find((r) => r.id === gatedId)).toMatchObject({ status: 'skipped', gmail: true, note: gate })
     gate = null
     const id = h.start('assistant', { slot: 'afternoon', scope: 'test' })
     for (let i = 0; i < 100 && ['starting', 'running'].includes(h.recent().find((r) => r.id === id)!.status); i++) await new Promise((r) => setTimeout(r, 20))
     const run = h.recent().find((r) => r.id === id)!
-    expect(run.status).toBe('failed')
-    expect(run.reason).toContain('Gmail is not connected')
+    expect(run).toMatchObject({ status: 'skipped', gmail: true, note: expect.stringContaining('reconnect Gmail') })
   })
 })
 

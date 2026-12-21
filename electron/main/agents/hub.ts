@@ -18,6 +18,11 @@ import { stripArgs, stripUrls } from './urls'
 
 export const RUN_TIMEOUT_MS = 5 * 60_000
 const KEEP = 8
+const GMAIL_PREFETCH_NOTE = 'Gmail could not be reached or signed in. Try again later, or reconnect Gmail in Settings → Mail.'
+
+function withoutMail(role: Role): Role {
+  return { ...role, mail: false, tools: role.tools.filter((tool) => ![...SESSION_ONLY_TOOLS, 'post_result', 'propose_task'].includes(tool)) }
+}
 
 export interface HubDeps {
   proposeMailDraft?: (draft: import('@shared/mail-drafts').MailDraft) => void
@@ -227,26 +232,30 @@ export class AgentHub {
     if (!(this.deps.signedIn ?? (() => isSignedIn(this.claudeDir)))()) throw new Error('Sign in first: the agents use their own Claude login (Sign in to Claude for agents).')
     const gate = role.mail ? this.deps.mailGate?.(role.id) : null
     this.takeLock(role.id)
-    let source: ReturnType<HubDeps['mailSource']>
+    let source: ReturnType<HubDeps['mailSource']> = null
+    let mailNote = gate ?? undefined
     try {
       source = role.mail && !gate ? this.deps.mailSource(role.id) : null
     } catch (err) {
-      this.dropLock(role.id)
-      throw err
+      if (!assistant) {
+        this.dropLock(role.id)
+        throw err
+      }
+      mailNote = GMAIL_PREFETCH_NOTE
     }
-    const mailNote = role.mail && !source ? gate ?? 'No mailbox connected.' : undefined
-    if (mailNote) {
-      if (!assistant || assistant.slot === 'afternoon') {
+    if (role.mail && !source) {
+      mailNote ??= 'No mailbox connected.'
+      if (!assistant) {
         this.dropLock(role.id)
         throw new Error(mailNote)
       }
-      role = { ...role, mail: false, tools: role.tools.filter((tool) => !['mail_list', 'mail_get', 'post_result', 'propose_task'].includes(tool)) }
+      role = withoutMail(role)
     }
     if (source instanceof Promise && this.deps.proposeMailDraft) role = { ...role, tools: [...role.tools, 'propose_mail_draft'] }
     const session = this.sessions.create(role, RUN_TIMEOUT_MS + 60_000)
     if (assistant) this.assistantScopes.set(session.runId, assistant.scope)
     if (source && !(source instanceof Promise)) this.mail.set(session.runId, new SessionMail(source))
-    const run: AgentRun = { id: session.runId, role: role.id, label: role.label, status: 'starting', startedAt: new Date().toISOString(), calls: session.calls, note: mailNote, gmail: source instanceof Promise || undefined }
+    const run: AgentRun = { id: session.runId, role: role.id, label: role.label, status: 'starting', startedAt: new Date().toISOString(), calls: session.calls, note: mailNote, gmail: (source instanceof Promise || !!gate || mailNote === GMAIL_PREFETCH_NOTE) || undefined }
     this.runs = [run, ...this.runs].slice(0, KEEP)
     this.active = { runId: run.id, cancel: () => {} }
     // The record is best effort: a folder that can't be written must not leave a run half started.
@@ -282,7 +291,22 @@ export class AgentHub {
     let tmp: string | undefined
     try {
       // A snapshot is fetched before the CLI starts, so a failure here releases nothing.
-      if (pending) this.mail.set(session.runId, new SessionMail(await pending))
+      if (pending) {
+        try {
+          this.mail.set(session.runId, new SessionMail(await pending))
+        } catch {
+          // Provider errors can contain credentials. Only show app-authored text.
+          if (!assistant) throw new Error(GMAIL_PREFETCH_NOTE)
+          run.note = GMAIL_PREFETCH_NOTE
+          role = withoutMail(role)
+          session.tools = [...role.tools]
+        }
+      }
+      if (assistant?.slot === 'afternoon' && run.note) {
+        run.status = 'skipped'
+        return
+      }
+      if (run.note) this.deps.changed()
       ensureAgentClaudeDir(this.claudeDir)
       tmp = mkdtempSync(join(tmpdir(), 'ai-center-run-'))
       const config = join(tmp, 'mcp.json')

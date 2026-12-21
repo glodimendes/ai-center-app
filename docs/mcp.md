@@ -74,7 +74,7 @@ The app can start a Claude Code session of its own for a role. Home shows the ru
 
 Settings → AI has three editable local-time slots: 07:00 (brief and mail triage), 14:00 (mail triage), and 19:00 (wrap-up and mail triage). Each has an enable switch, and the whole schedule can be paused. This schedule replaces the earlier mail-only schedule on Home. Home shows the latest status for each slot and offers the separate sign-in used by the runner.
 
-The app must be open. Slots that passed while it was closed or more than five minutes before the app could check are skipped. One run can start at a time. A missing agent sign-in skips the slot. If mail is unavailable before startup, the morning brief and evening wrap-up can still run.
+The app must be open. Slots that passed while it was closed or more than five minutes before the app could check are skipped. One run can start at a time. A missing agent sign-in skips the slot. If mail is unavailable or Gmail prefetch fails, the morning brief and evening wrap-up run without mail. The afternoon slot records a skipped run. Home and Last Gmail triage in Settings → Mail show why mail was skipped for Gmail runs.
 
 The morning brief uses the normal brief file. The evening run drafts a summary from recorded work and the day's plan. Save wrap-up on Home posts the displayed summary to the feed.
 

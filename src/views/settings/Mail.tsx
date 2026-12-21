@@ -47,6 +47,7 @@ export function MailSettings() {
       <p className="text-[12.5px] text-muted mt-4">
         Last Gmail triage {lastTriage ? `${new Date(lastTriage.startedAt).toLocaleString()} · ${lastTriage.status}` : 'has not run yet'}
       </p>
+      {lastTriage?.note && <p role="status" className="text-[12.5px] mt-1">Mail skipped: {lastTriage.note}</p>}
       {lastTriage?.status === 'failed' && <p role="status" className="text-[12.5px] mt-1">{lastTriage.reason}</p>}
       <label className="flex items-center gap-2 mt-4 text-[12.5px] cursor-pointer">
         <input type="checkbox" checked={!!set.gmailTrainingOff} onChange={(e) => act(api.saveSettings({ gmailTrainingOff: e.target.checked }))} />

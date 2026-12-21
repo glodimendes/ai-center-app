@@ -9,7 +9,7 @@ import { Button } from '@/components/ui'
 
 import { MailDrafts } from './MailDrafts'
 
-const LABEL: Record<AgentRun['status'], string> = { starting: 'Starting', running: 'Running', done: 'Done', failed: 'Failed', cancelled: 'Cancelled' }
+const LABEL: Record<AgentRun['status'], string> = { starting: 'Starting', running: 'Running', done: 'Done', failed: 'Failed', cancelled: 'Cancelled', skipped: 'Skipped' }
 
 const clock = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '')
 
@@ -70,6 +70,7 @@ export function AgentPanel() {
             </span>
           </div>
           {last.reason && <p className="mt-2 text-danger">{last.reason}</p>}
+          {last.note && <p className="mt-2">Mail skipped: {last.note}</p>}
           {last.summary && <p className="mt-2">{last.summary}</p>}
           {last.calls.length > 0 && (
             <button className="mt-2 flex items-center gap-1 text-muted hover:text-ink" onClick={() => setOpen(!open)}>

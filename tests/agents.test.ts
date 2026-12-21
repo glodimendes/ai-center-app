@@ -12,6 +12,7 @@ import { SESSION_TOOLS, TOOLS } from '../electron/main/mcp/tools'
 import { FeedService } from '../electron/main/mcp/service'
 import { VaultService } from '../electron/main/vault/service'
 import { createStarterVault } from '../electron/main/vault/starter'
+import { briefFile } from '../shared/paths'
 import { RED_TEAM_ROLE, RED_TEAM_ROLE_ID, ROLES, assistantRole, getRole, mcpToolName } from '../shared/roles'
 
 const role = getRole('mail-triage')!
@@ -422,6 +423,43 @@ describe('round 2: the security core', () => {
       status: 'done', note: 'No mailbox connected.', wrapUp: { text: 'Today’s recorded work', scope: 'vault' }
     })
     expect(writes).toEqual([])
+  })
+
+  it.each(['morning', 'evening'] as const)('continues the %s slot without mail after prefetch fails', async (slot) => {
+    const root = join(tmp(), 'vault')
+    createStarterVault(root)
+    const vault = new VaultService(root, () => false, () => {})
+    cleanup.push(() => void vault.close())
+    const feed = new FeedService({ dataDir: tmp(), vault: () => vault, state: async () => { throw new Error('unused') }, idle: async () => {}, changed: () => {} })
+    const h: AgentHub = hubWith({
+      feed: feed.call,
+      assistantScope: () => 'vault',
+      mailSource: async () => { throw new Error('Provider error: private-token') },
+      proposeMailDraft: () => { throw new Error('unexpected mail draft') },
+      claudeBinary: async () => 'stub',
+      launch: (spec) => {
+        const cfg = JSON.parse(readFileSync(spec.args[spec.args.indexOf('--mcp-config') + 1], 'utf8'))
+        const token = cfg.mcpServers['ai-center'].args.find((arg: string) => arg.startsWith('AI_CENTER_SESSION=')).slice('AI_CENTER_SESSION='.length)
+        const expected = slot === 'morning' ? ['get_today', 'write_brief'] : ['get_today']
+        expect(spec.role.tools).toEqual(expected)
+        const tools = expected.map(mcpToolName)
+        const check = checkInit({ type: 'system', subtype: 'init', tools, plugins: [], mcp_servers: [{ name: 'ai-center', status: 'connected' }] }, spec.role)
+        expect(check.ok).toBe(true)
+        if (check.ok) spec.onArmed(check)
+        const done = (async () => {
+          expect(await h.dispatch('__tools', {}, now, token)).toEqual(expected)
+          await expect(h.dispatch('mail_list', {}, now, token)).rejects.toThrow(/may not use/)
+          if (slot === 'morning') await h.dispatch('write_brief', { markdown: '## Suggested Priorities\nPlan the day.' }, now, token)
+          return { code: 0, text: 'Recorded work', isError: false, limits: [], attempts: [] }
+        })()
+        return { done, cancel: () => {} }
+      }
+    })
+    const run = await finish(h, h.start('assistant', { slot, scope: 'vault' }))
+    expect(run).toMatchObject({ gmail: true, status: 'done', note: expect.stringContaining('Settings → Mail') })
+    expect(JSON.stringify(run)).not.toContain('private-token')
+    if (slot === 'morning') expect(readFileSync(join(root, briefFile('2026-12-17')), 'utf8')).toContain('Plan the day.')
+    else expect(run.wrapUp).toEqual({ text: 'Recorded work', scope: 'vault' })
   })
 
   it("runs only in the app-owned folder, without any other login in the environment", async () => {
