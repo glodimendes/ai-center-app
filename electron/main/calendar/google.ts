@@ -25,7 +25,7 @@ export class GoogleCalendar implements CalendarProvider {
     const client = new google.auth.OAuth2()
     client.setCredentials({ access_token: await this.auth.accessToken() })
     if (account !== this.auth.account) throw new Error('The Google account changed.')
-    return google.calendar({ version: 'v3', auth: client })
+    return google.calendar({ version: 'v3', auth: client, timeout: 20_000, retry: false })
   }
 
   async calendars(): Promise<CalendarInfo[]> {

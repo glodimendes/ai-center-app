@@ -3,10 +3,10 @@ import { randomUUID } from 'node:crypto'
 import type { MailAction, MailApproval, MailDraft, MailText } from '@shared/mail-drafts'
 import type { MailDrafts } from '../mail/drafts'
 
-const fields = ['id', 'account', 'to', 'subject', 'body', 'action', 'ticket'] as const
+import { Approval } from './approvals'
 
 export class MailExecutor {
-  private approval?: MailApproval
+  private approval?: { payload: MailApproval; grant: Approval }
 
   constructor(
     private drafts: MailDrafts,
@@ -26,16 +26,22 @@ export class MailExecutor {
     }
     if (typeof subject !== 'string' || subject.length > 500 || /[\x00-\x1f\x7f]/.test(subject) ||
         typeof body !== 'string' || !body.trim() || body.length > 20_000) throw new Error('Check the subject and body.')
-    this.approval = { id, account: draft.account, action, to, subject, body, ticket: randomUUID() }
-    return { ...this.approval }
+    const payload = { id, account: draft.account, action, to, subject, body, ticket: randomUUID() }
+    this.approval = { payload, grant: new Approval(payload) }
+    return { ...payload }
+  }
+
+  invalidate() {
+    this.approval = undefined
   }
 
   async execute(shown: MailApproval) {
-    const approved = this.approval
-    if (!approved || !shown || fields.some((field) => approved[field] !== shown[field])) {
+    const review = this.approval
+    if (!review || !shown || !review.grant.consume(shown)) {
       throw new Error('The approved mail payload is missing or changed. Review the draft again.')
     }
     this.approval = undefined
+    const approved = review.payload
     if (approved.account !== this.account()) throw new Error('The connected mailbox changed.')
     const token = await this.token()
     const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }

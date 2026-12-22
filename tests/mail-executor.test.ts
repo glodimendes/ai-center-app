@@ -86,3 +86,11 @@ it('keeps the executor out of public IPC dispatch, MCP and every role', () => {
     }
   }
 })
+
+it('cannot execute a ticket issued by a previous executor', async () => {
+  const { executor, drafts, audit, fetch } = setup()
+  const shown = executor.review(draft.id, 'save', draft)
+  const restarted = new MailExecutor(drafts, audit, () => draft.account, async () => 'fake-token')
+  await expect(restarted.execute(shown)).rejects.toThrow('missing or changed')
+  expect(fetch).not.toHaveBeenCalled()
+})

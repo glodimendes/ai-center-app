@@ -2,6 +2,7 @@ import { appendFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { BUNDLE_TAG_PREFIX, type BundleEvent, type CalendarBundle, type CalendarChange, type ReviewedChange } from '@shared/calendar-bundles'
 import type { CalendarInfo } from '@shared/types'
+import { Approval, payloadHash } from './approvals'
 import { protectedCalendar } from '../calendar/sync'
 
 const validInstant = (value: unknown): value is string =>
@@ -43,7 +44,7 @@ interface BundleCalendar {
 }
 
 export class CalendarExecutor {
-  private pending = new Map<string, { scope: string; bundle: CalendarBundle }>()
+  private pending = new Map<string, { scope: string; bundle: CalendarBundle; hash: string; approval?: { ticket: string; grant: Approval } }>()
 
   constructor(private google: BundleCalendar, private scope: () => string | undefined, private protectedNames: () => string[], private auditFile: string) {}
 
@@ -69,7 +70,8 @@ export class CalendarExecutor {
     }
     if (scope !== this.scope()) throw new Error('The calendar connection changed.')
     const id = randomUUID()
-    this.pending.set(id, { scope, bundle: { id, ...(source ? { source } : {}), createdAt: new Date().toISOString(), changes: reviewed } })
+    const bundle = { id, ...(source ? { source } : {}), createdAt: new Date().toISOString(), changes: reviewed }
+    this.pending.set(id, { scope, bundle, hash: payloadHash(bundle) })
     return { id }
   }
 
@@ -81,10 +83,21 @@ export class CalendarExecutor {
     if (this.pending.get(id)?.scope === this.scope()) this.pending.delete(id)
   }
 
-  async execute(shown: CalendarBundle) {
+  approve(shown: CalendarBundle) {
     const pending = this.pending.get(shown?.id)
-    if (!pending || pending.scope !== this.scope() || JSON.stringify(pending.bundle) !== JSON.stringify(shown)) {
+    if (!pending || pending.scope !== this.scope() || pending.hash !== payloadHash(shown)) {
       throw new Error('This bundle changed or is no longer available.')
+    }
+    const ticket = randomUUID()
+    pending.approval = { ticket, grant: new Approval(shown) }
+    return ticket
+  }
+
+  async execute(shown: CalendarBundle, ticket: string) {
+    const pending = this.pending.get(shown?.id)
+    if (!pending || pending.scope !== this.scope() || !pending.approval ||
+      pending.approval.ticket !== ticket || !pending.approval.grant.consume(shown)) {
+      throw new Error('This bundle changed or is no longer available. Review it again.')
     }
     this.pending.delete(shown.id)
     let applied = 0

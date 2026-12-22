@@ -4,8 +4,7 @@ import { writeSync } from 'node:fs'
 import { join } from 'node:path'
 import { API_METHODS, type ApiMethod, type AppState } from '@shared/api'
 import type { MailAction, MailApproval, MailText } from '@shared/mail-drafts'
-import { MailExecutor } from './executor/mail'
-import { MailDrafts } from './mail/drafts'
+import { ExecutorClient } from './executor/client'
 import { Controller } from './controller'
 import { asksForMcp } from './mcp/connect'
 import { metrics, startedAt } from './metrics'
@@ -17,8 +16,10 @@ app.setPath('userData', join(app.getPath('appData'), app.isPackaged ? 'AI Center
 const stray = asksForMcp(process.argv)
 if (stray) writeSync(2, 'AI Center: to run the MCP server, set ELECTRON_RUN_AS_NODE=1 (copy the config again from Settings → Connect AI tools).\n')
 // One instance per data folder (so dev and installed stay independent): two would both write the vault.
-const first = !stray && app.requestSingleInstanceLock()
-if (!first) app.exit(stray ? 1 : 0)
+const executorMode = !stray && process.argv.includes('--ai-center-executor')
+const first = !executorMode && !stray && app.requestSingleInstanceLock()
+if (executorMode) void import('./executor/worker').then(({ runWorker }) => runWorker())
+else if (!first) app.exit(stray ? 1 : 0)
 
 let main: BrowserWindow | null = null
 let capture: BrowserWindow | null = null
@@ -84,45 +85,37 @@ app.on('second-instance', () => {
   app.focus({ steal: true })
 })
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   if (!first) return
   metrics.init(join(app.getPath('userData'), 'metrics'))
   metrics.event('startup', { phase: 'ready', ms: Date.now() - startedAt, packaged: app.isPackaged })
   const broadcast = (state: AppState) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.send('state', state))
-  controller = new Controller(broadcast, (channel, payload) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.send(channel, payload)), () => {
+  const executor = new ExecutorClient()
+  const googleStatus = await executor.call('status').catch(() => ({ connected: false, account: undefined }))
+  controller = new Controller(executor, googleStatus, broadcast, (channel, payload) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.send(channel, payload)), () => {
     if (!main) createMain()
     if (main?.isMinimized()) main.restore()
     main?.show()
     main?.focus()
   })
 
-  // An unpackaged smoke test can use a loopback mailbox with no real credentials.
-  const testPort = !app.isPackaged && process.env.AI_CENTER_TEST_GMAIL_PORT
-  const testing = typeof testPort === 'string' && /^\d{1,5}$/.test(testPort) && Number(testPort) > 0 && Number(testPort) <= 65535
-  const drafts = testing ? new MailDrafts(join(app.getPath('userData'), 'test-mail-drafts.json')) : controller.mailDrafts
-  const account = testing ? () => 'fixture@example.invalid' : controller.gmailExecutorAccount
-  const executor = new MailExecutor(drafts, join(app.getPath('userData'), testing ? 'test-mail-audit.jsonl' : 'mail-audit.jsonl'),
-    account, testing ? async () => 'fixture-token' : controller.gmailExecutorToken,
-    testing ? `http://127.0.0.1:${testPort}` : undefined)
   ipcMain.handle('mail-review', (event, request: { id: string; action: MailAction; text: MailText } | null) => {
     if (!main || event.sender !== main.webContents || event.senderFrame !== main.webContents.mainFrame) throw new Error('Use the main app window.')
-    return request ? executor.review(request.id, request.action, request.text) : drafts.list().filter((draft) => draft.account === account())
+    return request ? executor.call('reviewMail', request.id, request.action, request.text) : executor.call('listMail')
   })
   ipcMain.handle('mail-discard', (event, id: string) => {
     if (!main || event.sender !== main.webContents || event.senderFrame !== main.webContents.mainFrame) throw new Error('Use the main app window.')
-    const draft = drafts.list().find((item) => item.id === id && item.account === account())
-    if (!draft) throw new Error('This draft is no longer available.')
-    drafts.consume(draft)
+    return executor.call('discardMail', id)
   })
   ipcMain.handle('mail-confirm', async (event, approval: MailApproval) => {
     if (!main || event.sender !== main.webContents || event.senderFrame !== main.webContents.mainFrame) throw new Error('Use the main app window.')
-    await executor.execute(approval)
+    await executor.call('confirmMail', approval)
   })
 
   ipcMain.handle('calendar-bundles', (event, request: { accept: CalendarBundle } | { reject: string } | null) => {
     if (!main || event.sender !== main.webContents || event.senderFrame !== main.webContents.mainFrame) throw new Error('Use the main app window.')
-    if (!request) return controller.calendarExecutor.list()
-    if ('reject' in request) return controller.calendarExecutor.reject(request.reject)
+    if (!request) return controller.listCalendarBundles()
+    if ('reject' in request) return controller.rejectCalendarBundle(request.reject)
     return controller.confirmCalendarBundle(request.accept)
   })
 

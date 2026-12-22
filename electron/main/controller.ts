@@ -1,8 +1,8 @@
 import type { CalendarBundle } from '@shared/calendar-bundles'
-import { CalendarExecutor } from './executor/calendar'
+import type { ExecutorClient } from './executor/client'
 import { createHash } from 'node:crypto'
 import { execFile } from 'node:child_process'
-import { app, BrowserWindow, dialog, nativeTheme, safeStorage, shell } from 'electron'
+import { app, BrowserWindow, dialog, nativeTheme, shell } from 'electron'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from 'node:fs'
 import { metrics, startedAt } from './metrics'
 import { writeFile } from 'node:fs/promises'
@@ -26,15 +26,12 @@ import { AgentHub } from './agents/hub'
 import type { Rating } from '@shared/ratings'
 import { assistantSettings, assistantTick, type AssistantSlot, type SlotRun } from '@shared/schedule'
 import { RED_TEAM_ROLE_ID } from '@shared/roles'
-import { MailDrafts } from './mail/drafts'
-import { GmailAuth, gmailGate } from './mail/gmail-auth'
-import { GmailMcpClient, prefetchGmail } from './mail/gmail-mcp'
+import { gmailGate } from './mail/gmail-gate'
 import { ensureAgentClaudeDir, isSignedIn, signInCommand, terminalArgs } from './agents/login'
 import { resolveBinary } from './ai/engines/process'
 import { FixtureSource } from './mail/broker'
 import type { ResultStatus } from '@shared/feed'
 import { clockNow, currentZone, isZoned, rewall, sameClock, setTrips, toUtc, toWall, type Clock, type ZoneHistory } from '@shared/zones'
-import { GoogleCalendar } from './calendar/google'
 import { MacCalendar } from './calendar/macos'
 import type { CalendarProvider } from './calendar/provider'
 import { blockOps, buildSyncDiff, newEventProblem, protectedCalendar } from './calendar/sync'
@@ -86,10 +83,6 @@ export class Controller implements Api {
     return roleId !== RED_TEAM_ROLE_ID && (app.isPackaged || this.settings.mailSource === 'gmail')
   }
 
-  readonly mailDrafts = new MailDrafts(join(app.getPath('userData'), 'mail-drafts.json'))
-  gmailExecutorAccount = () => this.gmail.account
-  gmailExecutorToken = () => this.gmail.accessToken()
-
   private notifications = new ProactiveNotifications(join(app.getPath('userData'), 'notifications.json'), () => this.settings.notifications, () => this.focusMain())
   private deadlineDay = ''
 
@@ -100,7 +93,7 @@ export class Controller implements Api {
     script: join(app.getAppPath(), 'out/main/mcp-server.js'),
     feed: this.feed.call,
     notifyTriage: (category, path, now) => this.notifications.check(category, now, path),
-    proposeCalendarBundle: (changes, source) => this.calendarExecutor.propose(changes, source),
+    proposeCalendarBundle: (changes, source) => this.executor.call('proposeBundle', this.bundleContext(), changes, source),
     calendarTargets: () => {
       if (!this.calendarBundleScope()) throw new Error('Connect Google and select Google Calendar first.')
       return {
@@ -113,7 +106,7 @@ export class Controller implements Api {
           .map(({ id, calendarId, title, start, end, allDay }) => ({ id, calendarId, title, start, end, allDay }))
       }
     },
-    proposeMailDraft: (draft) => this.mailDrafts.propose(draft),
+    proposeMailDraft: (draft) => this.executor.call('proposeMail', draft),
     assistantScope: () => this.assistantScope(),
     chatContext: (date) => this.feed.today(date, false, true),
     assistantContext: (now) => this.feed.today(isoDate(now), true),
@@ -121,11 +114,15 @@ export class Controller implements Api {
       const dir = join(app.getPath('userData'), 'mail-fixtures')
       // Gmail only when the user chose it; the red-team variant always reads the made-up mailbox.
       if (this.usesGmail(roleId)) {
-        const account = this.gmail.account
-        return prefetchGmail(new GmailMcpClient(() => {
-          if (account !== this.gmail.account) throw new Error('The Gmail mailbox changed.')
-          return this.gmail.accessToken()
-        }), { query: this.settings.gmailQuery }).then((source) => ({ ...source, account }))
+        return this.executor.call('mailSnapshot', this.settings.gmailQuery).then(({ account, list, messages }) => ({
+          account,
+          list: () => list,
+          get(id: string) {
+            const mail = messages.find((message) => message.id === id)
+            if (!mail) throw new Error('No such mail.')
+            return mail
+          }
+        }))
       }
       return !app.isPackaged && FixtureSource.exists(dir) ? new FixtureSource(dir) : null
     },
@@ -133,25 +130,47 @@ export class Controller implements Api {
     redTeam: !app.isPackaged && process.env.AI_CENTER_REDTEAM === '1',
     changed: () => this.push()
   })
-  private gmail = new GmailAuth(
-    {
-      tokenFile: join(app.getPath('userData'), 'gmail-tokens.bin'),
-      encryptionAvailable: () => safeStorage.isEncryptionAvailable(),
-      encrypt: (json) => safeStorage.encryptString(json),
-      decrypt: (buf) => safeStorage.decryptString(buf),
-      openUrl: (url) => void shell.openExternal(url)
-    },
-    this.settings.gmailClientId,
-    this.settings.gmailClientSecret
-  )
-  private google = new GoogleCalendar(this.gmail)
+  private calendarProxy(): CalendarProvider {
+    const thisController = this
+    return {
+      kind: 'google',
+      get configured() { return thisController.gmailConfigured },
+      get connected() { return thisController.gmail.connected },
+      connect: () => this.connectGmail(),
+      disconnect: () => this.disconnectGmail(),
+      calendars: () => this.executor.call('calendars'),
+      events: (...args) => this.executor.call('events', ...args),
+      insert: (...args) => this.executor.call('insert', ...args),
+      patch: (calendarId, eventId, event) => this.executor.call('patch', calendarId, eventId, event),
+      remove: (...args) => this.executor.call('remove', ...args),
+      userInsert: (...args) => this.executor.call('userInsert', ...args),
+      userUpdate: (...args) => this.executor.call('userUpdate', ...args),
+      userRemove: (...args) => this.executor.call('userRemove', ...args)
+    }
+  }
+
+  private google = this.calendarProxy()
+
+  private get gmailConfigured() { return Boolean(this.settings.gmailClientId) }
+
   private calendarBundleScope = () => this.cal === this.google && this.google.connected && this.gmail.account
     ? JSON.stringify([this.settings.vaultPath, this.gmail.account, this.calendarGeneration]) : undefined
-  readonly calendarExecutor = new CalendarExecutor(this.google, this.calendarBundleScope,
-    () => this.vault.preferences.protectedCalendars, join(app.getPath('userData'), 'calendar-audit.jsonl'))
+
+  private bundleContext() {
+    return { scope: this.calendarBundleScope(), protectedNames: this.vault.preferences.protectedCalendars }
+  }
+
+  listCalendarBundles() {
+    return this.executor.call('listBundles', this.bundleContext())
+  }
+
+  rejectCalendarBundle(id: string) {
+    return this.executor.call('rejectBundle', this.bundleContext(), id)
+  }
 
   async confirmCalendarBundle(bundle: CalendarBundle) {
-    const result = await this.queueWrite(() => this.calendarExecutor.execute(bundle))
+    const ticket = await this.executor.call('approveBundle', this.bundleContext(), bundle)
+    const result = await this.queueWrite(() => this.executor.call('confirmBundle', this.bundleContext(), bundle, ticket))
     await this.refreshCalendar()
     return result
   }
@@ -183,10 +202,13 @@ export class Controller implements Api {
   private clock!: Clock
 
   constructor(
+    private executor: ExecutorClient,
+    private gmail: { connected: boolean; account?: string },
     private broadcast: (state: AppState) => void,
     private emit: (channel: string, payload: unknown) => void,
     private focusMain: () => void = () => {}
   ) {
+    void this.executor.call('configure', this.settings.gmailClientId, this.settings.gmailClientSecret).catch(() => {})
     nativeTheme.themeSource = appearanceOf(this.settings.appearance)
     setTrips(this.settings.trips)
     this.clock = clockNow()
@@ -607,7 +629,7 @@ export class Controller implements Api {
       chatRun: this.agents.chatRun,
       agents: this.agents.recent(Object.values(this.assistantRuns).flatMap((slot) => slot.runId ? [slot.runId] : [])).map((run) => run.wrapUp && run.wrapUp.scope !== this.assistantScope() ? { ...run, wrapUp: undefined, summary: undefined } : run),
       agentsSignedIn: this.agentsSignedIn(),
-      gmail: { configured: this.gmail.configured, connected: this.gmail.connected, account: this.gmail.account, fixturesAvailable: !app.isPackaged },
+      gmail: { configured: this.gmailConfigured, connected: this.gmail.connected, account: this.gmail.account, fixturesAvailable: !app.isPackaged },
       assistantRuns: this.assistantRuns,
       timer: this.timer,
       home: parseHome(this.vault.read(HOME_LAYOUT_FILE)),
@@ -873,8 +895,7 @@ export class Controller implements Api {
 
   async connectGmail() {
     if (this.cal === this.google && this.writing) throw new Error('Wait for calendar changes to finish before reconnecting Google.')
-    this.gmail.configure(this.settings.gmailClientId, this.settings.gmailClientSecret)
-    await this.gmail.connect()
+    this.gmail = await this.executor.call('connect', this.settings.gmailClientId, this.settings.gmailClientSecret)
     if (this.cal === this.google) {
       this.clearCalendar()
       await this.refreshCalendar()
@@ -884,7 +905,7 @@ export class Controller implements Api {
 
   async disconnectGmail() {
     if (this.cal === this.google && this.writing) throw new Error('Wait for calendar changes to finish before disconnecting Google.')
-    await this.gmail.disconnect()
+    this.gmail = await this.executor.call('disconnect')
     if (this.cal === this.google) this.clearCalendar()
     this.push()
   }
@@ -1062,10 +1083,11 @@ export class Controller implements Api {
     if (providerChanged) this.saveSyncState(true)
     if (patch.gmailClientSecret === '••••••') next.gmailClientSecret = this.settings.gmailClientSecret
     next.appearance = appearanceOf(next.appearance)
+    const oauthChanged = next.gmailClientId !== this.settings.gmailClientId || next.gmailClientSecret !== this.settings.gmailClientSecret
     saveSettings(next)
     this.settings = next
     nativeTheme.themeSource = next.appearance
-    this.gmail.configure(next.gmailClientId, next.gmailClientSecret)
+    if (oauthChanged) void this.executor.call('configure', next.gmailClientId, next.gmailClientSecret).catch(() => {})
     if ('trips' in patch) {
       setTrips(next.trips)
       // Events outside the old fetch are read again too.
@@ -1496,6 +1518,7 @@ export class Controller implements Api {
     await this.context.running
     this.context.undo()
     await this.vault.close()
+    this.executor.close()
   }
 }
 

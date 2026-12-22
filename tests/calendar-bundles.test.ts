@@ -39,7 +39,8 @@ it('refuses protected and read-only calendars on proposal and approval', async (
   await expect(executor.propose([create])).rejects.toThrow('read-only')
   await executor.propose([create])
   list.mockResolvedValueOnce([{ ...calendars[0], writable: false }])
-  await expect(executor.execute(executor.list()[0])).resolves.toMatchObject({ applied: 0, error: expect.stringContaining('read-only') })
+  const shown = executor.list()[0]
+  await expect(executor.execute(shown, executor.approve(shown))).resolves.toMatchObject({ applied: 0, error: expect.stringContaining('read-only') })
   expect(apply).not.toHaveBeenCalled()
 })
 
@@ -72,11 +73,13 @@ it('exposes proposal only in agent sessions, writes only the reviewed bundle and
   const shown = executor.list()[0]
   const changed = structuredClone(shown)
   changed.changes[0].calendar = 'Different'
-  await expect(executor.execute(changed)).rejects.toThrow('changed')
+  const ticket = executor.approve(shown)
+  expect(() => executor.approve(changed)).toThrow('changed')
+  await expect(executor.execute(changed, ticket)).rejects.toThrow('changed')
   expect(apply).not.toHaveBeenCalled()
   apply.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('Request failed'))
-  await expect(executor.execute(shown)).resolves.toEqual({ applied: 1, error: 'Request failed' })
-  await expect(executor.execute(shown)).rejects.toThrow('no longer available')
+  await expect(executor.execute(shown, ticket)).resolves.toEqual({ applied: 1, error: 'Request failed' })
+  await expect(executor.execute(shown, ticket)).rejects.toThrow('no longer available')
   expect(apply).toHaveBeenCalledTimes(2)
   expect(readFileSync(audit, 'utf8').trim().split('\n').map((line) => JSON.parse(line).outcome)).toEqual([
     'attempted', 'confirmed', 'attempted', 'failed or unconfirmed'
