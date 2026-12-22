@@ -1,3 +1,4 @@
+import { sweepVaultSearch } from './mcp/retrieval'
 import type { CalendarBundle } from '@shared/calendar-bundles'
 import { app, BrowserWindow, globalShortcut, ipcMain, nativeTheme } from 'electron'
 import { writeSync } from 'node:fs'
@@ -88,6 +89,11 @@ app.on('second-instance', () => {
 app.whenReady().then(async () => {
   if (!first) return
   metrics.init(join(app.getPath('userData'), 'metrics'))
+  try {
+    sweepVaultSearch(app.getPath('userData'))
+  } catch (err) {
+    console.error('[vault search] removing stale indexes:', (err as Error).message)
+  }
   metrics.event('startup', { phase: 'ready', ms: Date.now() - startedAt, packaged: app.isPackaged })
   const broadcast = (state: AppState) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.send('state', state))
   const executor = new ExecutorClient()

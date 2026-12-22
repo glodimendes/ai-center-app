@@ -9,7 +9,14 @@ export class MailDrafts {
   constructor(private file: string) {}
 
   private read(): Entry[] {
-    return existsSync(this.file) ? JSON.parse(readFileSync(this.file, 'utf8')) : []
+    try {
+      const value: unknown = existsSync(this.file) ? JSON.parse(readFileSync(this.file, 'utf8')) : []
+      return Array.isArray(value) ? value.filter((entry) => entry &&
+        ['id', 'account', 'to', 'subject', 'body'].every((key) => typeof entry[key] === 'string')) : []
+    } catch (err) {
+      if (err instanceof SyntaxError || (err as NodeJS.ErrnoException).code === 'ENOENT') return []
+      throw err
+    }
   }
 
   private write(entries: Entry[]) {
@@ -27,6 +34,15 @@ export class MailDrafts {
     if (entries.some(({ id, account }) => id === draft.id && account === draft.account)) return false
     this.write([...entries, { ...draft, createdAt: new Date().toISOString() }])
     return true
+  }
+
+  restoreRejected(draft: MailDraft) {
+    const entries = this.read()
+    const entry = entries.find(({ id, account }) => id === draft.id && account === draft.account)
+    if (!entry?.attempted) return
+    const { to, subject, body } = draft
+    Object.assign(entry, { to, subject, body, attempted: false })
+    this.write(entries)
   }
 
   consume(draft: MailDraft) {

@@ -131,6 +131,14 @@ export function readSection(vault: string, args: Args) {
   return { path, line: entry.line, markdown: markdown.slice(0, MAX_SECTION), truncated: markdown.length > MAX_SECTION }
 }
 
+export function sweepVaultSearch(dataDir: string) {
+  for (const entry of readdirSync(dataDir, { withFileTypes: true })) {
+    if (entry.isDirectory() && entry.name.startsWith(VAULT_SEARCH_PREFIX)) {
+      rmSync(join(dataDir, entry.name), { recursive: true, force: true })
+    }
+  }
+}
+
 export function searchVault(vault: string, dataDir: string, args: Args) {
   if (typeof args.query !== 'string' || args.query.length > 200) throw new Error('query must be text of at most 200 characters.')
   const words = args.query.match(/[\p{L}\p{N}\p{M}]+/gu)
@@ -147,6 +155,9 @@ export function searchVault(vault: string, dataDir: string, args: Args) {
       for (const path of markdownFiles(root, '')) {
         const doc = document(root, path)
         if (!doc) continue
+        const firstHeading = doc.headings[0]
+        const intro = doc.lines.slice(0, firstHeading && firstHeading.line - 1).join('\n').trim()
+        if (intro) insert.run('', intro, path, 1)
         // Index each body once, independently of its parents.
         for (const [index, entry] of doc.headings.entries()) {
           const end = doc.headings[index + 1]

@@ -105,3 +105,21 @@ it('requires user activation in the preload before sending an approval to the ma
     vi.unstubAllGlobals()
   }
 })
+
+it('refuses a move that changes a timed event into an all-day event', async () => {
+  const { executor, apply } = fixture()
+  await expect(executor.propose([{ action: 'move', calendarId: 'work', eventId: 'event', start: '2026-12-21', end: '2026-12-22' }])).rejects.toThrow('Keep the event timed or all-day')
+  expect(apply).not.toHaveBeenCalled()
+})
+
+it('refuses a stale etag before writing a planner event', async () => {
+  const get = vi.fn(async () => ({ data: {
+    summary: 'Focus', start: { dateTime: start }, end: { dateTime: end }, etag: 'v2',
+    extendedProperties: { private: { [PLANNER_TAG]: 'fixture' } }
+  } }))
+  const patch = vi.fn()
+  const google = Object.assign(Object.create(GoogleCalendar.prototype), { need: async () => ({ events: { get, patch } }) }) as GoogleCalendar
+  const change = { action: 'move' as const, calendarId: 'work', eventId: 'event', start, end }
+  await expect(google.applyBundleChange({ change, calendar: 'Work', before: { title: 'Focus', start, end, etag: 'v1', allDay: false } }, 'tag')).rejects.toThrow('changed since review')
+  expect(patch).not.toHaveBeenCalled()
+})

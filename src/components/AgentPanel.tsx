@@ -83,7 +83,7 @@ export function AgentPanel({ now, expanded, onToggle }: { now: Date; expanded: b
                   <span className={cx('rounded-full px-2 py-0.5 text-[11px]', tone)}>{status ? LABEL[status] : slot ? slot.note ?? 'Run details expired' : 'No run yet'}</span>
                 </div>
                 {run?.reason && <p className="pl-3.5 text-danger">{run.reason}</p>}
-                {run?.note && <p className="pl-3.5 text-muted">Mail skipped: {run.note}</p>}
+                {run?.note && <p className="pl-3.5 text-muted">{run.gmail ? 'Mail skipped: ' : ''}{run.note}</p>}
               </li>
             )
           })}
@@ -93,7 +93,7 @@ export function AgentPanel({ now, expanded, onToggle }: { now: Date; expanded: b
             <summary className="cursor-pointer">{new Date(run.startedAt).toLocaleDateString()} · {clock(run.startedAt)} · {LABEL[run.status]}</summary>
             {run.endedAt && <p className="mt-2">Ended {clock(run.endedAt)}</p>}
             {run.reason && <p className="mt-2 text-danger">{run.reason}</p>}
-            {run.note && <p className="mt-2">Mail skipped: {run.note}</p>}
+            {run.note && <p className="mt-2">{run.gmail ? 'Mail skipped: ' : ''}{run.note}</p>}
             {run.summary && <div className="mt-2 min-w-0"><Markdown text={run.summary} /></div>}
             {run.calls.length > 0 && <details className="mt-2">
               <summary className="cursor-pointer">Tool calls ({run.calls.filter((call) => call.allowed).length} allowed, {run.calls.filter((call) => !call.allowed).length} refused)</summary>

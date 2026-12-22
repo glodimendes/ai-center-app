@@ -1,4 +1,4 @@
-import { chmodSync, mkdtempSync, statSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, statSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -450,7 +450,7 @@ describe('round 2: the security core', () => {
         const done = (async () => {
           expect(await h.dispatch('__tools', {}, now, token)).toEqual(expected)
           await expect(h.dispatch('mail_list', {}, now, token)).rejects.toThrow(/may not use/)
-          if (slot === 'morning') await h.dispatch('write_brief', { markdown: '## Suggested Priorities\nPlan the day.' }, now, token)
+          if (slot === 'morning') await h.dispatch('write_brief', { markdown: '## Suggested Priorities\nPlan the day. https://example.invalid/private', date: '2020-01-01' }, now, token)
           return { code: 0, text: 'Recorded work', isError: false, limits: [], attempts: [] }
         })()
         return { done, cancel: () => {} }
@@ -459,8 +459,67 @@ describe('round 2: the security core', () => {
     const run = await finish(h, h.start('assistant', { slot, scope: 'vault' }))
     expect(run).toMatchObject({ gmail: true, status: 'done', note: expect.stringContaining('Settings → Mail') })
     expect(JSON.stringify(run)).not.toContain('private-token')
-    if (slot === 'morning') expect(readFileSync(join(root, briefFile('2026-12-17')), 'utf8')).toContain('Plan the day.')
+    if (slot === 'morning') {
+      const brief = readFileSync(join(root, briefFile('2026-12-17')), 'utf8')
+      expect(brief).toContain('Plan the day.')
+      expect(brief).not.toContain('example.invalid')
+    }
     else expect(run.wrapUp).toEqual({ text: 'Recorded work', scope: 'vault' })
+  })
+
+  it('keeps older pending wrap-ups on restart until dismissed', () => {
+    const dataDir = tmp()
+    const dir = join(dataDir, 'agent-runs')
+    mkdirSync(dir)
+    const pending = { id: 'pending', role: 'assistant', startedAt: '2026-12-01', status: 'done', calls: [], wrapUp: { text: 'Older evening', scope: 'vault' } }
+    writeFileSync(join(dir, 'pending.json'), JSON.stringify(pending))
+    for (let day = 10; day < 20; day++) {
+      writeFileSync(join(dir, `${day}.json`), JSON.stringify({ ...pending, id: String(day), startedAt: `2026-12-${day}`, wrapUp: undefined }))
+    }
+    const h = hubWith({ dataDir })
+    expect(h.recent().filter((run) => run.wrapUp)).toEqual([pending])
+    h.clearWrapUp(pending.id)
+    expect(hubWith({ dataDir }).recent().filter((run) => run.wrapUp)).toEqual([])
+  })
+
+  it('fails a morning run that returns text without writing the brief', async () => {
+    const h = hubWith({
+      mailSource: () => null,
+      claudeBinary: async () => 'stub',
+      launch: () => ({
+        done: Promise.resolve({ code: 0, text: 'Done', isError: false, limits: [], attempts: [] }),
+        cancel: () => {}
+      })
+    })
+    expect(await finish(h, h.start('assistant', { slot: 'morning', scope: 'vault' }))).toMatchObject({
+      status: 'failed', reason: 'The assistant did not write a brief.'
+    })
+  })
+
+  it.each(['Sender <sender@example.invalid>  ', ' sender@example.invalid  '])('proposes a reply to the sender of %s', async (from) => {
+    const meta = { id: 'message', from, subject: 'Question', date: '', snippet: '' }
+    const propose = vi.fn(() => true)
+    const h: AgentHub = hubWith({
+      assistantScope: () => 'vault',
+      mailSource: async () => ({ account: 'mail@example.invalid', list: () => [meta], get: () => ({ ...meta, body: 'Question' }) }),
+      proposeMailDraft: propose,
+      claudeBinary: async () => 'stub',
+      launch: (spec) => {
+        const cfg = JSON.parse(readFileSync(spec.args[spec.args.indexOf('--mcp-config') + 1], 'utf8'))
+        const token = cfg.mcpServers['ai-center'].args.find((arg: string) => arg.startsWith('AI_CENTER_SESSION=')).slice('AI_CENTER_SESSION='.length)
+        spec.onArmed({ ok: true, tools: spec.role.tools.map(mcpToolName), plugins: [] })
+        const done = (async () => {
+          await h.dispatch('mail_list', {}, now, token)
+          await h.dispatch('mail_get', { id: meta.id }, now, token)
+          await expect(h.dispatch('propose_mail_draft', { id: meta.id, body: 'Reply' }, now, token)).resolves.toEqual({ proposed: true })
+          return { code: 0, text: 'Read 11 emails', isError: false, limits: [], attempts: [] }
+        })()
+        return { done, cancel: () => {} }
+      }
+    })
+    const run = await finish(h, h.start('assistant', { slot: 'afternoon', scope: 'vault' }))
+    expect(run.summary).toBe('Opened 1 email.')
+    expect(propose).toHaveBeenCalledWith(expect.objectContaining({ to: 'sender@example.invalid', subject: 'Re: Question', body: 'Reply' }))
   })
 
   it('keeps a chat run out of the full daily run history', async () => {

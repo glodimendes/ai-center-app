@@ -206,6 +206,7 @@ export function Brief({ onReviewCount, onOpenChat }: { onReviewCount: (count: nu
               initialOpen={evening && isoDate(new Date(run.startedAt)) === today} meta={`Assistant · ${reviewTime(run.startedAt)}`}>
               <Markdown text={run.wrapUp?.text ?? ''} onOpenDoc={openDoc} />
               <Button onClick={() => void act(api.saveAssistantWrapUp(run.id))}>Save wrap-up</Button>
+              <Button onClick={() => void act(api.dismissAssistantWrapUp(run.id))}>Dismiss wrap-up</Button>
             </HomeRow>)}
             {s.feed.proposals.map((proposal) => <ProposedTask key={proposal.id} proposal={proposal} result={linked.get(proposal.link ?? '')} />)}
             {suggestions.map((text) => <HomeRow key={`${today}:${text}`} kind="Inbox" title={inline(text, text)} meta={`Daily brief · ${today}`} action="Review">
