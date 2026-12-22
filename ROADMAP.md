@@ -8,7 +8,7 @@ The maintainer chose the simplest setup that runs soonest. Earlier directions ar
 
 1. **MVP of everything except project management** (coordinating coding and other AI runs): **done 2026-12-21** (branch `mvp`). The assistant runs three times a day (brief, Gmail triage, wrap-up) and answers in a chat; reply drafts are sent or saved only after the user's click; Google Calendar with AI-proposed bundles applied only after the click; notifications; vault retrieval tools on the MCP server. No mail VM. A UI rework and Home v3 came with it.
 2. **MVP stable and secured** (completed 2026-12-22). Done: the executor as a separate process with single-use, hash-bound approvals; review findings; cleanup and docs; a live red-team run on the made-up mailbox (`docs/security/redteam-2026-12.md`). `mvp` was merged into `main` after it (2026-12-22, locally; not pushed).
-3. **Project management** (harness and UI): outside tool, built in, or a staged hybrid, decided at this step from the research in the maintainer's vault.
+3. **Project management** (harness and UI): decided, a staged hybrid (maintainer's vault, `decisions/2026-12-22-pm-staging.md`). First A-lite dashboards, on branch `step3` (HTML pages in a sandbox, widgets as the fallback), then Up.computer as a module, then an own harness.
 4. **That version stable and secured.**
 5. **Full public release:** downloadable release, onboarding for others, clean history, contributor-ready.
 

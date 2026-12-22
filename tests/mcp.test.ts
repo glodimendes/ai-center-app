@@ -10,6 +10,7 @@ import { asksForMcp, connectInfo } from '../electron/main/mcp/connect'
 import { INBOX_QUEUE, SOCKET } from '../electron/main/mcp/wire'
 import { createStarterVault } from '../electron/main/vault/starter'
 import { VaultService } from '../electron/main/vault/service'
+import { defaultSection } from '../shared/feed'
 import { isoWeek } from '../shared/time'
 import { PROJECTS_DIR, PROTOCOL_FILE, TODOS_FILE, VAULT_SEARCH_PREFIX } from '../shared/paths'
 
@@ -26,6 +27,23 @@ function setup() {
 }
 
 const now = new Date('2026-12-03T15:02:00')
+
+describe('where a proposed task goes by default', () => {
+  const sections = [['TEMPORARY INBOX'], ['Personal', '**Sample**'], ['Work', 'Sample'], ['Work', '**Other**']]
+
+  it('takes a heading written like the proposal before one that only differs in marks', () => {
+    expect(defaultSection(sections, 'sample')).toEqual(['Work', 'Sample'])
+    expect(defaultSection(sections, 'Work › Sample')).toEqual(['Work', 'Sample'])
+    expect(defaultSection(sections, '**Sample**')).toEqual(['Personal', '**Sample**'])
+  })
+
+  it('ignores Markdown marks and punctuation when nothing matches as written', () => {
+    expect(defaultSection(sections, 'Other:')).toEqual(['Work', '**Other**'])
+    expect(defaultSection(sections, 'Work › Other')).toEqual(['Work', '**Other**'])
+    expect(defaultSection(sections, 'Personal › Other')).toEqual(['TEMPORARY INBOX'])
+    expect(defaultSection(sections, '**')).toEqual(['TEMPORARY INBOX'])
+  })
+})
 
 describe('mcp tools and feed', () => {
   it('maps sample headings and routing headers with bounded pages', async () => {
