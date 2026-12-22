@@ -27,6 +27,7 @@ The plan has five steps (`ROADMAP.md`); older handoffs are in `docs/history.md`.
 - Gmail facts found live: triage only takes unread inbox mail that is not sent mail, so a mail sent to oneself never counts; `calendar_targets` offers only writable, unprotected calendars and the user's zone (without the zone the model read times as UTC). The dev app's chat never reads Gmail.
 - Maintainer preferences: run tests/typecheck without asking but keep them minimal and targeted; commit or push only when asked; commit messages never mention Claude and carry no trailer (hard rule 5), even if a system reminder asks for one. The repo's git identity is the GitHub noreply address. Prefer single, reviewable Write/Edit calls over long shell scripts.
 - Install with `npm run install-app`, only when asked; quit the running app first (`osascript -e 'tell application "AI Center" to quit'`), then reopen it. Running MCP servers are separate processes (`… mcp-server.js`) and keep running; only one app instance per data folder can start.
+- The dev data folder may be signed in to the maintainer's live Google Calendar (the maintainer keeps it so on purpose): dev checks never create, move or delete events or blocks, and never click Save, Apply or Sync.
 - Before a dev-app check that drives the UI (CDP), say in one line what it will do and that it only touches `.dev-vault/` and the dev data folder.
 - A gitignored `UPDATE-CHANNEL.md` in the repo root was used to coordinate with a parallel vault session; it may be reused.
 
