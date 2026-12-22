@@ -12,7 +12,7 @@ import { TaskTree } from '@/components/TaskRow'
 import { TaskBoard } from '@/components/TaskBoard'
 import type { GroupBy } from '@/lib/taskGroups'
 import { QuickAdd } from '@/components/QuickAdd'
-import { Button, Dot, Header, MoreMenu } from '@/components/ui'
+import { Button, Dot, Header, Segmented, MoreMenu } from '@/components/ui'
 import { EstimateSuggestions } from '@/components/EstimateSuggestions'
 
 export function Tasks() {
@@ -105,13 +105,8 @@ export function Tasks() {
             </button>
           )
         })}
-        <div className="ml-auto flex rounded-lg bg-sunken p-0.5 text-[12px]">
-          {(['list', 'board'] as const).map((k) => (
-            <button key={k} onClick={() => pickLayout(k === 'list' ? 'list' : layout === 'list' ? 'status' : layout)} className={cx('px-2.5 h-6 rounded-md capitalize', (layout === 'list') === (k === 'list') ? 'bg-panel shadow-sm font-medium' : 'text-muted')}>
-              {k}
-            </button>
-          ))}
-        </div>
+        <Segmented label="Layout" className="ml-auto" value={layout === 'list' ? 'list' : 'board'} onChange={(k) => pickLayout(k === 'list' ? 'list' : layout === 'list' ? 'status' : layout)}
+          options={[{ key: 'list', label: 'List' }, { key: 'board', label: 'Board' }]} />
         {layout === 'list' ? (
           <label className="flex items-center gap-1.5 text-[12px] text-faint" title="Orders the tasks inside each heading. Headings and the file stay as they are.">
             Sort

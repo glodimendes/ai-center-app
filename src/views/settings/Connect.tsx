@@ -71,9 +71,9 @@ function Snippet({ text }: { text: string }) {
 function Block({ title, desc, children }: { title: string; desc: string; children: ReactNode }) {
   return (
     <section>
-      <h2 className="text-[17px] font-semibold">{title}</h2>
-      <p className="text-[13px] text-muted mt-1 mb-4 leading-relaxed">{desc}</p>
-      <div className="rounded-xl border border-line bg-panel shadow-sm px-[18px] py-4 @max-3xl:p-3 min-w-0">{children}</div>
+      <h2 className="px-3 text-[13px] font-semibold text-muted">{title}</h2>
+      <p className="px-3 text-[12px] text-muted mt-0.5 mb-2 leading-relaxed">{desc}</p>
+      <div className="rounded-lg bg-panel shadow-sm px-[18px] py-4 @max-3xl:p-3 min-w-0">{children}</div>
     </section>
   )
 }

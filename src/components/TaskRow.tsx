@@ -14,7 +14,7 @@ import { MoonZzz, Popover } from './ui'
 import { RepeatPicker } from './RepeatPicker'
 import { describeRepeat } from '@shared/repeat'
 
-const PRI_STYLE: Record<Priority, string> = { urgent: 'text-danger bg-danger/10', high: 'text-warn bg-warn-soft', medium: 'text-faint hidden group-hover:flex', low: 'text-faint bg-sunken' }
+const PRI_STYLE: Record<Priority, string> = { urgent: 'text-danger', high: 'text-warn', medium: 'text-faint hidden group-hover:flex', low: 'text-faint' }
 // The flag cycles upward and wraps: low → medium → high → urgent → low.
 const PRI_NEXT: Record<Priority, Priority> = { low: 'medium', medium: 'high', high: 'urgent', urgent: 'low' }
 
@@ -93,7 +93,9 @@ export function TaskRow({
   return (
     <div
       className={cx(
-        'group flex items-center gap-2 py-1.5 pr-2 rounded-md hover:bg-sunken/70',
+        'group flex items-center gap-2 py-1.5 pr-2 rounded-md hover:bg-hover',
+        // the row being edited or with a menu open is the selected one
+        (editing || pop) && 'bg-accent-soft hover:bg-accent-soft',
         task.done && 'opacity-55',
         dropPos === 'before' && 'border-t-2 border-accent',
         dropPos === 'after' && 'border-b-2 border-accent'
@@ -179,7 +181,7 @@ export function TaskRow({
       <div className="relative">
         <button
           onClick={() => setPop(pop === 'status' ? null : 'status')}
-          className={cx('flex items-center gap-1 px-1.5 h-5 rounded text-[11px] whitespace-nowrap', status === 'doing' ? 'bg-accent-soft text-accent' : status === 'canceled' ? 'bg-sunken text-muted' : 'text-faint hidden group-hover:flex')}
+          className={cx('flex items-center gap-1 px-1.5 h-5 rounded text-[11px] whitespace-nowrap', status === 'doing' ? 'text-accent' : status === 'canceled' ? 'text-muted' : 'text-faint hidden group-hover:flex')}
           title={`Status: ${STATUSES.find((x) => x.key === status)!.label}`}
         >
           <CircleDashed size={11} />
@@ -202,7 +204,7 @@ export function TaskRow({
             setEst(task.estimateMin ? String(task.estimateMin) : '')
             setPop(pop === 'est' ? null : 'est')
           }}
-          className={cx('flex items-center gap-1 px-1.5 h-5 rounded text-[11px]', task.estimateMin && !compact ? 'bg-sunken text-muted' : 'text-faint hidden group-hover:flex')}
+          className={cx('flex items-center gap-1 px-1.5 h-5 rounded text-[11px]', task.estimateMin && !compact ? 'text-muted' : 'text-faint hidden group-hover:flex')}
           title="Estimate"
         >
           <Clock size={11} />
@@ -249,7 +251,7 @@ export function TaskRow({
             onClick={() => setPop(pop === 'due' ? null : 'due')}
             className={cx(
               'flex items-center gap-1 px-1.5 h-5 rounded text-[11px] whitespace-nowrap',
-              task.due ? (overdue && !task.done ? 'bg-danger/10 text-danger' : atRisk ? 'bg-warn-soft text-warn' : 'bg-sunken text-muted') : 'text-faint hidden group-hover:flex'
+              task.due ? (overdue && !task.done ? 'text-danger' : atRisk ? 'text-warn' : 'text-muted') : 'text-faint hidden group-hover:flex'
             )}
             title={`${atRisk ? 'At risk: the plan finishes after this deadline' : 'Deadline'}${task.dueEnd ? ` ${dueText(task)}` : ''}${task.dueFromParent ? ' (from the parent task; pick a date to give this one its own)' : ''}`}
           >
@@ -303,7 +305,7 @@ export function TaskRow({
       <div className="relative">
         <button
           onClick={() => setPop(pop === 'postpone' ? null : 'postpone')}
-          className={cx('flex items-center gap-1 px-1.5 h-5 rounded text-[11px] whitespace-nowrap', postponed ? 'bg-accent/10 text-accent' : 'text-faint hidden group-hover:flex')}
+          className={cx('flex items-center gap-1 px-1.5 h-5 rounded text-[11px] whitespace-nowrap', postponed ? 'text-accent' : 'text-faint hidden group-hover:flex')}
           title={postponed ? `Postponed: not planned before ${postponed}` : 'Postpone: not planned before a date'}
         >
           <MoonZzz size={11} />
@@ -339,7 +341,7 @@ export function TaskRow({
       <div className="relative">
         <button
           onClick={() => setPop(pop === 'repeat' ? null : 'repeat')}
-          className={cx('flex items-center gap-1 px-1.5 h-5 rounded text-[11px] whitespace-nowrap', task.repeat || task.perWeek ? 'bg-sunken text-muted' : 'text-faint hidden group-hover:flex', habitMet && 'text-ok')}
+          className={cx('flex items-center gap-1 px-1.5 h-5 rounded text-[11px] whitespace-nowrap', task.repeat || task.perWeek ? 'text-muted' : 'text-faint hidden group-hover:flex', habitMet && 'text-ok')}
           title={task.perWeek ? `Habit: ${habitDone} of ${task.perWeek} sessions this week` : task.repeat ? describeRepeat(task.repeat) : 'Repeat'}
         >
           <Repeat size={11} />

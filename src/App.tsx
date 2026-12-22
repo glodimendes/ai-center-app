@@ -39,7 +39,7 @@ function TodayIcon({ size = 15 }: LucideProps) {
   )
 }
 
-/** Sidebar order. Groups are drawn as a labelled section (a plain divider in the icon rail); group 0 (Home) has no label. ⌘ shortcuts follow the order. */
+/** Sidebar order. Groups are drawn as a labelled section (extra space in the icon rail); group 0 (Home) has no label. ⌘ shortcuts follow the order. */
 const GROUPS = ['', 'Organize', 'Insights']
 const NAV: { view: View; label: string; icon: (p: LucideProps) => React.ReactNode; key: string; group: number }[] = [
   { view: 'brief', label: 'Home', icon: House, key: '1', group: 0 },
@@ -52,6 +52,13 @@ const NAV: { view: View; label: string; icon: (p: LucideProps) => React.ReactNod
 ]
 
 const RAIL_KEY = 'sidebar'
+/** A source-list row: green icon, filled green with white text when selected. */
+const navRow = (on: boolean, rail: boolean) => cx(
+  'group relative w-full flex items-center gap-2.5 h-[30px] rounded-md text-left shrink-0',
+  rail ? 'justify-center px-0' : 'px-2.5',
+  on ? 'bg-accent-btn text-white' : 'text-ink hover:bg-hover [&>svg]:text-accent'
+)
+
 /** Below this window width the sidebar shrinks to icons unless the user expanded it. */
 const RAIL_BELOW = 900
 
@@ -191,23 +198,19 @@ export function App() {
         <nav className="px-2 flex flex-col gap-0.5">
           {NAV.map(({ view: v, label, icon: Icon, key, group }, idx) => {
             const count = v === 'brief' ? reviewCount : v === 'inbox' && inboxCount > 0 ? inboxCount : v === 'alerts' && alerts.length > 0 ? alerts.length : 0
-            const countClass = v === 'alerts' ? (urgent ? 'text-danger' : 'text-warn') : 'text-faint'
+            const countClass = view === v ? 'text-white' : v === 'alerts' && urgent ? 'text-danger' : 'text-muted'
             return (
               <Fragment key={v}>
               {idx > 0 && NAV[idx - 1].group !== group &&
                 (rail ? (
-                  <div className="my-1.5 mx-2 border-t border-line/60" />
+                  <div className="h-2.5 shrink-0" />
                 ) : (
-                  <div className={cx('px-2.5 pb-0.5 text-[11px] font-semibold uppercase tracking-wide text-faint', group === 1 ? 'mt-3 pt-3 border-t border-line/60' : 'mt-3')}>{GROUPS[group]}</div>
+                  <div className="px-2.5 pt-3.5 pb-1 text-[11px] font-semibold text-muted">{GROUPS[group]}</div>
                 ))}
               <button
                 onClick={() => go(v)}
                 title={rail ? `${label}${count ? ` (${count})` : ''} · ⌘${key}` : undefined}
-                className={cx(
-                  'group relative flex items-center gap-2.5 h-[30px] rounded-md text-left',
-                  rail ? 'justify-center px-0' : 'px-2.5',
-                  view === v ? 'bg-panel text-ink font-semibold ring-1 ring-inset ring-line shadow-xs [&>svg]:text-accent' : 'text-muted hover:bg-hover hover:text-ink'
-                )}
+                className={navRow(view === v, rail)}
               >
                 <Icon size={15} />
                 {rail ? (
@@ -216,7 +219,7 @@ export function App() {
                   <>
                     <span className="flex-1 truncate">{label}</span>
                     {count > 0 && <span className={cx('text-[11px]', countClass)}>{count}</span>}
-                    <span className="text-[10px] text-faint opacity-0 group-hover:opacity-100">⌘{key}</span>
+                    <span className={cx('text-[10px] opacity-0 group-hover:opacity-100', view === v ? 'text-white' : 'text-muted')}>⌘{key}</span>
                   </>
                 )}
               </button>
@@ -224,45 +227,23 @@ export function App() {
             )
           })}
         </nav>
-        <div className="px-2 mt-4">
-          <button
-            onClick={() => setContextOpen(true)}
-            className={cx(
-              'w-full flex items-center gap-2 py-2 rounded-md border border-dashed border-line text-[12.5px] text-muted hover:text-ink hover:border-accent hover:bg-panel',
-              rail ? 'justify-center px-0' : 'px-2.5'
-            )}
-            title="Tell the AI what changed (⌘U)"
-          >
-            <Wand2 size={14} className="text-accent shrink-0" />
-            {!rail && (
-              <>
-                <span className="flex-1 text-left truncate">Update context</span>
-                <span className="text-[10px] text-faint">⌘U</span>
-              </>
-            )}
+        <div className="flex-1 min-h-4" />
+        <div className="px-2 pb-3 flex flex-col gap-0.5">
+          <button onClick={() => setContextOpen(true)} className={navRow(false, rail)} title="Tell the AI what changed (⌘U)">
+            <Wand2 size={15} />
+            {!rail && <><span className="flex-1 truncate">Update context</span><span className="text-[10px] text-muted">⌘U</span></>}
           </button>
-        </div>
-        <div className="flex-1" />
-        <div className="px-2 pb-3">
-          <button onClick={openChat} aria-haspopup="dialog" title="Ask assistant · ⌘J"
-            className={cx('w-full flex items-center gap-2.5 h-[30px] rounded-md text-muted hover:bg-hover hover:text-ink', rail ? 'justify-center' : 'px-2.5')}>
+          <button onClick={openChat} aria-haspopup="dialog" title="Ask assistant · ⌘J" className={navRow(false, rail)}>
             <MessageSquare size={15} />
-            {!rail && <><span className="flex-1 text-left">Ask assistant</span><span className="text-[10px] text-faint">⌘J</span></>}
+            {!rail && <><span className="flex-1 truncate">Ask assistant</span><span className="text-[10px] text-muted">⌘J</span></>}
           </button>
-          <button
-            onClick={() => go('settings')}
-            title={rail ? 'Settings · ⌘,' : undefined}
-            className={cx(
-              'w-full flex items-center gap-2.5 h-[30px] rounded-md',
-              rail ? 'justify-center' : 'px-2.5',
-              view === 'settings' ? 'bg-panel shadow-sm' : 'text-muted hover:text-ink'
-            )}
-          >
-            <Cog size={15} /> {!rail && 'Settings'}
-            {setupIncomplete && <span title="Setup incomplete" aria-label="Setup incomplete" className="size-1.5 rounded-full bg-accent" />}
+          <button onClick={() => go('settings')} title={rail ? 'Settings · ⌘,' : undefined} className={navRow(view === 'settings', rail)}>
+            <Cog size={15} />
+            {!rail && <span className="truncate">Settings</span>}
+            {setupIncomplete && <span title="Setup incomplete" aria-label="Setup incomplete" className={cx('size-1.5 rounded-full', view === 'settings' ? 'bg-white' : 'bg-accent')} />}
           </button>
           {!rail && (
-            <div className="px-2.5 pt-2 text-[11px] text-faint leading-snug">
+            <div className="px-2.5 pt-2 text-[11px] text-muted leading-snug">
               <div className="truncate" title={state.vault.vaultPath}>
                 {state.vault.vaultPath.includes('.dev-vault') ? 'Dev vault (copy)' : 'AI Center vault'}
               </div>

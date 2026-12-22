@@ -20,7 +20,7 @@ import { PlanPanel } from '@/components/PlanPanel'
 import { SyncDialog } from '@/components/SyncDialog'
 import { Shutdown } from '@/components/Shutdown'
 import { NewSlot, type SlotDraft } from '@/components/NewSlot'
-import { Button, Header, MoreMenu, useEscape } from '@/components/ui'
+import { Button, Header, Segmented, MoreMenu, useEscape } from '@/components/ui'
 
 export function Calendar({ chatBundles }: { chatBundles?: import('@shared/calendar-bundles').CalendarBundle[] }) {
   const { state, day, setDay, calMode, setCalMode, openCalendar, selectedBlockId, selectBlock, go, planOpen, setPlanOpen } = useStore()
@@ -129,9 +129,9 @@ export function Calendar({ chatBundles }: { chatBundles?: import('@shared/calend
         : undefined
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col">
+    <div className="on-window flex-1 min-h-0 flex flex-col">
       <Header title={rangeTitle(calMode, day)} sub={sub}>
-        <Button kind={paneOpen ? 'default' : 'ghost'} onClick={() => setPaneOpen(!paneOpen)} className="@4xl:hidden" title="Show calendars">
+        <Button kind="ghost" onClick={() => setPaneOpen(!paneOpen)} className={cx('@4xl:hidden', paneOpen && 'bg-sunken')} title="Show calendars">
           <PanelLeft size={14} />
         </Button>
         <span className="hidden @4xl:flex">
@@ -151,14 +151,8 @@ export function Calendar({ chatBundles }: { chatBundles?: import('@shared/calend
         <Button kind="ghost" onClick={() => move(1)} title="Next (j)">
           <ChevronRight size={14} />
         </Button>
-        <div className="flex rounded-md border border-line bg-sunken p-0.5 text-[12px] @max-5xl:hidden">
-          {MODES.map((m) => (
-            <button key={m.key} onClick={() => setCalMode(m.key)} title={`${m.label} (${m.hotkey})`} className={cx('px-2 h-[22px] rounded-md whitespace-nowrap', calMode === m.key ? 'bg-panel text-ink shadow-xs' : 'text-muted hover:bg-hover')}>
-              {m.label}
-            </button>
-          ))}
-        </div>
-        <select value={calMode} onChange={(e) => setCalMode(e.target.value as CalMode)} className="@5xl:hidden h-7 rounded-md border border-line bg-panel text-[12px]">
+        <Segmented label="Calendar view" className="@max-5xl:hidden" value={calMode} onChange={setCalMode} options={MODES.map((m) => ({ key: m.key, label: m.label, title: `${m.label} (${m.hotkey})` }))} />
+        <select value={calMode} onChange={(e) => setCalMode(e.target.value as CalMode)} className="@5xl:hidden h-7 rounded-md bg-sunken px-1 text-[12px]">
           {MODES.map((m) => (
             <option key={m.key} value={m.key}>
               {m.label}

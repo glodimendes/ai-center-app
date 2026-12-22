@@ -1,3 +1,4 @@
+import { inset } from '@/components/ui'
 import { homeFocus, homeEvents, homeReviewCount, HEADING, STARTS_POINT } from '@/lib/homeReview'
 import { isOverdue } from '@shared/deadline'
 import { useEffect, useRef, useState } from 'react'
@@ -25,7 +26,7 @@ import { CalendarBundles } from '@/components/CalendarBundles'
 import { MailDrafts } from '@/components/MailDrafts'
 import { useNow } from '@/components/Timer'
 
-const panel = 'rounded-xl border border-line bg-panel px-4 py-3 shadow-sm text-[13px]'
+const panel = `${inset} px-4 py-3 text-[13px]`
 const groupTitle = 'text-xs font-semibold text-muted uppercase tracking-wide'
 
 export function Brief({ onReviewCount, onOpenChat }: { onReviewCount: (count: number) => void; onOpenChat: () => void }) {

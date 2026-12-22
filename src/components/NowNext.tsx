@@ -53,7 +53,7 @@ export function NowNext() {
     : 0
 
   return (
-    <section className="rounded-xl border border-line bg-panel shadow-sm px-[18px] py-4 flex flex-wrap items-center gap-4">
+    <section className="rounded-lg bg-panel shadow-sm px-[18px] py-4 flex flex-wrap items-center gap-4">
       <button onClick={() => openCalendar(today, 'day')} className="flex-1 min-w-48 text-left grid grid-cols-2 divide-x divide-line">
         <span className="min-w-0 pr-4">
           <span className="block text-[11px] font-semibold uppercase tracking-wide text-faint">

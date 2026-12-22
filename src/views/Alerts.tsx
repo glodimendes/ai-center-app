@@ -109,7 +109,7 @@ export function Alerts() {
                   <span className="text-[12px] text-faint">{list.length}</span>
                 </button>
                 {!closed && <p className="text-[12px] text-muted mt-0.5 mb-2 pl-[22px]">{g.hint}</p>}
-                {!closed && <div className="mt-2 rounded-xl border border-line bg-panel shadow-sm divide-y divide-line/50">
+                {!closed && <div className="mt-2 rounded-lg bg-panel shadow-sm divide-y divide-line">
                   {list.map((item, i) =>
                     item.task ? (
                       <div key={item.task.id} className="px-2 py-2">

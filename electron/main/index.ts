@@ -48,7 +48,7 @@ function createMain() {
     titleBarStyle: 'hiddenInset',
     // Pinned so the collapsed sidebar (84 px in App.tsx) has the same 12 px on both sides of the three buttons (60 px, measured).
     trafficLightPosition: { x: 12, y: 20 },
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0e0f13' : '#fafafa',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1e20' : '#f5f5f7',
     webPreferences: webPreferences()
   })
   load(main)

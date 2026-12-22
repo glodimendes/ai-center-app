@@ -27,10 +27,11 @@ export function Button({
       disabled={disabled}
       title={title ?? label}
       aria-label={label ?? title}
+      data-kind={kind}
       className={cx(
         'inline-flex shrink-0 items-center gap-1.5 px-2.5 h-7 rounded-md whitespace-nowrap text-[12.5px] font-medium transition-colors disabled:opacity-40',
         kind === 'primary' && 'bg-accent-btn text-white shadow-accent hover:brightness-106',
-        kind === 'default' && 'bg-panel border border-line shadow-xs hover:bg-hover',
+        kind === 'default' && 'bg-panel shadow-xs hover:bg-hover in-[.toolbar]:bg-transparent in-[.toolbar]:shadow-none in-[.toolbar]:text-muted in-[.toolbar]:hover:bg-hover in-[.toolbar]:hover:text-ink',
         kind === 'ghost' && 'text-muted hover:text-ink hover:bg-hover',
         kind === 'danger' && 'text-danger hover:bg-danger-soft',
         className
@@ -42,17 +43,41 @@ export function Button({
   )
 }
 
+/** The window toolbar: one per view. Buttons in it are borderless grey (see Button). */
 export function Header({ title, children, sub }: { title: ReactNode; sub?: ReactNode; children?: ReactNode }) {
   return (
-    <header className="drag-region h-14 shrink-0 flex items-center gap-3 px-7 @max-3xl:px-4 border-b border-line/50">
-      <div className="min-w-0 flex-1">
-        <h1 className="text-[20px] font-[650] tracking-tight leading-tight truncate">{title}</h1>
-        {sub && <div className="text-[12.5px] text-muted leading-tight truncate @max-2xl:hidden">{sub}</div>}
+    <header className="drag-region h-[52px] shrink-0 flex items-center gap-3 pl-[18px] pr-3.5 border-b border-line bg-window">
+      <div className="min-w-0 flex-1 flex items-baseline gap-2">
+        <h1 className="min-w-0 truncate text-[15px] font-bold leading-tight">{title}</h1>
+        {sub && <div className="min-w-0 shrink-[9999] truncate text-[12px] text-faint @max-2xl:hidden">{sub}</div>}
       </div>
-      <div className="no-drag flex shrink-0 items-center gap-2 @max-3xl:gap-1">{children}</div>
+      <div className="toolbar no-drag flex shrink-0 items-center gap-2 @max-3xl:gap-1">{children}</div>
     </header>
   )
 }
+
+/** A segmented control for switching between views of the same thing. */
+export function Segmented<T extends string>({ options, value, onChange, label, className }: {
+  options: { key: T; label: ReactNode; title?: string }[]
+  value: T
+  onChange: (key: T) => void
+  label: string
+  className?: string
+}) {
+  return (
+    <div role="group" aria-label={label} className={cx('inline-flex shrink-0 rounded-[7px] bg-sunken p-0.5', className)}>
+      {options.map((o) => (
+        <button key={o.key} type="button" aria-pressed={value === o.key} title={o.title} onClick={() => onChange(o.key)}
+          className={cx('h-[22px] rounded-[5px] px-2.5 text-[12px] whitespace-nowrap text-ink', value === o.key ? 'bg-seg shadow-xs' : 'hover:bg-hover')}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** A white inset group on the grey window; rows inside are split by hairlines (add `divide-y divide-line`). */
+export const inset = 'rounded-lg bg-panel shadow-sm'
 
 const escapeStack: { current: () => void }[] = []
 let escapeListening = false
@@ -82,8 +107,8 @@ export function useEscape(onEscape: () => void, active = true) {
 export function Modal({ children, onClose, width = 'max-w-[560px]' }: { children: ReactNode; onClose: () => void; width?: string }) {
   useEscape(onClose)
   return (
-    <div data-modal className="fixed inset-0 z-40 bg-black/30 dark:bg-black/55 backdrop-blur-[2px] flex items-start justify-center p-4 pt-[min(12vh,6rem)]" onMouseDown={onClose}>
-      <div className={cx('w-full max-h-full overflow-y-auto bg-raised rounded-xl shadow-pop surface-enter border border-line', width)} onMouseDown={(e) => e.stopPropagation()}>
+    <div data-modal className="fixed inset-0 z-40 bg-black/25 dark:bg-black/55 flex items-start justify-center p-4 pt-[min(12vh,6rem)]" onMouseDown={onClose}>
+      <div className={cx('w-full max-h-full overflow-y-auto bg-raised rounded-xl shadow-pop surface-enter', width)} onMouseDown={(e) => e.stopPropagation()}>
         {children}
       </div>
     </div>
@@ -137,7 +162,7 @@ export function Popover({ children, onClose, className, align = 'left' }: { chil
     <>
       <span ref={anchor} hidden />
       {createPortal(
-        <div ref={ref} data-popover style={pos} className={cx('fixed z-50 overflow-y-auto bg-raised border border-line rounded-lg shadow-pop surface-enter p-2 max-w-[calc(100vw-16px)]', className)}>
+        <div ref={ref} data-popover style={pos} className={cx('fixed z-50 overflow-y-auto bg-raised rounded-lg shadow-pop surface-enter p-2 max-w-[calc(100vw-16px)]', className)}>
           {children}
         </div>,
         document.body

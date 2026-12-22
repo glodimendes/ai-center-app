@@ -14,7 +14,7 @@ export function MailSettings() {
   const lastTriage = s.agents.find((run) => run.gmail)
   const save = () => act(api.saveSettings({ gmailClientId: clientId.trim(), gmailClientSecret: secret.trim(), gmailQuery: query.trim() }))
   return (
-    <section className="rounded-xl border border-line bg-panel shadow-sm px-[18px] py-4 max-w-2xl">
+    <section className="rounded-lg bg-panel shadow-sm px-[18px] py-4 max-w-2xl">
       <h2 className="text-[14px] font-semibold">Mail</h2>
       <p className="text-[12.5px] text-muted mt-1">
         Mail triage only reads: the app fetches at most 10 unread mails before a run (sender, subject, date and the first 2,000 characters). Assistant chat reads mail the same way when your question needs it. The AI can draft a reply or propose a calendar change, but it cannot send or write. AI Center sends the reply, saves it as a Gmail draft or changes the calendar only after you click to approve that exact action. It never labels or deletes mail.

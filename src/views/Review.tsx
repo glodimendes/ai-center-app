@@ -105,7 +105,7 @@ export function Review() {
 
 function Stat({ label, value, tone, note }: { label: string; value: string; tone?: 'ok' | 'warn'; note?: string }) {
   return (
-    <div className="rounded-xl border border-line/60 bg-panel px-4 py-3.5 min-w-0">
+    <div className="rounded-lg bg-panel shadow-sm px-4 py-3.5 min-w-0">
       <div className="text-[11px] text-muted truncate" title={label}>{label}</div>
       <div className={cx('text-[20px] font-semibold mt-0.5 truncate', tone === 'ok' && 'text-ok', tone === 'warn' && 'text-warn')}>{value}</div>
       {note && <div className="text-[11px] text-faint truncate">{note}</div>}

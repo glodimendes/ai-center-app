@@ -25,7 +25,7 @@ export function Docs() {
   const pinned = PINNED.map((p) => docs.find((d) => d.path === p)).filter((d): d is DocInfo => Boolean(d))
 
   return (
-    <div className="flex-1 min-h-0 flex">
+    <div className="on-window flex-1 min-h-0 flex">
       <aside className="w-64 @max-4xl:w-48 shrink-0 border-r border-line bg-panel-side flex flex-col min-h-0">
         <div className="drag-region h-14 shrink-0 flex items-end px-3 pb-2">
           <input

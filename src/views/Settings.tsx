@@ -9,7 +9,7 @@ import type { Preferences, Weekday } from '@shared/types'
 import { PREFERENCES_FILE, TODOS_FILE } from '@shared/paths'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
-import { Button, Header } from '@/components/ui'
+import { Button, Header, Segmented } from '@/components/ui'
 import { HeadingMap } from './settings/HeadingMap'
 import { AreaSettings, DurationInput, input } from './settings/AreaSettings'
 import { StrategySettings } from './settings/StrategySettings'
@@ -103,18 +103,8 @@ export function Settings() {
           {page === 'general' && (
             <>
             <Card title="Appearance">
-              <div role="group" aria-label="Appearance" className="inline-flex rounded-md border border-line bg-sunken p-0.5">
-                {APPEARANCES.map((appearance) => {
-                  const active = appearanceOf(s.settings.appearance) === appearance
-                  return (
-                    <button key={appearance} type="button" aria-pressed={active}
-                      className={`rounded-md px-3 py-1 text-[12px] capitalize ${active ? 'bg-panel text-ink shadow-xs' : 'text-muted hover:bg-hover'}`}
-                      onClick={() => act(api.saveSettings({ appearance }))}>
-                      {appearance}
-                    </button>
-                  )
-                })}
-              </div>
+              <Segmented label="Appearance" value={appearanceOf(s.settings.appearance)} onChange={(appearance) => act(api.saveSettings({ appearance }))}
+                options={APPEARANCES.map((a) => ({ key: a, label: a[0].toUpperCase() + a.slice(1) }))} />
             </Card>
             <Card title="Vault" desc="Where tasks, docs and logs are read from and written to.">
               <div className="flex items-center gap-2">
@@ -394,9 +384,9 @@ export function Settings() {
 function Card({ title, desc, children }: { title: string; desc?: string; children: ReactNode }) {
   return (
     <section>
-      <h2 className="text-[17px] font-semibold">{title}</h2>
-      {desc && <p className="text-[13px] text-muted mt-1 mb-4 leading-relaxed">{desc}</p>}
-      <div className="rounded-xl border border-line bg-panel shadow-sm px-[18px] py-4 @max-3xl:p-3 min-w-0">{children}</div>
+      <h2 className="px-3 text-[13px] font-semibold text-muted">{title}</h2>
+      {desc && <p className="px-3 text-[12px] text-muted mt-0.5 leading-relaxed">{desc}</p>}
+      <div className="mt-2 rounded-lg bg-panel shadow-sm px-[18px] py-4 @max-3xl:p-3 min-w-0">{children}</div>
     </section>
   )
 }

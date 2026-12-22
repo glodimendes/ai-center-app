@@ -56,7 +56,7 @@ function Group({ title, sub, count, tone, children }: { title: string; sub?: str
         {sub && <span className="text-[11.5px] text-faint">{sub}</span>}
         <span className="text-[11.5px] text-faint">{count}</span>
       </div>
-      <div className="rounded-xl border border-line/60 bg-panel divide-y divide-line/40 overflow-hidden">{children}</div>
+      <div className="rounded-lg bg-panel shadow-sm divide-y divide-line overflow-hidden">{children}</div>
     </section>
   )
 }
@@ -99,7 +99,7 @@ function Row({ task, today }: { task: Task; today: string }) {
             />
           </label>
         </span>
-        <span className={cx('text-[11.5px] whitespace-nowrap px-2 h-5 rounded-full grid place-items-center', late ? 'bg-danger/10 text-danger' : 'text-faint')} title={`Due ${dueText(task)}`}>
+        <span className={cx('text-[11.5px] whitespace-nowrap', late ? 'text-danger' : 'text-faint')} title={`Due ${dueText(task)}`}>
           {!late ? endClock(task) : n ? `${lateLabel(n)} · ${fmtDay(dueDay(task))}` : `ended ${endClock(task)}`}
         </span>
       </div>
