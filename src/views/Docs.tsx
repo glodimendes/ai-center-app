@@ -6,7 +6,7 @@ import { useStore } from '@/store/app'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { cx } from '@/lib/util'
 import { DocEditor } from '@/components/DocEditor'
-import { Empty } from '@/components/ui'
+import { Empty, Header } from '@/components/ui'
 
 const PINNED = [PRIORITIES_FILE, GOALS_FILE, ABOUT_ME_FILE]
 
@@ -25,26 +25,28 @@ export function Docs() {
   const pinned = PINNED.map((p) => docs.find((d) => d.path === p)).filter((d): d is DocInfo => Boolean(d))
 
   return (
-    <div className="on-window flex-1 min-h-0 flex">
-      <aside className="w-64 @max-4xl:w-48 shrink-0 border-r border-line bg-panel-side flex flex-col min-h-0">
-        <div className="drag-region h-14 shrink-0 flex items-end px-3 pb-2">
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Find a doc…"
-            className="no-drag w-full h-8 px-3 rounded-lg bg-sunken text-[12.5px] outline-none placeholder:text-faint"
-          />
+    <div className="on-window flex-1 min-h-0 flex flex-col">
+      <Header title="Docs" sub={docs.find((d) => d.path === docPath)?.title}>
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Find a doc…"
+          aria-label="Find a doc"
+          className="w-56 @max-3xl:w-40 h-7 px-2.5 rounded-md bg-sunken text-[12.5px] outline-none placeholder:text-faint"
+        />
+      </Header>
+      <div className="flex-1 min-h-0 flex">
+        <aside className="w-64 @max-4xl:w-48 shrink-0 border-r border-line bg-panel-side flex flex-col min-h-0">
+          <div className="flex-1 overflow-y-auto px-2 pt-1 pb-4">
+            {!query && pinned.length > 0 && <Group title="Quick access" docs={pinned} active={docPath} onOpen={openDoc} />}
+            {[...groups].map(([g, list]) => (
+              <Group key={g} title={g} docs={list} active={docPath} onOpen={openDoc} collapsible forceOpen={Boolean(query)} />
+            ))}
+          </div>
+        </aside>
+        <div className="flex-1 min-w-0 flex flex-col bg-panel">
+          {docPath ? <DocEditor key={docPath} path={docPath} /> : <Empty>Pick a document to edit: your priorities, profile, projects or context.</Empty>}
         </div>
-        <div className="flex-1 overflow-y-auto px-2 pb-4">
-          {!query && pinned.length > 0 && <Group title="Quick access" docs={pinned} active={docPath} onOpen={openDoc} />}
-          {[...groups].map(([g, list]) => (
-            <Group key={g} title={g} docs={list} active={docPath} onOpen={openDoc} collapsible forceOpen={Boolean(query)} />
-          ))}
-        </div>
-      </aside>
-      <div className="flex-1 min-w-0 flex flex-col bg-panel">
-        <div className="drag-region h-5 shrink-0" />
-        {docPath ? <DocEditor key={docPath} path={docPath} /> : <Empty>Pick a document to edit: your priorities, profile, projects or context.</Empty>}
       </div>
     </div>
   )

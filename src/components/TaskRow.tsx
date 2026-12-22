@@ -376,7 +376,7 @@ export function TaskRow({
 
       <button
         onClick={() => patch({ timing: ownTiming === undefined ? (task.timing === 'spread' ? 'asap' : 'spread') : ownTiming === 'spread' ? 'asap' : null })}
-        className={cx('h-5 px-1 rounded flex items-center gap-0.5 text-[10.5px]', ownTiming ? 'text-accent bg-accent-soft' : task.timing ? 'text-accent/70' : 'text-faint hidden group-hover:flex')}
+        className={cx('h-5 px-1 rounded flex items-center gap-0.5 text-[10.5px]', ownTiming ? 'text-accent font-medium' : task.timing ? 'text-accent/70' : 'text-faint hidden group-hover:flex')}
         title={
           task.timingFromParent
             ? `${task.timing === 'spread' ? 'Spread' : 'As soon as possible'}, from the parent task (click: ${task.timing === 'spread' ? 'as soon as possible' : 'spread'} for this one)`
