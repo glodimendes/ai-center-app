@@ -1,3 +1,5 @@
+import type { AreaHue } from '@shared/areaHue'
+import { areaVars, calendarVars } from '@/lib/areaColor'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { addDays, fmtHM, localISO, minutesOfDay, parseDate } from '@shared/time'
 import { aheadOf, cityOf, clockIn, currentZone, instantIn, sameZone, zoneColumns, zoneOn } from '@shared/zones'
@@ -13,6 +15,8 @@ export interface GridItem {
   title: string
   subtitle?: ReactNode
   color: string
+  hue?: AreaHue
+  calendarEvent?: boolean
   /** 'solid' = planner block, 'outline' = calendar event, 'dashed' = proposed/unsynced, 'record' = time logged in the app only. */
   look: 'solid' | 'outline' | 'dashed' | 'record'
   draggable?: boolean
@@ -250,7 +254,7 @@ export function TimeGrid({ days, items, allDay = [], flags, startHour = 0, endHo
                   {allDay
                     .filter((a) => a.day === d)
                     .map((a, i) => (
-                      <div key={i} className="shrink-0 truncate text-[11px] px-1.5 rounded" style={{ background: a.color + '22', color: a.color }}>
+                      <div key={i} className="shrink-0 truncate text-[11px] px-1.5 rounded" style={{ ...calendarVars(a.color), background: 'var(--a-soft)', color: 'var(--a-ink)' }}>
                         {a.title}
                       </div>
                     ))}
@@ -371,9 +375,11 @@ export function TimeGrid({ days, items, allDay = [], flags, startHour = 0, endHo
                           left: `calc(${p.col * width}% + 2px)`,
                           width: `calc(${width}% - 4px)`,
                           transform: dragging && drag.dDay ? `translateX(${drag.dDay * 100 * p.cols}%)` : undefined,
-                          background: p.look === 'outline' || p.look === 'record' ? undefined : p.color + (p.look === 'dashed' ? '1a' : '2e'),
-                          borderColor: p.color + (p.look === 'solid' ? '66' : p.look === 'record' ? '4d' : '99'),
-                          borderLeft: `3px solid ${p.color}`
+                          ...(p.calendarEvent ? calendarVars(p.color) : areaVars(p.hue)),
+                          background: p.look === 'record' ? undefined : 'var(--a-soft)',
+                          color: 'var(--a-ink)',
+                          borderColor: 'color-mix(in srgb, var(--a) 28%, var(--color-panel))',
+                          borderLeft: p.calendarEvent ? undefined : '3px solid var(--a)'
                         }}
                       >
                         <div className="flex items-start gap-1">

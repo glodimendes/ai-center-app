@@ -1,3 +1,4 @@
+import { areaVars, calendarVars } from '@/lib/areaColor'
 import { isoDate, parseDate } from '@shared/time'
 import type { Task } from '@shared/types'
 import { cx } from '@/lib/util'
@@ -45,7 +46,7 @@ export function Agenda({ days, items, allDay, flags, selectedId, onSelect, onOpe
             ))}
             {r.timed.map((i) => (
               <button key={i.id} onClick={() => onSelect(i.id)} className={cx('flex items-center gap-3 px-2 py-0.5 rounded text-left text-[12.5px]', selectedId === i.id ? 'bg-accent-soft' : 'hover:bg-sunken')}>
-                <span className="w-2 h-2 rounded-full shrink-0" style={{ background: i.color }} />
+                <span className="w-2 h-2 rounded-full shrink-0" style={{ ...(i.calendarEvent ? calendarVars(i.color) : areaVars(i.hue)), background: 'var(--a)' }} />
                 <span className="w-24 shrink-0 text-muted tabular-nums">
                   {i.start.slice(11, 16)}–{i.end.slice(11, 16)}
                 </span>

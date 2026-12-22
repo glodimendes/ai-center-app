@@ -1,3 +1,4 @@
+import { areaVars, calendarVars } from '@/lib/areaColor'
 import { isoDate, parseDate } from '@shared/time'
 import type { Task } from '@shared/types'
 import { cx } from '@/lib/util'
@@ -56,7 +57,7 @@ export function MonthGrid({ days, month, items, allDay, flags, selectedId, onSel
                 </button>
               </div>
               {wholeShown.map((a, i) => (
-                <div key={i} className="truncate text-[11px] px-1.5 rounded" style={{ background: a.color + '22', color: a.color }} title={a.title}>
+                <div key={i} className="truncate text-[11px] px-1.5 rounded" style={{ ...calendarVars(a.color), background: 'var(--a-soft)', color: 'var(--a-ink)' }} title={a.title}>
                   {a.title}
                 </div>
               ))}
@@ -68,10 +69,10 @@ export function MonthGrid({ days, month, items, allDay, flags, selectedId, onSel
                   key={i.id}
                   onClick={(e) => (e.stopPropagation(), onSelect(i.id))}
                   className={cx('w-full flex items-center gap-1 px-1 rounded text-[11px] text-left', selectedId === i.id ? 'bg-accent-soft ring-1 ring-accent' : 'hover:bg-sunken')}
-                  style={i.look === 'solid' ? { background: i.color + '2e' } : undefined}
+                  style={{ ...(i.calendarEvent ? calendarVars(i.color) : areaVars(i.hue)), background: 'var(--a-soft)', color: 'var(--a-ink)' }}
                   title={`${i.start.slice(11, 16)} ${i.title}`}
                 >
-                  <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: i.color }} />
+                  <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: 'var(--a)' }} />
                   <span className="text-muted tabular-nums @max-4xl:hidden">{i.start.slice(11, 16)}</span>
                   <span className={cx('truncate', i.done && 'line-through text-muted')}>{i.title}</span>
                 </button>

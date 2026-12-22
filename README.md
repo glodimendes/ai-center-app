@@ -111,3 +111,5 @@ Issues and ideas are welcome. Before changing anything, read [CONTRIBUTING.md](C
 ## License
 
 [MIT](LICENSE). Contributions are accepted under the same license.
+
+`npm run build:icon` packages the light Root tile. The current single-ICNS build has no automatic dark icon variant.

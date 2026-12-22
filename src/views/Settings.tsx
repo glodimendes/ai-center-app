@@ -1,3 +1,4 @@
+import { APPEARANCES, appearanceOf } from '@shared/appearance'
 import { Bell } from 'lucide-react'
 import { NotificationSettings } from './settings/Notifications'
 import { ASSISTANT_SLOTS, assistantSettings } from '@shared/schedule'
@@ -101,6 +102,20 @@ export function Settings() {
           )}
           {page === 'general' && (
             <>
+            <Card title="Appearance">
+              <div role="group" aria-label="Appearance" className="inline-flex rounded-md border border-line bg-sunken p-0.5">
+                {APPEARANCES.map((appearance) => {
+                  const active = appearanceOf(s.settings.appearance) === appearance
+                  return (
+                    <button key={appearance} type="button" aria-pressed={active}
+                      className={`rounded-md px-3 py-1 text-[12px] capitalize ${active ? 'bg-panel text-ink shadow-xs' : 'text-muted hover:bg-hover'}`}
+                      onClick={() => act(api.saveSettings({ appearance }))}>
+                      {appearance}
+                    </button>
+                  )
+                })}
+              </div>
+            </Card>
             <Card title="Vault" desc="Where tasks, docs and logs are read from and written to.">
               <div className="flex items-center gap-2">
                 <code className="flex-1 text-[12px] bg-sunken px-2 py-1.5 rounded-md truncate">{s.vault.vaultPath}</code>

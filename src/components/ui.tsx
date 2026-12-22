@@ -28,7 +28,7 @@ export function Button({
       title={title ?? label}
       className={cx(
         'inline-flex shrink-0 items-center gap-1.5 px-2.5 h-7 rounded-md whitespace-nowrap text-[12.5px] font-medium transition-colors disabled:opacity-40',
-        kind === 'primary' && 'bg-accent text-white hover:opacity-90',
+        kind === 'primary' && 'bg-accent-btn text-white shadow-accent hover:brightness-106',
         kind === 'default' && 'bg-panel border border-line hover:bg-sunken',
         kind === 'ghost' && 'text-muted hover:text-ink hover:bg-sunken',
         kind === 'danger' && 'text-danger hover:bg-danger/10',

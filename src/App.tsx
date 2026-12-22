@@ -1,8 +1,9 @@
 import { Fragment, useEffect, useState } from 'react'
-import { AlertTriangle, Bell, BookOpen, House, PanelLeftClose, PanelLeftOpen, FileText, Inbox, ListChecks, Settings as Cog, Sparkles, TrendingUp, Wand2, type LucideProps } from 'lucide-react'
+import { AlertTriangle, Bell, BookOpen, House, PanelLeftClose, PanelLeftOpen, FileText, Inbox, ListChecks, Settings as Cog, TrendingUp, Wand2, type LucideProps } from 'lucide-react'
 import { api } from '@/lib/api'
 import { bootstrap, useStore, type View } from '@/store/app'
 import { cx } from '@/lib/util'
+import { RootLogo } from '@/components/RootLogo'
 import { Toasts } from '@/components/Toasts'
 import { CommandPalette } from '@/components/CommandPalette'
 import { ContextUpdate } from '@/components/ContextUpdate'
@@ -148,7 +149,7 @@ export function App() {
             </button>
           ) : (
             <>
-              <Sparkles size={15} className="text-accent shrink-0" /> <span className="flex-1 truncate">AI Center</span>
+              <RootLogo /> <span className="flex-1 truncate">AI Center</span>
               <button onClick={toggleRail} className="text-faint hover:text-ink" title="Collapse the sidebar">
                 <PanelLeftClose size={14} />
               </button>

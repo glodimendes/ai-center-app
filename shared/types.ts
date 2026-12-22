@@ -84,6 +84,7 @@ export interface DocContent {
 }
 
 export interface CategoryPref {
+  hue?: import('./areaHue').AreaHue
   key: string
   label: string
   /** Case-insensitive substrings matched against todo headings (deepest heading wins). */
@@ -365,6 +366,7 @@ export interface SetupCheck {
 }
 
 export interface Settings {
+  appearance?: import('./appearance').Appearance
   notifications?: import('./notifications').NotificationRules
   vaultPath: string
   /** The first-run setup has been completed or skipped. */

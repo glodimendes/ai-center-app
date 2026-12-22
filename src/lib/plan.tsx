@@ -6,7 +6,8 @@ import { diffMin, isoDate, isoWeek, localISO } from '@shared/time'
 import type { AllDayItem, GridItem } from '@/components/TimeGrid'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
-import { calendarColor, categoryOf, plainTitle } from './util'
+import { areaHues } from './areaColor'
+import { categoryOf, plainTitle } from './util'
 
 /** Block kinds a task can be dropped into (not breaks, training or plain calendar events). */
 export const ACCEPTS_TASKS = new Set<Block['kind']>(['container', 'proposed', 'topup', 'pinned'])
@@ -54,13 +55,14 @@ export function gridItems(state: AppState, days: string[]): { items: GridItem[];
   const hidden = new Set(state.settings.hiddenCalendars ?? [])
   const items: GridItem[] = []
   const allDay: AllDayItem[] = []
+  const hues = areaHues(state.vault.preferences.categories)
 
   for (const e of state.events) {
     // A planner event is drawn through its block. With no block left it is shown as it is: past ones always,
     // coming ones in manual planning (with auto planning Sync is about to remove them).
     const gone = e.plannerBlockId && !blockIds.has(e.plannerBlockId) && (state.settings.planning !== 'auto' || e.end.slice(0, 10) < today)
     if (blockEventIds.has(e.id) || (e.plannerBlockId && !gone) || hidden.has(e.calendarName)) continue
-    const color = calendarColor(state, e.calendarName) ?? '#94a3b8'
+    const color = state.settings.calendarColors?.[e.calendarName] ?? state.calendar.calendars.find((c) => c.id === e.calendarId)?.color ?? '#94a3b8'
     if (e.allDay) {
       for (const d of days) if (e.start.slice(0, 10) <= d && e.end.slice(0, 10) > d) allDay.push({ day: d, title: e.title, color })
       continue
@@ -68,7 +70,7 @@ export function gridItems(state: AppState, days: string[]): { items: GridItem[];
     if (!inDays(e.start, e.end)) continue
     const free = eventAvailability(state, e).value === 'free'
     // Draggable only by hand (TimeGrid onMove → editEvent); nothing else moves the user's events.
-    items.push({ id: eventKey(e), start: e.start, end: e.end, title: e.title, subtitle: free ? `${e.calendarName} · free` : e.calendarName, color, look: free ? 'dashed' : 'outline', dim: free, draggable: !eventLock(state, e) })
+    items.push({ id: eventKey(e), start: e.start, end: e.end, title: e.title, subtitle: free ? `${e.calendarName} · free` : e.calendarName, color, calendarEvent: true, look: free ? 'dashed' : 'outline', dim: free, draggable: !eventLock(state, e) })
   }
 
   for (const b of state.plan.blocks) {
@@ -89,6 +91,7 @@ export function gridItems(state: AppState, days: string[]): { items: GridItem[];
       title: blockTitle(b),
       subtitle: tasks.length ? tasks.join(' · ') : b.kind === 'topup' ? `Reserved for ${cat.label.toLowerCase()} budget` : undefined,
       color: cat.color,
+      hue: hues.get(cat.key),
       look: record ? 'record' : b.kind === 'container' || b.kind === 'pinned' || isSynced(state, b) ? 'solid' : 'dashed',
       draggable: b.kind !== 'container' && !logged,
       acceptsTasks: ACCEPTS_TASKS.has(b.kind) && !logged && new Date(b.end).getTime() > Date.now(),
@@ -108,6 +111,7 @@ export function gridItems(state: AppState, days: string[]): { items: GridItem[];
 /** A proposed plan drawn over the calendar: not saved, nothing to select. */
 export function ghostItems(state: AppState, blocks: Block[]): GridItem[] {
   const taskTitle = new Map(state.vault.tasks.map((t) => [t.id, plainTitle(t)]))
+  const hues = areaHues(state.vault.preferences.categories)
   return blocks.map((b) => ({
     id: `ghost:${b.id}`,
     start: b.start,
@@ -115,6 +119,7 @@ export function ghostItems(state: AppState, blocks: Block[]): GridItem[] {
     title: `Proposed: ${b.title}`,
     subtitle: b.chunks.map((c) => taskTitle.get(c.taskId)).filter(Boolean).join(' · ') || undefined,
     color: categoryOf(state, b.category).color,
+    hue: hues.get(b.category),
     look: 'dashed'
   }))
 }

@@ -1,3 +1,4 @@
+import { mathText } from './math'
 import { NO_AREA, noAreaCategory } from '@shared/categories'
 import type { AppState } from '@shared/api'
 import type { CategoryPref, ContextEngine, Task } from '@shared/types'
@@ -20,6 +21,10 @@ export function calendarColor(state: AppState, name: string): string | undefined
 
 /** Minimal inline markdown: **bold**, `code`, [text](url). Returns safe HTML. */
 export function inlineMd(s: string): string {
+  return mathText(s, formatInlineMd)
+}
+
+function formatInlineMd(s: string): string {
   // Quotes too: a link's address goes into an attribute, and the text may come from outside tools.
   const esc = s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
   return esc

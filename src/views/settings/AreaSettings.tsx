@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Plus, Trash2, X } from 'lucide-react'
 import type { CalendarInfo, CategoryPref, Preferences } from '@shared/types'
+import { AREA_HUES } from '@shared/areaHue'
+import { areaHues, areaVars } from '@/lib/areaColor'
 import { fmtHM } from '@shared/time'
 import { parseMinutes } from '@/lib/util'
 import { Button } from '@/components/ui'
 import { ContainerPicker } from './HeadingMap'
 
-export const SWATCHES = ['#6366f1', '#0ea5e9', '#14b8a6', '#10b981', '#84cc16', '#f59e0b', '#f97316', '#ef4444', '#ec4899', '#a855f7', '#64748b']
+const SWATCHES = ['#6366f1', '#0ea5e9', '#14b8a6', '#10b981', '#84cc16', '#f59e0b', '#f97316', '#ef4444', '#ec4899', '#a855f7', '#64748b']
 export const input = 'h-7 px-2 rounded-md border border-line bg-bg text-[12.5px] outline-none focus:border-accent'
 
 /** A length in minutes, typed and shown as hh:mm (also accepts 90, 1h30). */
@@ -59,6 +61,7 @@ const ESTIMATES = [15, 30, 45, 60, 90, 120, 180]
 
 export function AreaSettings({ prefs, setPrefs, calendars }: { prefs: Preferences; setPrefs: (p: Preferences) => void; calendars: CalendarInfo[] }) {
   const setCat = (key: string, patch: Partial<CategoryPref>) => setPrefs({ ...prefs, categories: prefs.categories.map((c) => (c.key === key ? { ...c, ...patch } : c)) })
+  const hues = areaHues(prefs.categories)
   const trainingKey = prefs.training.category
   const writable = calendars.filter((k) => k.writable && !prefs.protectedCalendars.some((p) => k.name.toLowerCase().startsWith(p.toLowerCase())))
 
@@ -104,13 +107,15 @@ export function AreaSettings({ prefs, setPrefs, calendars }: { prefs: Preference
             <div className="flex flex-wrap items-center gap-2">
               <input className={`${input} w-36 font-medium`} value={c.label} onChange={(e) => setCat(c.key, { label: e.target.value })} />
               <div className="flex flex-wrap gap-1">
-                {SWATCHES.map((col) => (
+                {AREA_HUES.map((hue) => (
                   <button
-                    key={col}
-                    onClick={() => setCat(c.key, { color: col })}
+                    key={hue}
+                    onClick={() => setCat(c.key, { hue })}
                     className="w-4 h-4 rounded-full"
-                    style={{ background: col, outline: c.color === col ? `2px solid ${col}` : undefined, outlineOffset: 2 }}
-                    title={col}
+                    style={{ ...areaVars(hue), background: 'var(--a)', outline: hues.get(c.key) === hue ? '2px solid var(--a)' : undefined, outlineOffset: 2 }}
+                    title={hue}
+                    aria-label={`${c.label}: ${hue}`}
+                    aria-pressed={hues.get(c.key) === hue}
                   />
                 ))}
               </div>

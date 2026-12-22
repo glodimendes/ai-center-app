@@ -146,3 +146,5 @@ AI Center reads one provider at a time. Calendars available only in macOS disapp
 ### Calendar proposals
 
 With Google selected and connected, the assistant can propose up to ten changes. Review each change on Home under **Calendar proposals**, then select **Accept all** or **Reject all**. A move or deletion can target a planner-tagged event or individual occurrence. Moving an event preserves whether it is timed or all-day. The executor applies approved changes in order and reports how many Google confirmed if it stops. Check Google Calendar for the result of an unconfirmed request before making another proposal. Pending proposals belong to the current app session and connection.
+
+Task text supports inline KaTeX with `$…$`, and Settings → Areas lets you override the automatically assigned area hues.

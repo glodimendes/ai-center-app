@@ -2,7 +2,7 @@ import type { CalendarBundle } from '@shared/calendar-bundles'
 import { CalendarExecutor } from './executor/calendar'
 import { createHash } from 'node:crypto'
 import { execFile } from 'node:child_process'
-import { app, BrowserWindow, dialog, safeStorage, shell } from 'electron'
+import { app, BrowserWindow, dialog, nativeTheme, safeStorage, shell } from 'electron'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from 'node:fs'
 import { metrics, startedAt } from './metrics'
 import { writeFile } from 'node:fs/promises'
@@ -42,6 +42,7 @@ import { calendarEdits } from './calendar/adopt'
 import { plan } from './scheduler/plan'
 import { needsFullPlan, planningDay } from './scheduler/cadence'
 import { PLAN_VARIANTS, applyVariant, planMetrics } from './scheduler/variants'
+import { appearanceOf } from '@shared/appearance'
 import { loadSettings, saveSettings } from './settings'
 import { applyCleanup, scanCleanup, undoCleanup, type Held } from './cleanup'
 import { cleanupKey, retentionOf, type CleanupPreview } from '@shared/cleanup'
@@ -184,6 +185,7 @@ export class Controller implements Api {
     private emit: (channel: string, payload: unknown) => void,
     private focusMain: () => void = () => {}
   ) {
+    nativeTheme.themeSource = appearanceOf(this.settings.appearance)
     setTrips(this.settings.trips)
     this.clock = clockNow()
     this.loadPlanCache()
@@ -1052,8 +1054,10 @@ export class Controller implements Api {
     if (providerChanged && this.writing) throw new Error('Wait for calendar changes to finish before switching providers.')
     if (providerChanged) this.saveSyncState(true)
     if (patch.gmailClientSecret === '••••••') next.gmailClientSecret = this.settings.gmailClientSecret
-    this.settings = next
+    next.appearance = appearanceOf(next.appearance)
     saveSettings(next)
+    this.settings = next
+    nativeTheme.themeSource = next.appearance
     this.gmail.configure(next.gmailClientId, next.gmailClientSecret)
     if ('trips' in patch) {
       setTrips(next.trips)

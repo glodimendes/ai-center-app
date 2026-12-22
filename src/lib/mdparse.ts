@@ -13,6 +13,7 @@ export interface Item {
 }
 export type Block =
   | { kind: 'code'; code: string }
+  | { kind: 'math'; tex: string }
   | { kind: 'heading'; level: number; text: string }
   | { kind: 'quote'; lines: string[] }
   | { kind: 'table'; head: string[]; rows: string[][] }
@@ -47,6 +48,7 @@ export function parseSegments(text: string): Segment[] {
   while (i < lines.length) {
     const line = lines[i]
     const start = i
+    const math = displayMath(lines, i)
     if (!line.trim()) {
       i++
     } else if (line.startsWith('```')) {
@@ -55,6 +57,9 @@ export function parseSegments(text: string): Segment[] {
       while (i < lines.length && !lines[i].startsWith('```')) code.push(lines[i++])
       i++
       flat.push({ block: { kind: 'code', code: code.join('\n') }, source: lines.slice(start, i).join('\n') })
+    } else if (math) {
+      i = math.end
+      flat.push({ block: { kind: 'math', tex: math.tex }, source: lines.slice(start, i).join('\n') })
     } else if (/^#{1,6}\s/.test(line)) {
       flat.push({ block: { kind: 'heading', level: line.match(/^#+/)![0].length, text: line.replace(/^#+\s+/, '') }, source: line })
       i++
@@ -87,7 +92,7 @@ export function parseSegments(text: string): Segment[] {
       for (const t of tops) flat.push({ block: { kind: 'item', item: t.item }, source: t.src.join('\n') })
     } else {
       const para: string[] = []
-      while (i < lines.length && lines[i].trim() && !/^(```|#{1,6}\s|>)/.test(lines[i]) && !LIST_RE.test(lines[i])) para.push(lines[i++])
+      while (i < lines.length && lines[i].trim() && !/^(```|#{1,6}\s|>)/.test(lines[i]) && !LIST_RE.test(lines[i]) && (i === start || !displayMath(lines, i))) para.push(lines[i++])
       flat.push({ block: { kind: 'para', lines: para }, source: para.join('\n') })
     }
   }
@@ -102,4 +107,20 @@ export function parseSegments(text: string): Segment[] {
     } else segments.push({ source: f.source, blocks: [f.block] })
   }
   return segments
+}
+
+// Consume escaped dollars and code spans before trying math. A closing dollar
+// cannot start a price, and an unmatched delimiter stays in the source text.
+export const MATH_INLINE_SOURCE = String.raw`\\\$|(?<![\\$])\$(?![\s$])(?:\\[^\r\n]|[^\\$\x60\r\n])*?(?<!\s)\$(?![\d$])`
+
+export function displayMath(lines: string[], start: number): { tex: string; end: number } | undefined {
+  const line = lines[start].trim()
+  const oneLine = line.match(/^\$\$(.+?)(?<!\\)\$\$$/)
+  if (oneLine?.[1].trim()) return { tex: oneLine[1].trim(), end: start + 1 }
+  if (line !== '$$') return
+  const close = lines.findIndex((line, index) => index > start && line.trim() === '$$')
+  if (close > start + 1) {
+    const tex = lines.slice(start + 1, close).join('\n').trim()
+    if (tex) return { tex, end: close + 1 }
+  }
 }

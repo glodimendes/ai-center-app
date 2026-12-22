@@ -153,7 +153,7 @@ electron/main/
                         ask.ts (one-shot Haiku question, no tools, JSON answer: estimates, wishes)
 electron/preload/       window.api.call / onState / onProgress
 native/calendar-helper/ main.swift → resources/calendar-helper (npm run build:helper; bundled via electron-builder.yml)
-shared/                 zones.ts, deadline.ts (time zones), feed.ts (MCP feed types), home.ts (Home layout), record.ts (recorded time),
+shared/                 appearance.ts, areaHue.ts (appearance and area palette), zones.ts, deadline.ts (time zones), feed.ts (MCP feed types), home.ts (Home layout), record.ts (recorded time),
                         types.ts, api.ts (renderer↔main contract), engines.ts (engine types), time.ts, paths.ts (every vault path),
                         categories.ts (heading → area, NO_AREA), repeat.ts (repeat rules: next occurrence, earliest plannable day)
 src/                    React 19 + Tailwind 4 + zustand
@@ -166,12 +166,12 @@ src/                    React 19 + Tailwind 4 + zustand
                         Shutdown (Calendar → Wrap up), EstimateSuggestions (Tasks), Feed, NowNext, Timer, ContextUpdate, Setup (first
                         run), SetupPanel (vault check, Home checklist), ui (Button, Header,
                         Modal, Popover in a portal, useEscape)
-  lib/                  markdown.tsx + mdparse.ts (Markdown from AI tools), calendar.ts (ranges, due flags, what a preview adds),
+  lib/                  markdown.tsx + mdparse.ts + math.ts (Markdown and KaTeX), areaColor.ts (area and calendar colours), calendar.ts (ranges, due flags, what a preview adds),
                         taskGroups.ts (statuses, board), greeting.ts, util.ts, taskSort.ts
 tests/                  vitest: vault, scheduler, sync, calendar, context, inbox, mcp, engines, record, home, zones, markdown. sample/ = synthetic
                         files (committed); fixtures/ = copies of real vault files (gitignored, optional: their tests skip when absent)
 scripts/cdp.mjs         screenshot / eval in the running app over the DevTools protocol (`CDP_PORT`, default 9333)
-scripts/make-icon.swift app icon → build/icon.png/.icns (npm run build:icon; electron-builder picks up build/icon.icns)
+scripts/make-icon.swift Root SVG tile → build/icon.png/.icns (npm run build:icon; electron-builder picks up build/icon.icns)
 scripts/sign-app.sh     signs the packaged app with a local certificate (see "Packaging")
 ```
 

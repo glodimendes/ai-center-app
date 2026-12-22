@@ -9,8 +9,11 @@ import { Metrics } from '../electron/main/metrics'
 import { loadSettings } from '../electron/main/settings'
 import { VaultService } from '../electron/main/vault/service'
 
-const { app } = vi.hoisted(() => ({ app: { isPackaged: true, getPath: vi.fn() } }))
-vi.mock('electron', () => ({ app }))
+const { app, nativeTheme } = vi.hoisted(() => ({
+  app: { isPackaged: true, getPath: vi.fn() },
+  nativeTheme: { themeSource: 'system' }
+}))
+vi.mock('electron', () => ({ app, nativeTheme }))
 
 it.each([false, true])('reads installed-format data (legacy Google credentials: %s) without rewriting it', (hasLegacyGoogleCredentials) => {
   const root = mkdtempSync(join(tmpdir(), 'planner-compatibility-'))
@@ -49,7 +52,7 @@ it.each([false, true])('reads installed-format data (legacy Google credentials: 
     }
     app.getPath.mockReturnValue(data)
     const settings = loadSettings()
-    expect(settings).toMatchObject({ ...oldSettings, setupDone: true })
+    expect(settings).toMatchObject({ ...oldSettings, setupDone: true, appearance: 'system' })
     expect(settings.notifications).toBeUndefined()
     expect(settings.assistantSchedule).toBeUndefined()
     expect(settings.gmailClientId).toBeUndefined()
@@ -133,6 +136,25 @@ it('keeps macOS sync records isolated when switching to Google and back', async 
     await controller.saveSettings({ calendarProvider: 'macos' })
     expect(controller.synced).toEqual(synced)
     expect(controller.dismissed).toEqual(['previously-deleted'])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+it('persists the selected appearance and applies it to Electron', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'appearance-'))
+  try {
+    app.getPath.mockReturnValue(dir)
+    const controller = Object.assign(Object.create(Controller.prototype), {
+      settings: loadSettings(),
+      gmail: { configure: vi.fn() },
+      push: vi.fn()
+    })
+    for (const appearance of ['dark', 'light', 'system'] as const) {
+      await controller.saveSettings({ appearance })
+      expect(loadSettings().appearance).toBe(appearance)
+      expect(nativeTheme.themeSource).toBe(appearance)
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

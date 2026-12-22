@@ -93,7 +93,10 @@ export function Feed({ due = [], results, card }: { due?: Task[]; results: Resul
               <X size={12} />
             </Button>
           </div>
-          <div className="text-[11px] text-faint break-words">{[p.source, p.note, p.link].filter(Boolean).join(' · ')}</div>
+          <div className="text-[11px] text-faint break-words">
+            {[p.source, p.link].filter(Boolean).join(' · ')}
+            {p.note && <Markdown text={p.note} onOpenDoc={openDoc} />}
+          </div>
         </Row>
       ))}
 
