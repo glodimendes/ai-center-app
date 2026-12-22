@@ -31,7 +31,7 @@ AI Center becomes **feed → day plan → log**, plus **one MCP server** that ev
 
 **Five steps (2026-12-21, replaces the order above):** the maintainer chose the simplest setup that runs soonest.
 1. **MVP of everything except project management** (coordinating coding and other AI runs): **done 2026-12-21** (branch `mvp`). The assistant runs three times a day (brief, Gmail triage, wrap-up); reply drafts sent only after the user's click; Google Calendar with AI-proposed bundles applied only after the click; notifications; vault retrieval tools on the MCP server. No mail VM.
-2. **MVP stable and secured** (in progress): executor as a separate process with single-use, hash-bound approvals; review findings; cleanup and docs; a live red-team run on the made-up mailbox. `mvp` is merged to `main` only after this step.
+2. **MVP stable and secured** (in progress; a full UI rework, Home v3 and an in-app assistant chat were inserted first and installed 2026-12-21): executor as a separate process with single-use, hash-bound approvals; review findings; cleanup and docs; a live red-team run on the made-up mailbox. `mvp` is merged to `main` only after this step.
 3. **Project management** (harness and UI): outside tool, built in, or a staged hybrid, decided at this step from the research in the maintainer's vault.
 4. **That version stable and secured.**
 5. **Full public release:** downloadable release, onboarding for others, clean history, contributor-ready.
