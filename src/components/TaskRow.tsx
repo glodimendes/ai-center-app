@@ -559,7 +559,7 @@ export function TaskTree({ task, depth = 0, showDone, reorderable }: { task: Tas
   return (
     <>
       {/* `onAddSubtask` also turns on Tab nesting while renaming; the button itself is in the pane. */}
-      <TaskRow task={task} depth={depth} variant="line" selected={selected} onSelect={() => selectTask(task.id)} draggable={reorderable} onAddSubtask={() => selectTask(task.id)} onReorder={onReorder} />
+      <TaskRow task={task} depth={depth} variant="line" selected={selected} onSelect={() => selectTask(task.id, task.line)} draggable={reorderable} onAddSubtask={() => selectTask(task.id, task.line)} onReorder={onReorder} />
       {children.map((c) => (
         <TaskTree key={c.id} task={c} depth={depth + 1} showDone={showDone} reorderable={reorderable} />
       ))}

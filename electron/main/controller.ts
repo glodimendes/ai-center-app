@@ -73,6 +73,26 @@ const reviewKey = (blocks: Block[], now: number) => JSON.stringify(blocks
 /** `reviewKey` leaves started blocks out, so an addition that started while the panel stayed open is checked on its own. */
 const hasStarted = (add: Block[], now: number) => add.some((b) => new Date(b.start).getTime() < now)
 
+/** Whether all of `add` that `acceptBlocks` would write is what the fresh plan adds: the list comes from the window, apart from the reviewed plan. */
+function fromPlan(add: Block[], fresh: Block[], current: Block[]) {
+  const what = (b: Block) => JSON.stringify([b.kind === 'container' ? b.id : '', b.start, b.end, b.kind, b.category, b.title, b.calendarName, b.eventId])
+  const times = (b: Block) => b.chunks.map((c) => `${c.taskId}:${c.minutes}`)
+  const left = [...fresh]
+  return add.every((b) => {
+    if (b.kind !== 'proposed' && b.kind !== 'topup' && b.kind !== 'container') return true
+    const i = left.findIndex((f) => {
+      if (what(f) !== what(b)) return false
+      if (b.kind !== 'container') return JSON.stringify(times(f).sort()) === JSON.stringify(times(b).sort())
+      // Only tasks the event doesn't hold yet.
+      const has = times(f)
+      const held = new Set(current.find((o) => o.id === b.id)?.chunks.map((c) => c.taskId))
+      return b.chunks.every((c) => c.minutes <= 0 || (has.includes(`${c.taskId}:${c.minutes}`) && !held.has(c.taskId)))
+    })
+    // Each block of the plan is added once.
+    return i >= 0 && Boolean(left.splice(i, 1))
+  })
+}
+
 const OUTSIDE_WINDOW = 'I can only plan the next 14 days, so nothing is proposed. Name a day in that range.'
 
 /** Owns vault, calendar and the current plan; implements the renderer API. */
@@ -555,7 +575,7 @@ export class Controller implements Api {
     return { wish: asked, changes: unchanged ? ['No change to your rules: your usual time distribution.'] : describeWish(asked, v.preferences), option }
   }
 
-  /** `reviewed`: the previewed plan the user accepts. If it would come out differently now, or a block to add has started, nothing is saved and the new preview is returned. */
+  /** `reviewed`: the previewed plan the user accepts. If it would come out differently now, or a block to add has started, nothing is saved and the new preview is returned; so too if a block to add is not in it. */
   async applyWish(raw: Wish, blocks: Block[], reviewed: Block[]) {
     const v = this.vault.state()
     const now = new Date()
@@ -564,7 +584,7 @@ export class Controller implements Api {
     if (raw.days?.length && !wish.days) throw new Error(OUTSIDE_WINDOW)
     const fresh = this.previewWish(wish, v, now)
     const add = this.manual ? blocks.filter((b) => !wish.days || wish.days.includes(b.start.slice(0, 10))) : []
-    if (hasStarted(add, now.getTime()) || reviewKey(fresh.option.plan.blocks, now.getTime()) !== reviewKey(reviewed, now.getTime())) return fresh
+    if (hasStarted(add, now.getTime()) || !fromPlan(add, fresh.option.plan.blocks, this.currentPlan().blocks) || reviewKey(fresh.option.plan.blocks, now.getTime()) !== reviewKey(reviewed, now.getTime())) return fresh
     const stamp = String(Date.now())
     const pins = focusPins(wish, v.tasks, this.busySpans(v), stamp)
     const next = weeksWithWish(v.weeks, wish, v.preferences, stamp)
@@ -621,7 +641,7 @@ export class Controller implements Api {
   async applyPlanOption(key: PlanVariant, seed: number | undefined, reviewed: Block[], add: Block[] = []) {
     const fresh = await this.planOption(key, seed)
     const now = Date.now()
-    if ((this.manual && hasStarted(add, now)) || reviewKey(fresh.plan.blocks, now) !== reviewKey(reviewed, now)) return fresh
+    if ((this.manual && (hasStarted(add, now) || !fromPlan(add, fresh.plan.blocks, this.currentPlan().blocks))) || reviewKey(fresh.plan.blocks, now) !== reviewKey(reviewed, now)) return fresh
     if (this.manual) return void (await this.acceptBlocks(add))
     this.variant = { key, seed }
     await this.replan()

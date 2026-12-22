@@ -14,6 +14,7 @@ import type { GmailAuth } from '../electron/main/mail/gmail-auth'
 import { keepToDays, namedDays, sanitizeWish } from '../electron/main/scheduler/wish'
 import { VaultService } from '../electron/main/vault/service'
 import { createStarterVault } from '../electron/main/vault/starter'
+import { newBlocks } from '../src/lib/calendar'
 import { eventDrag, eventKey, eventLock } from '../src/lib/eventLock'
 import { dragItem, refuseDrag } from '../src/lib/gridDrag'
 
@@ -395,6 +396,27 @@ describe('accepting a request that names days', () => {
       expect(JSON.stringify(vault.state().weeks)).not.toBe(before)
     } finally {
       vi.useRealTimers()
+      await done()
+    }
+  })
+
+  it('writes only additions the fresh plan holds', async () => {
+    const { c, vault, done } = await setup('manual', '6h')
+    try {
+      const { plan } = await c.planOption('balanced')
+      const add = newBlocks(plan.blocks, c.currentPlan().blocks, 'next', day, new Date())
+      expect(add.length).toBeGreaterThan(0)
+      answer.wish = raw
+      const wished = await c.planWish(`plan ${day}`)
+      const before = JSON.stringify(vault.state().weeks)
+      // The reviewed plan matches, the block to add does not; nor may one be added twice.
+      const moved = { ...add[0], start: `${day}T03:00:00`, end: `${day}T04:00:00` }
+      for (const other of [[moved], [add[0], add[0]]]) expect((await c.applyPlanOption('balanced', undefined, plan.blocks, other)).plan.blocks).toEqual(plan.blocks)
+      expect((await c.applyWish(wished.wish, [moved], wished.option.plan.blocks)).option).toBeDefined()
+      expect(JSON.stringify(vault.state().weeks)).toBe(before)
+      expect(await c.applyPlanOption('balanced', undefined, plan.blocks, add)).toBeUndefined()
+      expect(JSON.stringify(vault.state().weeks)).not.toBe(before)
+    } finally {
       await done()
     }
   })

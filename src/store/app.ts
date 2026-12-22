@@ -38,7 +38,8 @@ interface Store {
   selectedBlockId: string | null
   /** The task whose details the Tasks view shows. */
   taskId: string | null
-  selectTask: (id: string | null) => void
+  /** `line`: of the row clicked. */
+  selectTask: (id: string | null, line?: number) => void
   openTask: (id: string) => void
   /** A rename of the shown task: ids carry the title, so the pane follows it to the new one. */
   renamed: Renamed | null
@@ -84,7 +85,7 @@ export const useStore = create<Store>((set, get) => ({
   setPlanOpen: (planOpen) => set({ planOpen, ...(planOpen ? { selectedBlockId: null } : {}) }),
   selectedBlockId: null,
   taskId: null,
-  selectTask: (taskId) => set(selection(taskId, get())),
+  selectTask: (taskId, line) => set(selection(taskId, get().renamed, line)),
   openTask: (taskId) => set({ taskId, renamed: null, view: 'tasks' }),
   renamed: null,
   noteRename: (renamed) => set({ renamed }),
