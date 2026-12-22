@@ -18,16 +18,18 @@ export function Docs() {
   const [listOpen, setListOpen] = useState(!docPath)
   const list = useRef<HTMLElement>(null)
   const back = useRef<HTMLDivElement>(null)
+  // Focus moves only after an explicit open or Back, whose control is now hidden; typing in Find keeps focus there.
+  const focusNext = useRef<'list' | 'back' | null>(null)
   const open = (path: string) => {
+    focusNext.current = 'back'
     setListOpen(false)
     openDoc(path)
   }
-  // The control that was used is now hidden: move focus to its counterpart. Both do nothing at full width.
-  const moved = useRef(false)
   useEffect(() => {
-    if (!moved.current) return void (moved.current = true)
-    if (listOpen) list.current?.querySelector<HTMLElement>('[aria-current]')?.focus()
-    else back.current?.querySelector('button')?.focus()
+    const target = focusNext.current
+    focusNext.current = null
+    if (target === 'list') list.current?.querySelector<HTMLElement>('[aria-current]')?.focus()
+    else if (target === 'back') back.current?.querySelector('button')?.focus()
   }, [listOpen])
   useEffect(() => {
     if (docPath) setListOpen(false)
@@ -64,7 +66,7 @@ export function Docs() {
         </aside>
         <div className={cx('flex-1 min-w-0 flex flex-col bg-panel', listOpen && '@max-3xl:hidden')}>
           <div ref={back} className="hidden @max-3xl:flex shrink-0 border-b border-line px-1.5 py-1">
-            <Button kind="ghost" onClick={() => setListOpen(true)}>
+            <Button kind="ghost" onClick={() => ((focusNext.current = 'list'), setListOpen(true))}>
               <ChevronLeft size={14} /> Back to documents
             </Button>
           </div>
