@@ -373,6 +373,32 @@ describe('accepting a request that names days', () => {
     }
   })
 
+  it('writes nothing when a block to add has started while the preview was open', async () => {
+    const { c, vault, block, done } = await setup('manual')
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const add: Block = { ...block, id: 'new', kind: 'proposed', pinned: false, start: `${day}T10:00:00`, end: `${day}T11:00:00` }
+      // Nothing replaces the started slot, so what is still ahead matches the reviewed preview.
+      const fresh = { option: { plan: { blocks: [] } }, plan: { blocks: [] } }
+      c.planOption = async () => fresh
+      c.previewWish = () => fresh
+      const before = JSON.stringify(vault.state().weeks)
+      vi.setSystemTime(new Date(`${day}T10:01:00`))
+      expect(await c.applyPlanOption('balanced', undefined, [add], [add])).toBe(fresh)
+      expect(await c.applyWish({ ...raw, days: [day] }, [add], [add])).toBe(fresh)
+      expect(JSON.stringify(vault.state().weeks)).toBe(before)
+      // Still ahead at the click: added.
+      vi.setSystemTime(new Date(`${day}T09:59:00`))
+      c.previewWish = () => ({ option: { plan: { blocks: [add] } } })
+      c.planOption = async () => ({ plan: { blocks: [add] } })
+      expect(await c.applyPlanOption('balanced', undefined, [add], [add])).toBeUndefined()
+      expect(JSON.stringify(vault.state().weeks)).not.toBe(before)
+    } finally {
+      vi.useRealTimers()
+      await done()
+    }
+  })
+
   it('follows the conversation’s days', async () => {
     const { c, done } = await setup('manual')
     try {

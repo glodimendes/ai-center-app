@@ -25,6 +25,10 @@ export function rowMeta(task: Task, now: Date, { plannedStart, atRisk, habitDone
 
 export interface Renamed { id: string; file: string; line: number; title: string }
 
+/** A new selection drops the rename record: it was about the task shown until now, whose old id another may hold. */
+export const selection = (taskId: string | null, was: { taskId: string | null; renamed: Renamed | null }) =>
+  ({ taskId, renamed: taskId === was.taskId ? was.renamed : null })
+
 /** The task the detail pane shows. A rename made here is followed by its line; it comes before the id, which a same-titled sibling may have taken over. */
 export function followSelection(tasks: Task[], taskId: string | null, renamed: Renamed | null): Task | undefined {
   if (!taskId) return undefined

@@ -3,7 +3,7 @@ import type { AppState } from '@shared/api'
 import { setTrips } from '@shared/zones'
 import { api } from '@/lib/api'
 import { MODES, type CalMode } from '@/lib/calendar'
-import type { Renamed } from '@/lib/taskMeta'
+import { selection, type Renamed } from '@/lib/taskMeta'
 
 export type View = 'brief' | 'calendar' | 'tasks' | 'alerts' | 'inbox' | 'docs' | 'review' | 'settings'
 
@@ -42,7 +42,7 @@ interface Store {
   openTask: (id: string) => void
   /** A rename of the shown task: ids carry the title, so the pane follows it to the new one. */
   renamed: Renamed | null
-  noteRename: (r: Renamed) => void
+  noteRename: (r: Renamed | null) => void
   /** The missed item Home linked to, marked in Review. */
   missedFocus: { week: string; index: number } | null
   showMissed: (week: string, index: number) => void
@@ -84,8 +84,8 @@ export const useStore = create<Store>((set, get) => ({
   setPlanOpen: (planOpen) => set({ planOpen, ...(planOpen ? { selectedBlockId: null } : {}) }),
   selectedBlockId: null,
   taskId: null,
-  selectTask: (taskId) => set({ taskId }),
-  openTask: (taskId) => set({ taskId, view: 'tasks' }),
+  selectTask: (taskId) => set(selection(taskId, get())),
+  openTask: (taskId) => set({ taskId, renamed: null, view: 'tasks' }),
   renamed: null,
   noteRename: (renamed) => set({ renamed }),
   missedFocus: null,

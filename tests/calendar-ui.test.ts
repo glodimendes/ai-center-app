@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { compactRange, shortRangeTitle } from '../src/lib/calendar'
+import { compactRange, previewKey, shortRangeTitle } from '../src/lib/calendar'
 import { clickSlot, drawItem } from '../src/lib/gridDrag'
 import { gridTone } from '../src/lib/gridTone'
 import { blockDestination, slotCandidates, slotProblems, type SlotFields } from '../src/lib/slotPicker'
 import type { CalendarInfo, Task } from '../shared/types'
 
 describe('calendar layout helpers', () => {
+  it('redraws a preview when the same slot gets other tasks', () => {
+    const slot = (taskId: string) => ({ days: ['2026-12-22'], leaving: {}, blocks: [{ id: 'x', kind: 'proposed' as const, category: 'work', title: 'Work', calendarName: 'Home', start: '2026-12-22T10:00:00', end: '2026-12-22T11:00:00', chunks: [{ taskId, minutes: 60 }] }] })
+    expect(previewKey(slot('a'))).toBe(previewKey(slot('a')))
+    expect(previewKey(slot('b'))).not.toBe(previewKey(slot('a')))
+  })
+
   it('keeps the narrow title to the days shown', () => {
     expect(shortRangeTitle('day', '2026-12-22', 'en-GB')).toBe('22 Dec')
     // Intl pads the dash with narrow spaces in places.

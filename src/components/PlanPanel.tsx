@@ -5,7 +5,7 @@ import type { Block } from '@shared/types'
 import { addDays, isoDate, parseDate } from '@shared/time'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
-import { newBlocks, planChanges, scopeDays, type PlanChanges, type PlanScope } from '@/lib/calendar'
+import { newBlocks, planChanges, previewKey, scopeDays, type PlanChanges, type PlanScope } from '@/lib/calendar'
 import { areaHues, areaVars } from '@/lib/areaColor'
 import { askerName, cx, inlineMd, plainTitle } from '@/lib/util'
 import { Button } from './ui'
@@ -92,9 +92,10 @@ export function PlanPanel({ scope, day, setScope, onPreview, onClose }: Props) {
     ...changes.move.map((m) => [m.from.id, m.from.kind !== 'container' && m.from.start !== m.to.start ? 'Moves' : 'Changes'])
   ])
 
-  const shown = JSON.stringify([range, drawn.map((b) => [b.id, b.start, b.end]), leaving])
+  const preview = { days: range, blocks: drawn, leaving }
+  const shown = previewKey(preview)
   useEffect(() => {
-    onPreview({ days: range, blocks: drawn, leaving })
+    onPreview(preview)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown])
   useEffect(() => () => onPreview(null), []) // eslint-disable-line react-hooks/exhaustive-deps

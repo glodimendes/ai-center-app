@@ -84,6 +84,9 @@ export function scopeDays(scope: PlanScope, day: string, now: Date): string[] {
   return scope === 'week' ? run(weekStart(parseDate(day)), 7) : run(now, 7)
 }
 
+/** Changes whenever the calendar should draw a preview anew: the same id and times may hold other tasks. */
+export const previewKey = (preview: { days: string[]; blocks: Block[]; leaving: Record<string, string> }) => JSON.stringify(preview)
+
 /** What a previewed plan adds in the scope: new blocks still ahead, and tasks put into your own events. */
 export function newBlocks(proposed: Block[], current: Block[], scope: PlanScope, day: string, now: Date, named?: string[]): Block[] {
   const days = new Set(named ?? scopeDays(scope, day, now))

@@ -97,8 +97,14 @@ export function TaskRow({
     setEditing(false)
     if (title.trim() && title.trim() !== task.title) {
       const { taskId, noteRename } = useStore.getState()
-      if (taskId === task.id) noteRename({ id: task.id, file: task.file, line: task.line, title: parseTokens(title.trim(), new Date()).title })
-      void patch({ title: title.trim() })
+      const next = parseTokens(title.trim(), new Date()).title
+      // Only tokens changed: the id stays, so there is nothing to follow.
+      if (taskId === task.id && next !== task.title) noteRename({ id: task.id, file: task.file, line: task.line, title: next })
+      // A rename that failed is not followed.
+      void act(api.patchTask(task.id, { title: title.trim() }).catch((err) => {
+        noteRename(null)
+        throw err
+      }))
     } else setTitle(task.title)
   }
 

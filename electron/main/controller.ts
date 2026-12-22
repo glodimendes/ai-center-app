@@ -70,6 +70,9 @@ const reviewKey = (blocks: Block[], now: number) => JSON.stringify(blocks
   .map((b) => JSON.stringify([b.start, b.end, b.kind, b.category, b.title, b.calendarName, b.eventId, b.chunks.filter((c) => c.minutes > 0).map((c) => `${c.taskId}:${c.minutes}`).sort()]))
   .sort())
 
+/** `reviewKey` leaves started blocks out, so an addition that started while the panel stayed open is checked on its own. */
+const hasStarted = (add: Block[], now: number) => add.some((b) => new Date(b.start).getTime() < now)
+
 const OUTSIDE_WINDOW = 'I can only plan the next 14 days, so nothing is proposed. Name a day in that range.'
 
 /** Owns vault, calendar and the current plan; implements the renderer API. */
@@ -552,7 +555,7 @@ export class Controller implements Api {
     return { wish: asked, changes: unchanged ? ['No change to your rules: your usual time distribution.'] : describeWish(asked, v.preferences), option }
   }
 
-  /** `reviewed`: the previewed plan the user accepts. If it would come out differently now, nothing is saved and the new preview is returned. */
+  /** `reviewed`: the previewed plan the user accepts. If it would come out differently now, or a block to add has started, nothing is saved and the new preview is returned. */
   async applyWish(raw: Wish, blocks: Block[], reviewed: Block[]) {
     const v = this.vault.state()
     const now = new Date()
@@ -560,7 +563,8 @@ export class Controller implements Api {
     // Its days may have passed since the preview.
     if (raw.days?.length && !wish.days) throw new Error(OUTSIDE_WINDOW)
     const fresh = this.previewWish(wish, v, now)
-    if (reviewKey(fresh.option.plan.blocks, now.getTime()) !== reviewKey(reviewed, now.getTime())) return fresh
+    const add = this.manual ? blocks.filter((b) => !wish.days || wish.days.includes(b.start.slice(0, 10))) : []
+    if (hasStarted(add, now.getTime()) || reviewKey(fresh.option.plan.blocks, now.getTime()) !== reviewKey(reviewed, now.getTime())) return fresh
     const stamp = String(Date.now())
     const pins = focusPins(wish, v.tasks, this.busySpans(v), stamp)
     const next = weeksWithWish(v.weeks, wish, v.preferences, stamp)
@@ -575,7 +579,7 @@ export class Controller implements Api {
       await this.replan()
     }
     await this.mirror(pins.map((p) => p.blockId))
-    if (this.manual) await this.acceptBlocks(blocks.filter((b) => !wish.days || wish.days.includes(b.start.slice(0, 10))))
+    if (this.manual) await this.acceptBlocks(add)
   }
 
   async acceptBlocks(blocks: Block[]) {
@@ -617,7 +621,7 @@ export class Controller implements Api {
   async applyPlanOption(key: PlanVariant, seed: number | undefined, reviewed: Block[], add: Block[] = []) {
     const fresh = await this.planOption(key, seed)
     const now = Date.now()
-    if (reviewKey(fresh.plan.blocks, now) !== reviewKey(reviewed, now)) return fresh
+    if ((this.manual && hasStarted(add, now)) || reviewKey(fresh.plan.blocks, now) !== reviewKey(reviewed, now)) return fresh
     if (this.manual) return void (await this.acceptBlocks(add))
     this.variant = { key, seed }
     await this.replan()

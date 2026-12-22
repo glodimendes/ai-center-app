@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import type { Task } from '@shared/types'
 import { proseInWords, readableDates, shortDay, taskInWords } from '@shared/tokens'
-import { alertSummary, followSelection, rowMeta } from '../src/lib/taskMeta'
+import { alertSummary, followSelection, rowMeta, selection } from '../src/lib/taskMeta'
 
 const today = new Date(2026, 11, 22, 10)
 const task = (extra: Partial<Task>) => ({ title: 'x', done: false, ...extra }) as Task
@@ -32,6 +32,20 @@ it('follows a rename made in the pane and drops a selection whose task is gone',
   expect(followSelection([at('a#0', 1, 'a')], 'a#0', renamed)?.id).toBe('a#0')
   // removed elsewhere while another task moved onto its line
   expect(followSelection([at('c#0', 1, 'c')], 'a#0', null)).toBeUndefined()
+})
+
+it('forgets a finished rename when a task is selected anew', () => {
+  const at = (id: string, line: number, title: string) => task({ id, line, title, file: 'todo.md' })
+  // two "a"s; the first became "b" and the second took over its id
+  const tasks = [at('b#0', 1, 'b'), at('a#0', 2, 'a')]
+  let was = { taskId: 'a#0' as string | null, renamed: { id: 'a#0', file: 'todo.md', line: 1, title: 'b' } as Parameters<typeof followSelection>[2] }
+  // the pane follows the rename, then the remaining "a" is clicked
+  was = selection(followSelection(tasks, was.taskId, was.renamed)!.id, was)
+  was = selection('a#0', was)
+  expect(followSelection(tasks, was.taskId, was.renamed)?.id).toBe('a#0')
+  // clicking the task whose rename is still being written keeps following it
+  const pending = { taskId: 'a#0', renamed: { id: 'a#0', file: 'todo.md', line: 1, title: 'b' } }
+  expect(selection('a#0', pending)).toEqual(pending)
 })
 
 it('formats short days and the planner messages', () => {
