@@ -55,8 +55,9 @@ export function DashboardFrame({ project, html, readAt, onFail }: { project: Pro
   }, [])
 
   useEffect(() => {
-    // Into the page's own world: the page has no preload and no channel of the app's.
-    if (loaded) void view.current?.executeJavaScript(`window.postMessage(${text}, '*')`).catch(() => {})
+    // Into the page's own world: the page has no preload and no channel of the app's. `void` inside the code, so a
+    // page that replaced postMessage can't hand a huge value back for the app to copy.
+    if (loaded) void view.current?.executeJavaScript(`void window.postMessage(${text}, '*')`).catch(() => {})
   }, [loaded, text])
 
   // A page can ask without a click in it, so the app moves only after a click of its own.
