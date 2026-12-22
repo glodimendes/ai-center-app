@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Home v2</title>
+<style>
+/* ---------- Area palette (nine hues; no green or teal: those belong to the accent) ---------- */
+:root {
+  --area-blue: #3b6fe0;   --area-blue-soft: #e8effd;   --area-blue-ink: #1f4cb3;
+  --area-violet: #7c5ce6; --area-violet-soft: #f0ebfd; --area-violet-ink: #5536c0;
+  --area-pink: #d4468c;   --area-pink-soft: #fce9f3;   --area-pink-ink: #a12665;
+  --area-coral: #e0524a;  --area-coral-soft: #fdebe9;  --area-coral-ink: #ad2e27;
+  --area-orange: #dd7a22; --area-orange-soft: #fdf0e3; --area-orange-ink: #9a4c0a;
+  --area-amber: #c49606;  --area-amber-soft: #fbf4d8;  --area-amber-ink: #7c5e05;
+  --area-brown: #9a6b47;  --area-brown-soft: #f4ece5;  --area-brown-ink: #6e4a2e;
+  --area-cyan: #1a90c4;   --area-cyan-soft: #e0f1fa;   --area-cyan-ink: #0e6690;
+  --area-slate: #6b7489;  --area-slate-soft: #eceef2;  --area-slate-ink: #454d61;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --area-blue: #6f9bff;   --area-blue-soft: #1a2542;   --area-blue-ink: #b0c8ff;
+    --area-violet: #a58cff; --area-violet-soft: #251e42; --area-violet-ink: #cfc2ff;
+    --area-pink: #f07ab5;   --area-pink-soft: #3a1a2d;   --area-pink-ink: #f8b8d7;
+    --area-coral: #ff7b72;  --area-coral-soft: #3d1c1b;  --area-coral-ink: #ffb5af;
+    --area-orange: #ff9f4a; --area-orange-soft: #392513; --area-orange-ink: #ffc994;
+    --area-amber: #e8c14a;  --area-amber-soft: #342b10; --area-amber-ink: #f3dc92;
+    --area-brown: #c99a74;  --area-brown-soft: #322519;  --area-brown-ink: #e6cbb3;
+    --area-cyan: #4cb8e6;   --area-cyan-soft: #0f2a38;   --area-cyan-ink: #a0daf3;
+    --area-slate: #9aa3b8;  --area-slate-soft: #22262f;  --area-slate-ink: #ccd2de;
+  }
+}
+:root[data-theme="dark"] {
+  --area-blue: #6f9bff;   --area-blue-soft: #1a2542;   --area-blue-ink: #b0c8ff;
+  --area-violet: #a58cff; --area-violet-soft: #251e42; --area-violet-ink: #cfc2ff;
+  --area-pink: #f07ab5;   --area-pink-soft: #3a1a2d;   --area-pink-ink: #f8b8d7;
+  --area-coral: #ff7b72;  --area-coral-soft: #3d1c1b;  --area-coral-ink: #ffb5af;
+  --area-orange: #ff9f4a; --area-orange-soft: #392513; --area-orange-ink: #ffc994;
+  --area-amber: #e8c14a;  --area-amber-soft: #342b10; --area-amber-ink: #f3dc92;
+  --area-brown: #c99a74;  --area-brown-soft: #322519;  --area-brown-ink: #e6cbb3;
+  --area-cyan: #4cb8e6;   --area-cyan-soft: #0f2a38;   --area-cyan-ink: #a0daf3;
+  --area-slate: #9aa3b8;  --area-slate-soft: #22262f;  --area-slate-ink: #ccd2de;
+}
+.a-blue { --a: var(--area-blue); --a-soft: var(--area-blue-soft); --a-ink: var(--area-blue-ink); }
+.a-violet { --a: var(--area-violet); --a-soft: var(--area-violet-soft); --a-ink: var(--area-violet-ink); }
+.a-pink { --a: var(--area-pink); --a-soft: var(--area-pink-soft); --a-ink: var(--area-pink-ink); }
+.a-coral { --a: var(--area-coral); --a-soft: var(--area-coral-soft); --a-ink: var(--area-coral-ink); }
+.a-orange { --a: var(--area-orange); --a-soft: var(--area-orange-soft); --a-ink: var(--area-orange-ink); }
+.a-amber { --a: var(--area-amber); --a-soft: var(--area-amber-soft); --a-ink: var(--area-amber-ink); }
+.a-brown { --a: var(--area-brown); --a-soft: var(--area-brown-soft); --a-ink: var(--area-brown-ink); }
+/* Calendar events keep their calendar's own colour (--cal, from macOS Calendar or Google); soft and ink are derived per theme */
+.calc { --a: var(--cal); --a-soft: color-mix(in srgb, var(--cal) 14%, var(--color-panel)); --a-ink: color-mix(in srgb, var(--cal) 58%, var(--color-ink)); }
+.cal-course { --cal: #8e5bd9; } .cal-work { --cal: #1b8fd2; } .cal-personal { --cal: #e0569b; } .cal-holidays { --cal: #7d8698; } .cal-bdays { --cal: #e8892f; }
+.a-cyan { --a: var(--area-cyan); --a-soft: var(--area-cyan-soft); --a-ink: var(--area-cyan-ink); }
+.a-slate { --a: var(--area-slate); --a-soft: var(--area-slate-soft); --a-ink: var(--area-slate-ink); }
+
+/* ---------- Base ---------- */
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--color-backdrop); color: var(--color-ink);
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', system-ui, sans-serif;
+  font-size: 13.5px; line-height: 1.45; -webkit-font-smoothing: antialiased;
+}
+button { font: inherit; color: inherit; cursor: default; }
+svg.i { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+svg.i.sm { width: 13px; height: 13px; }
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: var(--radius-md); }
+.muted { color: var(--color-muted); } .faint { color: var(--color-faint); }
+.mono { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; }
+.tnum { font-variant-numeric: tabular-nums; }
+
+/* Mockup chrome (not part of the app) */
+.mock-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding: 12px 16px; max-width: 1400px; margin: 0 auto; }
+.mock-bar b { font-size: 13px; }
+.mock-bar .seg button { min-width: 64px; }
+.window { max-width: 1400px; margin: 0 auto 32px; height: 860px; display: flex; overflow: hidden; border-radius: 12px; border: 1px solid var(--color-line); background: var(--color-bg); box-shadow: var(--shadow-window); }
+@media (max-width: 720px) { .window { height: auto; min-height: 860px; flex-direction: column; } }
+
+/* ---------- Sidebar ---------- */
+.sidebar { width: 216px; flex: none; display: flex; flex-direction: column; padding: 12px 10px; gap: 2px; background: var(--color-sidebar); border-right: 1px solid var(--color-line); }
+.lights { display: flex; gap: 8px; padding: 4px 6px 18px; }
+.lights span { width: 12px; height: 12px; border-radius: 50%; background: var(--color-line-strong); }
+.brand { display: flex; align-items: center; gap: 8px; padding: 0 8px 14px; font-weight: 600; font-size: 13px; }
+.brand-mark { width: 18px; height: 18px; flex: none; color: var(--color-accent); }
+.nav-label { font-size: 11px; font-weight: 500; color: var(--color-faint); padding: 14px 10px 4px; }
+.nav-item { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 10px; border-radius: var(--radius-md); color: var(--color-muted); border: 0; background: none; width: 100%; text-align: left; }
+.nav-item:hover { background: var(--color-hover); color: var(--color-ink); }
+.nav-item .count { margin-left: auto; font-size: 11px; color: var(--color-faint); }
+.nav-spacer { flex: 1; }
+@media (max-width: 720px) { .sidebar { width: 100%; flex-direction: row; flex-wrap: wrap; } .lights, .nav-label, .nav-spacer, .brand { display: none; } .nav-item { width: auto; } }
+
+/* ---------- Main ---------- */
+.main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--color-bg); position: relative; }
+.header { display: flex; align-items: center; gap: 8px; padding: 18px 28px 14px; flex-wrap: wrap; }
+.header h1 { font-size: 20px; font-weight: 650; letter-spacing: -0.01em; margin: 0; }
+.header .sub { color: var(--color-muted); font-size: 12.5px; }
+.header .grow { flex: 1; }
+.scroll { flex: 1; min-height: 0; overflow: auto; }
+.view { display: none; flex: 1; min-height: 0; flex-direction: column; }
+.view.on { display: flex; }
+
+/* ---------- Primitives ---------- */
+.btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: var(--radius-md); font-size: 12.5px; font-weight: 500; border: 1px solid transparent; background: none; white-space: nowrap; }
+.btn-default { background: var(--color-panel); border-color: var(--color-line); box-shadow: var(--shadow-xs); }
+.btn-default:hover { background: var(--color-hover); }
+.btn-ghost { color: var(--color-muted); }
+.btn-ghost:hover { color: var(--color-ink); background: var(--color-hover); }
+.btn-primary { background: var(--color-accent-btn); color: #fff; box-shadow: var(--shadow-accent); }
+.btn-primary:hover { filter: brightness(1.06); }
+.btn-danger { color: var(--color-danger); }
+.btn-danger:hover { background: var(--color-danger-soft); }
+.btn-icon { width: 28px; padding: 0; justify-content: center; }
+.seg { display: inline-flex; padding: 2px; border-radius: var(--radius-md); background: var(--color-sunken); border: 1px solid var(--color-line); }
+.seg button { height: 22px; padding: 0 9px; border: 0; background: none; border-radius: 6px; font-size: 12px; color: var(--color-muted); }
+.seg button.on { background: var(--color-panel); color: var(--color-ink); box-shadow: var(--shadow-xs); }
+.kbd { font-size: 10.5px; color: var(--color-faint); border: 1px solid var(--color-line); border-radius: 4px; padding: 0 4px; }
+.chip { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 7px; border-radius: 999px; font-size: 11px; font-weight: 500; background: var(--a-soft, var(--color-sunken)); color: var(--a-ink, var(--color-muted)); white-space: nowrap; }
+.chip .dot, .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--a, var(--color-faint)); flex: none; }
+.chip-outline { background: none; border: 1px solid var(--color-line); color: var(--color-muted); }
+.chip-warn { background: var(--color-warn-soft); color: var(--color-warn); }
+.chip-danger { background: var(--color-danger-soft); color: var(--color-danger); }
+.chip-ok { background: var(--color-ok-soft); color: var(--color-ok); }
+.input { height: 30px; border-radius: var(--radius-md); border: 1px solid var(--color-line); background: var(--color-panel); padding: 0 10px; font: inherit; font-size: 12.5px; color: var(--color-ink); width: 100%; }
+.input::placeholder { color: var(--color-faint); }
+.input:focus { outline: none; border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-focus); }
+.check { width: 15px; height: 15px; border-radius: 5px; border: 1.5px solid var(--color-line-strong); flex: none; display: grid; place-items: center; background: var(--color-panel); }
+.check.on { background: var(--color-accent-btn); border-color: transparent; color: #fff; }
+.check.area { border-color: var(--a); }
+.check.area.on { background: var(--a); }
+
+/* ---------- Cards ---------- */
+.card { background: var(--color-panel); border: 1px solid var(--color-line); border-radius: var(--radius-xl); padding: 16px 18px; box-shadow: var(--shadow-sm); min-width: 0; }
+.card-h { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.card-h h2 { margin: 0; font-size: 13.5px; font-weight: 600; flex: 1; min-width: 0; }
+.card-h .src { font-size: 11px; color: var(--color-faint); }
+.icon-tile { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: var(--color-accent-soft); color: var(--color-accent); flex: none; }
+.icon-tile.a { background: var(--a-soft); color: var(--a-ink); }
+.home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; padding: 0 28px 28px; align-items: start; }
+.col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+@media (max-width: 1080px) { .home-grid { grid-template-columns: 1fr; } }
+@media (max-width: 720px) { .home-grid { padding: 0 16px 16px; } .header { padding: 16px; } }
+
+/* Now / Next */
+.nownext { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+.nn { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 4px; }
+.nn-label { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--color-faint); }
+.nn-title { font-weight: 600; display: flex; gap: 8px; align-items: center; }
+.progress { height: 4px; border-radius: 4px; background: var(--color-sunken); overflow: hidden; margin-top: 4px; }
+.progress > span { display: block; height: 100%; width: 74%; background: var(--a, var(--gradient-accent)); border-radius: 4px; }
+.vr { width: 1px; align-self: stretch; background: var(--color-line); }
+
+/* Brief prose */
+.prose { font-size: 13.5px; line-height: 1.6; }
+.prose p { margin: 0 0 8px; }
+.prose ul { margin: 0 0 8px; padding-left: 18px; }
+.prose li { margin: 2px 0; }
+.prose li::marker { color: var(--color-faint); }
+.prose code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; background: var(--color-sunken); padding: 1px 5px; border-radius: 5px; }
+.prose a { color: var(--color-accent); text-decoration: none; }
+
+/* Feed */
+.feed { display: flex; flex-direction: column; gap: 10px; }
+.fitem { border: 1px solid var(--color-line); border-radius: var(--radius-lg); padding: 12px 14px; background: var(--color-raised); }
+.fitem-h { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--color-muted); margin-bottom: 6px; flex-wrap: wrap; }
+.fitem-h .t { margin-left: auto; color: var(--color-faint); }
+.fitem h3 { margin: 0 0 4px; font-size: 13.5px; font-weight: 600; }
+.fitem .actions { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.fitem.ai { position: relative; }
+.src-tag { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 500; color: var(--a-ink); }
+.src-tag .dot { background: var(--a); }
+
+/* Agent panel */
+.slots { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 12px; }
+.slot { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: var(--radius-md); font-size: 12.5px; }
+.slot:hover { background: var(--color-hover); }
+.slot .time { width: 40px; color: var(--color-muted); }
+.slot .what { flex: 1; min-width: 0; }
+.sdot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.sdot.done { background: var(--color-ok); } .sdot.run { background: var(--color-accent); box-shadow: 0 0 0 3px var(--color-focus); } .sdot.wait { background: var(--color-line-strong); }
+.bundle { border: 1px solid var(--color-line); border-radius: var(--radius-lg); overflow: hidden; }
+.bundle-h { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--color-sunken); font-size: 12.5px; font-weight: 600; }
+.bundle-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--color-line); font-size: 12.5px; }
+.bundle-row .op { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; width: 44px; color: var(--color-muted); }
+.bundle-f { display: flex; justify-content: flex-end; gap: 6px; padding: 10px 12px; border-top: 1px solid var(--color-line); }
+.draft { border-left: 2px solid var(--color-line-strong); padding: 2px 0 2px 10px; color: var(--color-muted); font-size: 12.5px; margin: 6px 0 0; }
+
+/* Today list (right column) */
+.agenda-row { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; border-top: 1px solid var(--color-line); font-size: 12.5px; }
+.agenda-row:first-of-type { border-top: 0; }
+.agenda-row .time { width: 42px; flex: none; color: var(--color-muted); }
+.agenda-row .bar { width: 3px; align-self: stretch; border-radius: 3px; background: var(--a); flex: none; }
+.agenda-row.past { opacity: .55; }
+.task-row { display: flex; align-items: center; gap: 9px; padding: 6px 0; font-size: 12.5px; }
+.task-row .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-row .est { font-size: 11px; color: var(--color-faint); }
+
+/* ---------- Math (approximation of KaTeX output) ---------- */
+.math { font-family: KaTeX_Main, 'Latin Modern Math', 'STIX Two Math', 'Cambria Math', 'Times New Roman', serif; font-size: 1.12em; white-space: nowrap; }
+.math i { font-style: italic; }
+.math .bb { font-family: 'STIX Two Math', 'Cambria Math', serif; }
+.math sub, .math sup { font-size: .7em; line-height: 0; }
+.frac { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; margin: 0 .15em; }
+.frac > span:first-child { border-bottom: 1px solid currentColor; padding: 0 .2em .05em; }
+.frac > span:last-child { padding: .05em .2em 0; }
+.bigop { display: inline-flex; align-items: center; gap: .05em; vertical-align: middle; }
+.bigop .sym { font-size: 1.6em; line-height: 1; }
+.bigop .lim { display: inline-flex; flex-direction: column-reverse; font-size: .65em; line-height: 1.1; }
+.math-display { display: block; text-align: center; margin: 10px 0; padding: 12px; font-size: 1.3em; overflow-x: auto; border-radius: var(--radius-md); background: var(--color-math-bg); }
+
+/* ---------- Calendar ---------- */
+.cal { flex: 1; min-height: 0; display: flex; border-top: 1px solid var(--color-line); }
+.cal-side { width: 200px; flex: none; padding: 14px 14px; border-right: 1px solid var(--color-line); overflow: auto; display: flex; flex-direction: column; gap: 18px; background: var(--color-bg); }
+.mini { font-size: 11px; }
+.mini-h { display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 12px; margin-bottom: 6px; }
+.mini-g { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; text-align: center; }
+.mini-g span { height: 24px; line-height: 24px; border-radius: 6px; color: var(--color-ink); }
+.mini-g .wd { color: var(--color-faint); height: 18px; line-height: 18px; }
+.mini-g .out { color: var(--color-faint); }
+.mini-g .wk { background: var(--color-sunken); border-radius: 0; }
+.mini-g .today { background: var(--color-accent-btn); color: #fff; border-radius: 6px; font-weight: 600; }
+.side-h { font-size: 11px; font-weight: 600; color: var(--color-faint); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px; }
+.cal-row { display: flex; align-items: center; gap: 8px; padding: 4px 4px; border-radius: 6px; font-size: 12.5px; }
+.cal-row:hover { background: var(--color-hover); }
+.cal-row .lock { margin-left: auto; color: var(--color-faint); }
+.budget { display: flex; flex-direction: column; gap: 3px; margin-bottom: 8px; font-size: 12px; }
+.budget .row { display: flex; justify-content: space-between; }
+.budget .track { height: 4px; border-radius: 4px; background: var(--color-sunken); overflow: hidden; }
+.budget .track span { display: block; height: 100%; background: var(--a); border-radius: 4px; }
+
+.grid-wrap { flex: 1; min-width: 0; overflow: auto; position: relative; }
+.grid-head { position: sticky; top: 0; z-index: 30; background: var(--color-bg); display: flex; border-bottom: 1px solid var(--color-line); }
+.gutter { width: 52px; flex: none; }
+.dayh { flex: 1; min-width: 76px; text-align: center; padding: 8px 0 6px; }
+.dayh .wd { font-size: 11.5px; color: var(--color-muted); }
+.dayh .num { font-size: 16px; font-weight: 600; width: 30px; height: 30px; line-height: 30px; border-radius: 50%; margin: 2px auto 0; }
+.dayh.today .wd { color: var(--color-accent); font-weight: 600; }
+.dayh.today .num { background: var(--gradient-accent); color: #fff; }
+.allday { position: sticky; top: 63px; z-index: 29; background: var(--color-bg); display: flex; border-bottom: 1px solid var(--color-line); padding: 3px 0; min-height: 26px; }
+.allday .cell { flex: 1; min-width: 76px; padding: 0 2px; display: flex; flex-direction: column; gap: 2px; }
+.allday .pill { font-size: 11px; padding: 1px 6px; border-radius: 5px; background: var(--a-soft); color: var(--a-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.allday .due { background: none; border: 1px dashed var(--color-warn); color: var(--color-warn); }
+.gutter-label { font-size: 10px; color: var(--color-faint); text-align: right; padding: 0 8px 4px 0; align-self: flex-end; }
+.grid-body { display: flex; position: relative; height: 672px; }
+.hours { width: 52px; flex: none; position: relative; }
+.hours span { position: absolute; right: 8px; font-size: 10.5px; color: var(--color-faint); transform: translateY(-50%); }
+.cols { flex: 1; display: flex; position: relative; }
+.hline { position: absolute; left: 0; right: 0; border-top: 1px solid var(--color-grid); }
+.col-day { flex: 1; min-width: 76px; position: relative; border-left: 1px solid var(--color-grid); }
+.col-day.today { background: var(--color-today-col); }
+.col-day.weekend { background: var(--color-weekend); }
+
+/* Slots on the grid */
+.slot-ev { position: absolute; left: 3px; right: 3px; border-radius: 7px; padding: 4px 7px; font-size: 11.5px; line-height: 1.3; overflow: hidden; }
+.slot-ev .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; gap: 4px; align-items: center; }
+.slot-ev .s { font-size: 10.5px; opacity: .85; }
+/* Calendar event: filled with the calendar's hue */
+.ev { background: var(--ev-bg); color: var(--a-ink); border: 1px solid var(--ev-border); }
+/* Time block (planner): area soft fill + left bar */
+.blk { background: var(--blk-bg); color: var(--a-ink); border-left: 3px solid var(--a); box-shadow: var(--shadow-xs); }
+/* Recorded time: diagonal hatching in the area hue */
+.rec { color: var(--a-ink); border: 1px solid var(--ev-border); background: repeating-linear-gradient(135deg, var(--a-soft) 0 6px, var(--rec-stripe) 6px 8px); }
+.rec .t svg { color: var(--color-ok); }
+/* Proposed (ghost): dashed accent outline, only after Accept it becomes a block */
+.ghost { border: 1.5px dashed var(--color-accent); background: var(--color-accent-soft); color: var(--color-accent); opacity: .9; }
+.slot-ev.current { box-shadow: 0 0 0 2px var(--a), var(--shadow-sm); }
+.now { position: absolute; left: 0; right: 0; height: 2px; background: var(--gradient-accent); z-index: 20; }
+.now::before { content: ''; position: absolute; left: -5px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--color-accent); box-shadow: 0 0 0 3px var(--color-bg); }
+.now-label { position: absolute; left: -50px; top: -9px; font-size: 10px; font-weight: 600; color: #fff; background: var(--color-accent-btn); border-radius: 5px; padding: 1px 5px; z-index: 21; }
+
+/* Task pane */
+.tpane { width: 272px; flex: none; border-left: 1px solid var(--color-line); background: var(--color-panel-side); display: flex; flex-direction: column; min-height: 0; }
+.tpane-h { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--color-line); }
+.tpane-h h2 { margin: 0; font-size: 13.5px; font-weight: 600; flex: 1; }
+.tpane-b { overflow: auto; padding: 8px 14px 16px; }
+.tgroup { font-size: 11px; font-weight: 600; color: var(--color-faint); text-transform: uppercase; letter-spacing: .05em; margin: 12px 0 2px; display: flex; gap: 6px; }
+.trow { display: flex; gap: 9px; align-items: flex-start; padding: 7px 6px; margin: 0 -6px; border-radius: var(--radius-md); font-size: 12.5px; }
+.trow:hover { background: var(--color-hover); }
+.trow .body { flex: 1; min-width: 0; }
+.trow .meta { display: flex; gap: 6px; margin-top: 4px; flex-wrap: wrap; align-items: center; font-size: 11px; color: var(--color-faint); }
+@media (max-width: 1180px) { .tpane { display: none; } }
+@media (max-width: 900px) { .cal-side { display: none; } }
+
+/* Popover (block details) */
+.popover { position: absolute; z-index: 40; width: 260px; background: var(--color-raised); border: 1px solid var(--color-line); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop); padding: 12px 14px; font-size: 12.5px; }
+.popover h4 { margin: 0 0 2px; font-size: 13px; }
+.slot-ev.selected { box-shadow: 0 0 0 2px var(--color-accent), var(--shadow-pop); z-index: 5; }
+/* ===== Theme: calm and neutral, colour only where it carries meaning ===== */
+:root {
+  --color-backdrop: #e8e8eb;
+  --color-bg: #fafafa; --color-panel: #ffffff; --color-raised: #ffffff; --color-sunken: #f3f3f5;
+  --color-sidebar: #f4f4f6; --color-panel-side: #fdfdfd; --color-hover: rgba(20, 20, 30, .045);
+  --color-line: #e6e6ea; --color-line-strong: #d3d4da; --color-grid: #efeff2;
+  --color-ink: #17181c; --color-muted: #5f636d; --color-faint: #878b96;
+  --color-accent: #24633d; --color-accent-btn: #265537; --color-accent-soft: #e1f0e6; --color-focus: rgba(38, 85, 55, .24);
+  --gradient-accent: linear-gradient(135deg, #2a6e46 0%, #1d7f76 100%);
+  --color-danger: #d23434; --color-danger-soft: #fdeceb; --color-warn: #a8500a; --color-warn-soft: #fff4e5; --color-ok: #157a3c; --color-ok-soft: #e6f5eb;
+  --color-math-bg: var(--color-sunken); --color-today-col: rgba(38, 99, 61, .03); --color-weekend: rgba(20, 20, 30, .012);
+  --radius-md: 8px; --radius-lg: 12px; --radius-xl: 14px;
+  --shadow-xs: 0 1px 1px rgba(16, 16, 24, .04); --shadow-sm: 0 1px 2px rgba(16, 16, 24, .04);
+  --shadow-pop: 0 8px 28px rgba(16, 16, 24, .12), 0 1px 3px rgba(16, 16, 24, .06);
+  --shadow-accent: 0 1px 2px rgba(38, 85, 55, .25); --shadow-window: 0 20px 60px rgba(16, 16, 24, .12);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-backdrop: #040506;
+    --color-bg: #0e0f13; --color-panel: #15171c; --color-raised: #1a1c22; --color-sunken: #121318;
+    --color-sidebar: #0b0c0f; --color-panel-side: #111216; --color-hover: rgba(255, 255, 255, .055);
+    --color-line: #24262d; --color-line-strong: #363942; --color-grid: #1a1c21;
+    --color-ink: #ececf1; --color-muted: #a0a4af; --color-faint: #747985;
+    --color-accent: #5fbf86; --color-accent-btn: #367f53; --color-accent-soft: #183223; --color-focus: rgba(95, 191, 134, .32);
+    --gradient-accent: linear-gradient(135deg, #3a8a5a 0%, #21897e 100%);
+    --color-danger: #f87171; --color-danger-soft: #3a1818; --color-warn: #f0b35a; --color-warn-soft: #2e2312; --color-ok: #4ade80; --color-ok-soft: #12301e;
+    --color-today-col: rgba(95, 191, 134, .04); --color-weekend: rgba(255, 255, 255, .012);
+    --shadow-xs: none; --shadow-sm: none; --shadow-pop: 0 12px 36px rgba(0, 0, 0, .5); --shadow-accent: none; --shadow-window: 0 20px 60px rgba(0, 0, 0, .6);
+  }
+}
+:root[data-theme="dark"] {
+  --color-backdrop: #040506;
+  --color-bg: #0e0f13; --color-panel: #15171c; --color-raised: #1a1c22; --color-sunken: #121318;
+  --color-sidebar: #0b0c0f; --color-panel-side: #111216; --color-hover: rgba(255, 255, 255, .055);
+  --color-line: #24262d; --color-line-strong: #363942; --color-grid: #1a1c21;
+  --color-ink: #ececf1; --color-muted: #a0a4af; --color-faint: #747985;
+  --color-accent: #5fbf86; --color-accent-btn: #367f53; --color-accent-soft: #183223; --color-focus: rgba(95, 191, 134, .32);
+  --gradient-accent: linear-gradient(135deg, #3a8a5a 0%, #21897e 100%);
+  --color-danger: #f87171; --color-danger-soft: #3a1818; --color-warn: #f0b35a; --color-warn-soft: #2e2312; --color-ok: #4ade80; --color-ok-soft: #12301e;
+  --color-today-col: rgba(95, 191, 134, .04); --color-weekend: rgba(255, 255, 255, .012);
+  --shadow-xs: none; --shadow-sm: none; --shadow-pop: 0 12px 36px rgba(0, 0, 0, .5); --shadow-accent: none; --shadow-window: 0 20px 60px rgba(0, 0, 0, .6);
+}
+
+/* Skin details */
+.slot-ev { --ev-bg: color-mix(in srgb, var(--a) 13%, var(--color-panel)); --ev-border: color-mix(in srgb, var(--a) 28%, transparent); --blk-bg: var(--a-soft); --rec-stripe: color-mix(in srgb, var(--a) 22%, var(--a-soft)); }
+.nav-item.on { background: var(--color-panel); color: var(--color-ink); box-shadow: var(--shadow-xs), 0 0 0 1px var(--color-line); }
+.nav-item.on svg { color: var(--color-accent); }
+.fitem.ai::before { content: ''; position: absolute; left: -1px; top: 12px; bottom: 12px; width: 2px; border-radius: 2px; background: var(--gradient-accent); }
+.hero-wash { display: none; }
+
+/* ===================== Home v2: one calm column ===================== */
+.window { height: 900px; }
+.header { border-bottom: 1px solid transparent; }
+.header .sub { margin-top: 1px; }
+.home1 { max-width: 720px; margin: 0 auto; padding: 6px 28px 48px; display: flex; flex-direction: column; gap: 28px; }
+@media (max-width: 720px) { .home1 { padding: 4px 16px 32px; } }
+
+/* Section heading: small, with a count and grey meta on the right */
+.sec-h { display: flex; align-items: baseline; gap: 8px; margin: 0 2px 8px; }
+.sec-h h2 { margin: 0; font-size: 13px; font-weight: 600; }
+.sec-h .n { font-size: 12px; color: var(--color-faint); font-variant-numeric: tabular-nums; }
+.sec-h .meta { margin-left: auto; font-size: 11.5px; color: var(--color-faint); text-align: right; }
+.sec-h .meta button { border: 0; background: none; padding: 0; color: var(--color-accent); font-size: 11.5px; }
+
+/* A list card: rows divided by hairlines */
+.list { background: var(--color-panel); border: 1px solid var(--color-line); border-radius: var(--radius-xl); box-shadow: var(--shadow-sm); overflow: hidden; }
+.row { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 8px 14px; border-top: 1px solid var(--color-line); font-size: 13px; position: relative; }
+.list > .row:first-child, .list > details:first-child > .row { border-top: 0; }
+.list > details + details > .row, .list > details + .row, .list > .row + details > .row { border-top: 1px solid var(--color-line); }
+.row:hover { background: var(--color-hover); }
+.row .lead { width: 18px; display: grid; place-items: center; flex: none; color: var(--color-faint); }
+.row .txt { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; }
+.row .title { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; max-width: 60%; }
+.row .pre { color: var(--color-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; font-size: 12.5px; }
+.row .when { font-size: 11.5px; color: var(--color-faint); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.row .acts { display: flex; gap: 4px; flex: none; }
+/* Secondary row actions appear on hover or keyboard focus (Raycast / Linear); the primary one always shows */
+.row .acts .hov { opacity: 0; }
+.row:hover .acts .hov, .row:focus-within .acts .hov { opacity: 1; }
+@media (hover: none) { .row .acts .hov { opacity: 1; } }
+.chev { color: var(--color-faint); transition: transform .15s; flex: none; }
+details[open] > summary .chev { transform: rotate(90deg); }
+summary { list-style: none; cursor: default; }
+summary::-webkit-details-marker { display: none; }
+summary:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; border-radius: 0; }
+.detail { padding: 4px 14px 14px 42px; font-size: 13px; }
+.detail .prose { font-size: 13px; }
+.detail .actions { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; align-items: center; }
+
+/* Now / Next: one compact strip */
+.nowbar { display: flex; align-items: stretch; background: var(--color-panel); border: 1px solid var(--color-line); border-radius: var(--radius-xl); box-shadow: var(--shadow-sm); }
+.nowbar .cell { flex: 1; min-width: 0; padding: 12px 16px; display: flex; flex-direction: column; gap: 3px; }
+.nowbar .cell + .cell { border-left: 1px solid var(--color-line); }
+.nowbar .lbl { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--color-faint); }
+.nowbar .lbl.on { color: var(--color-accent); }
+.nowbar .t { font-weight: 600; display: flex; gap: 8px; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nowbar .progress { margin-top: 6px; }
+.nowbar .side { display: flex; align-items: center; padding: 0 12px; gap: 4px; border-left: 1px solid var(--color-line); }
+@media (max-width: 620px) { .nowbar { flex-wrap: wrap; } .nowbar .cell + .cell { border-left: 0; border-top: 1px solid var(--color-line); flex-basis: 100%; } .nowbar .side { border-left: 0; } }
+
+/* Focus today: ranked priorities, numbers as quiet markers */
+.rank { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 10.5px; font-weight: 600; background: var(--color-accent-soft); color: var(--color-accent); flex: none; }
+.more { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; border-top: 1px solid var(--color-line); background: none; padding: 8px 14px 8px 42px; font-size: 12px; color: var(--color-muted); text-align: left; }
+.more:hover { background: var(--color-hover); color: var(--color-ink); }
+.rate { display: inline-flex; gap: 2px; }
+.rate button { border: 0; background: none; padding: 2px 4px; border-radius: 6px; color: var(--color-faint); font-size: 12px; }
+.rate button:hover { background: var(--color-hover); color: var(--color-ink); }
+
+/* Assistant: one status line with a badge of what waits for a click */
+.asst > summary { min-height: 48px; }
+.asst-ico { width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; background: var(--color-accent-soft); color: var(--color-accent); flex: none; margin-left: -3px; }
+.badge { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; background: var(--color-accent-btn); color: #fff; font-size: 11px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.badge.quiet { background: var(--color-sunken); color: var(--color-muted); border: 1px solid var(--color-line); }
+.slotdots { display: inline-flex; gap: 4px; align-items: center; }
+.asst-body { border-top: 1px solid var(--color-line); background: var(--color-bg); }
+.asst-body > .row, .asst-body > details > .row { padding-left: 42px; background: none; }
+.asst-body > .row:first-child { border-top: 0; }
+.asst-body > details > .row { border-top: 1px solid var(--color-line); }
+.asst-body .detail { padding-left: 70px; }
+.kind { font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--color-faint); width: 68px; flex: none; }
+.wrap-pre { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.foot-tools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 10px 14px 12px 42px; border-top: 1px solid var(--color-line); font-size: 11.5px; color: var(--color-faint); }
+.foot-tools .grow { flex: 1; }
+.calls { margin: 6px 0 0; padding: 0; list-style: none; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 11.5px; color: var(--color-muted); display: flex; flex-direction: column; gap: 2px; }
+.calls .ok { color: var(--color-ok); }
+
+/* Group label inside a list (Proposed / Results / Due) */
+.glabel { padding: 10px 14px 4px 42px; font-size: 11px; font-weight: 600; color: var(--color-faint); text-transform: uppercase; letter-spacing: .05em; border-top: 1px solid var(--color-line); }
+.list > .glabel:first-child { border-top: 0; }
+.glabel + .row, .glabel + details > .row { border-top: 0; }
+
+/* Later today */
+.sched .row .time { width: 92px; flex: none; color: var(--color-muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.sched .bar { width: 3px; height: 18px; border-radius: 3px; background: var(--a); flex: none; }
+
+/* Quiet footer: secondary info, out of the way */
+.foot { display: flex; flex-direction: column; gap: 4px; padding: 14px 2px 0; border-top: 1px solid var(--color-line); font-size: 12px; color: var(--color-faint); }
+.foot .fl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 26px; }
+.foot .fl .grow { flex: 1; }
+.foot .link { border: 0; background: none; padding: 0 2px; color: var(--color-accent); font-size: 12px; }
+.foot .link:hover { text-decoration: underline; }
+.wdot { width: 6px; height: 6px; border-radius: 50%; background: var(--color-warn); flex: none; }
+
+/* Mockup legend: what moved where (not part of the app) */
+.note { position: relative; }
+.note[data-n]::after { content: attr(data-n); position: absolute; right: -26px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; border-radius: 50%; background: #c2410c; color: #fff; font-size: 10px; font-weight: 700; display: none; place-items: center; }
+body.notes .note[data-n]::after { display: grid; }
+.legend { display: none; max-width: 1400px; margin: 0 auto 32px; padding: 14px 18px; border: 1px dashed #c2410c; border-radius: 12px; font-size: 12.5px; background: var(--color-panel); }
+body.notes .legend { display: block; }
+.legend ol { margin: 6px 0 0; padding-left: 20px; columns: 2; column-gap: 32px; }
+.legend li { margin: 0 0 4px; break-inside: avoid; }
+@media (max-width: 900px) { .legend ol { columns: 1; } }
+.list .note[data-n]::after { right: auto; left: 12px; }
+.btn.note[data-n]::after { right: -6px; top: -4px; transform: none; }
+.when-open { display: none; } details[open] > summary .when-open { display: inline; } details[open] > summary .when-closed { display: none; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></symbol>
+  <symbol id="i-tasks" viewBox="0 0 24 24"><path d="m4 6 2 2 3-3M4 13l2 2 3-3M12 7h8M12 14h8M12 20h8"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M3 13h5l1.5 3h5L16 13h5M5 5h14l2 8v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6z"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9M10 20a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H20v15H5.5A1.5 1.5 0 0 0 4 19.5zM4 19.5A1.5 1.5 0 0 0 5.5 21H20"/></symbol>
+  <symbol id="i-trend" viewBox="0 0 24 24"><path d="m3 17 6-6 4 4 8-8M15 7h6v6"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></symbol>
+  <symbol id="i-bot" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 13v1M15 13v1M2 14h2M20 14h2"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M7 10v10H4V10zM7 10l4-7a2 2 0 0 1 3 2l-1 5h6a2 2 0 0 1 2 2.3l-1.3 6A2 2 0 0 1 17.7 20H7"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M7 14V4H4v10zM7 14l4 7a2 2 0 0 0 3-2l-1-5h6a2 2 0 0 0 2-2.3l-1.3-6A2 2 0 0 0 17.7 4H7"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5M12 16h.01"/></symbol>
+  <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3l7.5-7.5a4 4 0 0 0-2-2zM15 3.5a4 4 0 0 1 5.5 5.5l-3-1-1-3z"/></symbol>
+  <symbol id="i-layout" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 10h18M10 10v10"/></symbol>
+  <symbol id="i-broom" viewBox="0 0 24 24"><path d="M14 4l6 6M12 6l6 6-5 5H7l-2-2v-4z"/></symbol>
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+</svg>
+
+<div class="mock-bar">
+  <b>AI Center · Home v2 · less crowded</b>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <div class="seg" aria-label="State">
+      <button class="on" data-state="calm">Collapsed</button><button data-state="open">Expanded</button>
+    </div>
+    <div class="seg" aria-label="Notes">
+      <button class="on" data-notes="off">Clean</button><button data-notes="on">What moved</button>
+    </div>
+    <div class="seg" aria-label="Theme">
+      <button class="on" data-theme-btn="auto">System</button><button data-theme-btn="light">Light</button><button data-theme-btn="dark">Dark</button>
+    </div>
+  </div>
+</div>
+
+<div class="window">
+  <aside class="sidebar">
+    <div class="lights"><span></span><span></span><span></span></div>
+    <div class="brand"><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="16" cy="16" r="12.5"/><circle cx="16" cy="16" r="7"/></g><circle cx="16" cy="16" r="2.75" fill="currentColor"/></svg>AI Center</div>
+    <button class="nav-item on"><svg class="i"><use href="#i-home"/></svg>Home<span class="count">6</span></button>
+    <div class="nav-label">Plan</div>
+    <button class="nav-item"><svg class="i"><use href="#i-cal"/></svg>Calendar</button>
+    <button class="nav-item"><svg class="i"><use href="#i-tasks"/></svg>Tasks<span class="count">12</span></button>
+    <button class="nav-item"><svg class="i"><use href="#i-inbox"/></svg>Inbox<span class="count">3</span></button>
+    <div class="nav-label">Look back</div>
+    <button class="nav-item"><svg class="i"><use href="#i-bell"/></svg>Alerts<span class="count">1</span></button>
+    <button class="nav-item"><svg class="i"><use href="#i-book"/></svg>Docs</button>
+    <button class="nav-item"><svg class="i"><use href="#i-trend"/></svg>Review</button>
+    <div class="nav-spacer"></div>
+    <button class="nav-item"><svg class="i"><use href="#i-gear"/></svg>Settings<span class="count"><span class="wdot" title="Setup check: 1 file missing" style="display:inline-block;vertical-align:middle;margin-right:6px"></span><span class="kbd">⌘,</span></span></button>
+  </aside>
+
+  <main class="main">
+    <header class="header">
+      <div class="note" data-n="1">
+        <h1>Good evening</h1>
+        <div class="sub">Monday, 21 December</div>
+      </div>
+      <span class="grow"></span>
+      <button class="btn btn-ghost" style="color:var(--color-accent)"><svg class="i sm"><use href="#i-clock"/></svg>1 block to log</button>
+      <button class="btn btn-ghost btn-icon note" data-n="2" title="More: Edit the Home layout, Something was missed, Setup check"><svg class="i"><use href="#i-more"/></svg></button>
+      <button class="btn btn-default">Open calendar</button>
+    </header>
+
+    <div class="scroll">
+      <div class="home1">
+
+        <!-- 1. What matters now -->
+        <section>
+          <div class="nowbar">
+            <div class="cell a-blue">
+              <span class="lbl on">Now · until 17:30</span>
+              <span class="t"><span class="dot"></span>Project report: write the results section</span>
+              <div class="progress"><span style="width:62%"></span></div>
+            </div>
+            <div class="cell a-violet">
+              <span class="lbl">Next · 17:30</span>
+              <span class="t"><span class="dot"></span>Study group: exercise sheet 7</span>
+              <span class="faint" style="font-size:11.5px">45 min · Room B, second floor</span>
+            </div>
+            <div class="side"><button class="btn btn-ghost btn-icon" title="Start the timer"><svg class="i sm"><use href="#i-play"/></svg></button></div>
+          </div>
+        </section>
+
+        <section>
+          <div class="sec-h note" data-n="3"><h2>Focus today</h2><span class="n">5</span><span class="meta">from the morning brief · <span class="rate"><button title="Useful"><svg class="i sm"><use href="#i-up"/></svg></button><button title="Not useful"><svg class="i sm"><use href="#i-down"/></svg></button></span></span></div>
+          <div class="list">
+            <div class="row"><span class="lead"><span class="rank">1</span></span><span class="txt"><span class="title" style="max-width:none;white-space:normal">Finish the results section of the project report before the study group</span></span></div>
+            <div class="row"><span class="lead"><span class="rank">2</span></span><span class="txt"><span class="title" style="max-width:none;white-space:normal">Answer the venue about the seat count for Friday</span></span><span class="when" style="color:var(--color-danger)">overdue</span></div>
+            <div class="row"><span class="lead"><span class="rank">3</span></span><span class="txt"><span class="title" style="max-width:none;white-space:normal">Check exercise 4: does <span class="math"><span class="bigop"><span class="sym">∑</span><span class="lim"><span><i>n</i>=1</span><span>∞</span></span></span> <span class="frac"><span>1</span><span><i>n</i><sup>2</sup></span></span></span> converge?</span></span></div>
+            <div class="more-wrap" hidden data-more="focus">
+              <div class="row"><span class="lead"><span class="rank">4</span></span><span class="txt"><span class="title" style="max-width:none;white-space:normal">Renew the library card</span></span></div>
+              <div class="row"><span class="lead"><span class="rank">5</span></span><span class="txt"><span class="title" style="max-width:none;white-space:normal">Book the train for the 28th</span></span></div>
+            </div>
+            <button class="more" data-toggle="focus"><svg class="i sm"><use href="#i-right"/></svg><span>Show 2 more</span></button>
+          </div>
+        </section>
+
+        <!-- 2. Waiting for you: assistant + triage, everything that needs a click -->
+        <section>
+          <div class="sec-h note" data-n="4"><h2>Waiting for you</h2><span class="n">6</span><span class="meta">nothing happens until you click</span></div>
+          <div class="list">
+
+            <!-- Assistant: one status line, badge = drafts + bundles + wrap-up -->
+            <details class="asst" data-expand>
+              <summary class="row">
+                <span class="asst-ico"><svg class="i sm"><use href="#i-bot"/></svg></span>
+                <span class="txt"><span class="title">Assistant</span><span class="pre">Evening wrap-up ready · 3 runs today, all done · next 07:00</span></span>
+                <span class="slotdots" title="07:00 done · 14:00 done · 19:00 done"><span class="sdot done"></span><span class="sdot done"></span><span class="sdot done"></span></span>
+                <span class="badge" title="1 wrap-up, 1 reply draft, 1 calendar bundle">3 to review</span>
+                <svg class="i sm chev"><use href="#i-right"/></svg>
+              </summary>
+              <div class="asst-body">
+
+                <details data-expand>
+                  <summary class="row"><span class="kind">Wrap-up</span><span class="txt"><span class="title">Evening wrap-up · 21 December</span><span class="pre wrap-pre">No work logged today; 4 planned items, 5 overdue tasks, 4 open items from mail.</span></span><span class="acts"><span class="btn btn-ghost" style="color:var(--color-accent)"><span class="when-closed">Show</span><span class="when-open">Hide</span></span></span></summary>
+                  <div class="detail prose">
+                    <p><b>Recorded work:</b> none. Nothing is logged for today yet.</p>
+                    <p><b>Planned today (not confirmed as done):</b></p>
+                    <ul>
+                      <li>10:00–11:00 Doctor's appointment (Personal)</li>
+                      <li>10:00–11:30 Project meeting (Work). This overlaps the appointment.</li>
+                      <li>12:00–13:00 Lunch</li>
+                      <li>19:00–19:45 Dinner</li>
+                    </ul>
+                    <p><b>Overdue tasks:</b></p>
+                    <ul>
+                      <li>Write the quarterly report (due 11 Dec)</li>
+                      <li>Prepare the workshop slides (due 4 Dec)</li>
+                      <li>Renew the library card (Personal, due 15 Dec)</li>
+                      <li>Return the borrowed projector (due 18 Dec)</li>
+                      <li>Send the reading notes to the group (due 19 Dec)</li>
+                    </ul>
+                    <p><b>Open items from mail (not verified against the mailbox):</b></p>
+                    <ul>
+                      <li>Submit the workshop preference form to the front desk (due today)</li>
+                      <li>Confirm whether you can attend the 18 December meeting, which moved to 11:30 (deadline passed)</li>
+                      <li>Reply to the venue with the seat count for Friday (deadline passed)</li>
+                      <li>Check the winter exam schedule; deregistration is open from 22 December to 17 January</li>
+                    </ul>
+                    <div class="actions"><button class="btn btn-primary">Save wrap-up</button><button class="btn btn-ghost">Discard</button><span class="faint" style="font-size:11.5px;margin-left:auto">Saved to the weekly log only after you click</span></div>
+                  </div>
+                </details>
+
+                <details data-expand>
+                  <summary class="row"><span class="kind">Reply</span><span class="txt"><span class="title">Re: Meeting the day after tomorrow?</span><span class="pre">"Thanks, 12:00 on the 23rd works for me. I'll bring the…"</span></span><span class="acts"><span class="btn btn-default">Review reply</span></span></summary>
+                  <div class="detail">
+                    <div class="draft" style="margin:0">Thanks, 12:00 on the 23rd works for me. I'll bring the printed agenda and the budget sheet. See you then.</div>
+                    <div class="actions"><button class="btn btn-primary"><svg class="i sm"><use href="#i-mail"/></svg>Send</button><button class="btn btn-default">Save as draft</button><button class="btn btn-ghost">Edit</button><button class="btn btn-ghost btn-danger">Discard</button></div>
+                  </div>
+                </details>
+
+                <details data-expand>
+                  <summary class="row"><span class="kind">Calendar</span><span class="txt"><span class="title">3 changes for 23 December</span><span class="pre">add 1 event, move 1, remove 1</span></span><span class="acts"><span class="btn btn-default">Review changes</span></span></summary>
+                  <div class="detail">
+                    <div class="bundle">
+                      <div class="bundle-h"><svg class="i sm"><use href="#i-cal"/></svg>Bundle · 3 changes · applied together or not at all</div>
+                      <div class="bundle-row"><span class="op">Add</span><span style="flex:1">Meeting with the venue · Wed 12:00–13:00</span><span class="chip calc cal-work"><span class="dot"></span>Work</span></div>
+                      <div class="bundle-row"><span class="op">Move</span><span style="flex:1">Reading block · Wed 12:00 → 14:00</span><span class="chip a-blue"><span class="dot"></span>Planner</span></div>
+                      <div class="bundle-row"><span class="op">Remove</span><span style="flex:1">Hold: lunch with the team · Wed 12:30</span><span class="chip calc cal-personal"><span class="dot"></span>Personal</span></div>
+                      <div class="bundle-f"><button class="btn btn-ghost">Reject all</button><button class="btn btn-primary">Apply 3 changes</button></div>
+                    </div>
+                  </div>
+                </details>
+
+                <details class="note" data-n="5">
+                  <summary class="row"><span class="kind">Runs</span><span class="txt"><span class="title" style="font-weight:400;color:var(--color-muted)">Run details</span><span class="pre faint">last run 19:06–19:07 · 17 tool calls allowed, 0 refused</span></span><svg class="i sm chev"><use href="#i-right"/></svg></summary>
+                  <div class="detail">
+                    <div class="slots" style="margin-top:0">
+                      <div class="slot"><span class="sdot done"></span><span class="time tnum">07:00</span><span class="what">Morning brief and mail triage</span><span class="chip chip-ok">Done</span></div>
+                      <div class="slot"><span class="sdot done"></span><span class="time tnum">14:00</span><span class="what">Afternoon mail triage</span><span class="chip chip-ok">Done</span></div>
+                      <div class="slot"><span class="sdot done"></span><span class="time tnum">19:00</span><span class="what">Evening wrap-up and mail triage</span><span class="chip chip-ok">Done</span></div>
+                    </div>
+                    <p class="muted" style="margin:6px 0 0;font-size:12.5px">Read 11 emails; posted 0 results and proposed 0 tasks (two results and one task were already posted earlier). Proposed a reply draft and a calendar bundle for the 12:00 meeting on 23 December, both for your review.</p>
+                    <details style="margin-top:8px">
+                      <summary class="faint" style="font-size:12px;display:flex;gap:6px;align-items:center"><svg class="i sm chev"><use href="#i-right"/></svg>Tool calls · 17</summary>
+                      <ul class="calls">
+                        <li><span class="ok">✓</span> mail.list_unread · 11 messages</li>
+                        <li><span class="ok">✓</span> vault.get_today</li>
+                        <li><span class="ok">✓</span> feed.list_results</li>
+                        <li><span class="ok">✓</span> mail.read · 3 messages</li>
+                        <li><span class="ok">✓</span> drafts.propose_reply</li>
+                        <li><span class="ok">✓</span> calendar.propose_bundle · 3 changes</li>
+                        <li class="faint">… 11 more</li>
+                      </ul>
+                    </details>
+                  </div>
+                </details>
+
+                <div class="foot-tools">
+                  <button class="btn btn-default"><svg class="i sm"><use href="#i-play"/></svg>Run mail triage now</button>
+                  <span class="grow"></span>
+                  <button class="btn btn-ghost note" data-n="6"><svg class="i sm"><use href="#i-alert"/></svg>Something was missed</button>
+                  <span>Slots in Settings → AI</span>
+                </div>
+              </div>
+            </details>
+
+            <!-- Proposed tasks -->
+            <div class="glabel">Proposed tasks</div>
+            <div class="row">
+              <span class="lead"><svg class="i sm"><use href="#i-plus"/></svg></span>
+              <span class="txt"><span class="title">Book a room for the study group</span><span class="pre">from email-triage · due Wed</span></span>
+              <span class="acts"><button class="btn btn-ghost hov" title="Dismiss"><svg class="i sm"><use href="#i-x"/></svg></button><button class="btn btn-default">Accept</button></span>
+            </div>
+
+            <!-- Results: one line each, body on click -->
+            <div class="glabel note" data-n="7">Results · 2</div>
+            <details data-expand>
+              <summary class="row a-violet">
+                <span class="lead"><span class="dot"></span></span>
+                <span class="txt"><span class="title">Exercise 4: the series converges</span><span class="pre">study-helper · <span class="math"><span class="bigop"><span class="sym">∑</span></span> 1/<i>n</i><sup>2</sup> = <i>π</i><sup>2</sup>/6</span></span></span>
+                <span class="when">16:42</span>
+                <svg class="i sm chev"><use href="#i-right"/></svg>
+              </summary>
+              <div class="detail prose">
+                <p>Compare with the integral: for <span class="math"><i>n</i> ≥ 2</span>, <span class="math">1/<i>n</i><sup>2</sup> ≤ <span class="bigop"><span class="sym">∫</span><span class="lim"><span><i>n</i>−1</span><span><i>n</i></span></span></span> <i>x</i><sup>−2</sup> d<i>x</i></span>, so the partial sums stay below 2. The exact value is</p>
+                <span class="math math-display"><span class="bigop"><span class="sym">∑</span><span class="lim"><span><i>n</i>=1</span><span>∞</span></span></span> <span class="frac"><span>1</span><span><i>n</i><sup>2</sup></span></span> = <span class="frac"><span><i>π</i><sup>2</sup></span><span>6</span></span> ≈ 1.645</span>
+                <div class="actions"><button class="btn btn-default"><svg class="i sm"><use href="#i-check"/></svg>Done</button><button class="btn btn-ghost"><svg class="i sm"><use href="#i-open"/></svg>Open the file</button><button class="btn btn-ghost">Dismiss</button><span class="rate" style="margin-left:auto"><button title="Useful"><svg class="i sm"><use href="#i-up"/></svg></button><button title="Not useful"><svg class="i sm"><use href="#i-down"/></svg></button></span></div>
+              </div>
+            </details>
+            <details data-expand>
+              <summary class="row a-cyan">
+                <span class="lead"><span class="dot"></span></span>
+                <span class="txt"><span class="title">Reading list for the week</span><span class="pre">research · 6 papers, 2 marked as must-read</span></span>
+                <span class="when">11:05</span>
+                <svg class="i sm chev"><use href="#i-right"/></svg>
+              </summary>
+              <div class="detail prose">
+                <ul><li><b>Must-read:</b> a survey of scheduling heuristics (32 pages)</li><li><b>Must-read:</b> notes on spaced repetition for problem sets</li><li>Four optional papers, listed in the file</li></ul>
+                <div class="actions"><button class="btn btn-default"><svg class="i sm"><use href="#i-check"/></svg>Done</button><button class="btn btn-ghost"><svg class="i sm"><use href="#i-open"/></svg>Open the file</button><button class="btn btn-ghost">Dismiss</button></div>
+              </div>
+            </details>
+
+            <!-- Due: counts first -->
+            <div class="glabel">Overdue and due today · 6</div>
+            <div class="row"><span class="lead"><span class="check"></span></span><span class="txt"><span class="title">Submit the workshop preference form</span></span><span class="when" style="color:var(--color-warn)">today 17:00</span></div>
+            <div class="row"><span class="lead"><span class="check"></span></span><span class="txt"><span class="title">Write the quarterly report</span></span><span class="when" style="color:var(--color-danger)">10 days ago</span></div>
+            <div class="more-wrap" hidden data-more="due">
+              <div class="row"><span class="lead"><span class="check"></span></span><span class="txt"><span class="title">Renew the library card</span></span><span class="when" style="color:var(--color-danger)">6 days ago</span></div>
+              <div class="row"><span class="lead"><span class="check"></span></span><span class="txt"><span class="title">Return the borrowed projector</span></span><span class="when" style="color:var(--color-danger)">3 days ago</span></div>
+              <div class="row"><span class="lead"><span class="check"></span></span><span class="txt"><span class="title">Send the reading notes to the group</span></span><span class="when" style="color:var(--color-danger)">2 days ago</span></div>
+              <div class="row"><span class="lead"><span class="check"></span></span><span class="txt"><span class="title">Prepare the workshop slides</span></span><span class="when" style="color:var(--color-danger)">17 days ago</span></div>
+            </div>
+            <button class="more" data-toggle="due"><svg class="i sm"><use href="#i-right"/></svg><span>Show 4 more</span></button>
+          </div>
+        </section>
+
+        <!-- 3. Rest of the day -->
+        <section>
+          <div class="sec-h note" data-n="8"><h2>Later today</h2><span class="n">3</span><span class="meta">3h 30m planned · 1h 30m in events · 4 due this week</span></div>
+          <div class="list sched">
+            <div class="row a-violet"><span class="time">17:30–18:15</span><span class="bar"></span><span class="txt"><span class="title">Study group: exercise sheet 7</span></span></div>
+            <div class="row calc cal-personal"><span class="time">19:00–19:45</span><span class="bar"></span><span class="txt"><span class="title">Dinner</span></span></div>
+            <div class="row a-amber"><span class="time">20:00–20:45</span><span class="bar"></span><span class="txt"><span class="title">Training: easy run</span></span></div>
+          </div>
+        </section>
+
+        <!-- 4. Brief sections from the Home layout: collapsed, count in the line -->
+        <section>
+          <div class="sec-h note" data-n="9"><h2>From the brief</h2><span class="meta">laid out by workflows/home-layout.md</span></div>
+          <div class="list">
+            <details data-expand>
+              <summary class="row"><span class="lead"><svg class="i sm"><use href="#i-mail"/></svg></span><span class="txt"><span class="title">Email</span><span class="pre">4 points · 2 need a reply</span></span><svg class="i sm chev"><use href="#i-right"/></svg></summary>
+              <div class="detail prose">
+                <ul><li>The venue asks for the seat count for Friday (reply drafted above).</li><li>The front desk reminds you about the workshop preference form, due today.</li><li>The 18 December meeting moved to 11:30.</li><li>Winter exam schedule published; deregistration opens tomorrow.</li></ul>
+                <div class="actions"><span class="rate"><button title="Useful"><svg class="i sm"><use href="#i-up"/></svg></button><button title="Not useful"><svg class="i sm"><use href="#i-down"/></svg></button></span></div>
+              </div>
+            </details>
+            <details data-expand>
+              <summary class="row"><span class="lead"><svg class="i sm"><use href="#i-inbox"/></svg></span><span class="txt"><span class="title">Suggested for the temporary inbox</span><span class="pre">2 suggestions · nothing is added until you click</span></span><svg class="i sm chev"><use href="#i-right"/></svg></summary>
+              <div class="detail">
+                <div class="task-row"><span class="title">Look up the exam deregistration rules</span><button class="btn btn-default"><svg class="i sm"><use href="#i-plus"/></svg>Add</button></div>
+                <div class="task-row"><span class="title">Ask the group who takes the projector back</span><button class="btn btn-default"><svg class="i sm"><use href="#i-plus"/></svg>Add</button></div>
+              </div>
+            </details>
+          </div>
+        </section>
+
+        <!-- 5. Quiet footer: setup, cleanup, layout -->
+        <footer class="foot note" data-n="10">
+          <div class="fl"><span class="wdot"></span><span>Setup check: 1 framework file missing</span><button class="link">Review</button><button class="link">Add it</button><span class="grow"></span><button class="link" title="Hide until something changes" style="color:var(--color-faint)">Hide</button></div>
+          <div class="fl"><svg class="i sm"><use href="#i-broom"/></svg><span>Cleanup: 38 old briefs and results can go</span><button class="link">Preview</button></div>
+          <div class="fl"><svg class="i sm"><use href="#i-layout"/></svg><button class="link" style="color:var(--color-faint)">Edit the Home layout</button></div>
+        </footer>
+
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="legend">
+  <b>What moved where</b> (numbers match the orange markers)
+  <ol>
+    <li>Header: greeting and date only. The stats line moved to "Later today" (8).</li>
+    <li>⋯ menu: Edit the Home layout, Something was missed, Setup check (also in the footer).</li>
+    <li>Focus today: the brief's priorities, top 3, "Show 2 more"; rating thumbs in the heading.</li>
+    <li>Waiting for you: everything that needs a click in one list; count in the heading and on the Home nav item.</li>
+    <li>Assistant: one status line (summary, three slot dots, badge "3 to review"); wrap-up, reply draft and calendar bundle expand in place; run details and tool calls behind a second disclosure.</li>
+    <li>"Something was missed" moved from the header into the assistant panel (and the ⋯ menu).</li>
+    <li>Results: one line each (source, title, preview, time); body, math and actions on expand.</li>
+    <li>Later today: the rest of today's schedule; the old stats line sits in its heading.</li>
+    <li>Brief sections from <code>workflows/home-layout.md</code> (and <code>source:</code> cards) as collapsed rows with a count, in layout order.</li>
+    <li>Footer: setup check, cleanup reminder, Edit the Home layout. A blocking problem (vault missing, calendar access lost) still shows as a banner on top.</li>
+  </ol>
+</div>
+
+<script>
+  const $$ = (s) => document.querySelectorAll(s)
+  // "Show n more" toggles
+  $$('[data-toggle]').forEach((b) => b.addEventListener('click', () => {
+    const w = document.querySelector(`[data-more="${b.dataset.toggle}"]`)
+    const n = w.children.length
+    w.hidden = !w.hidden
+    b.querySelector('span').textContent = w.hidden ? `Show ${n} more` : 'Show less'
+    b.querySelector('svg').style.transform = w.hidden ? '' : 'rotate(90deg)'
+  }))
+  // Mockup only: Collapsed / Expanded states
+  const setState = (open) => {
+    $$('details[data-expand]').forEach((d) => (d.open = open))
+    $$('[data-more]').forEach((w) => { if (w.hidden === open) document.querySelector(`[data-toggle="${w.dataset.more}"]`).click() })
+  }
+  $$('[data-state]').forEach((el) => el.addEventListener('click', () => {
+    setState(el.dataset.state === 'open')
+    $$('[data-state]').forEach((b) => b.classList.toggle('on', b === el))
+  }))
+  $$('[data-notes]').forEach((el) => el.addEventListener('click', () => {
+    document.body.classList.toggle('notes', el.dataset.notes === 'on')
+    $$('[data-notes]').forEach((b) => b.classList.toggle('on', b === el))
+  }))
+  // Theme: follows macOS by default; Light/Dark override
+  $$('[data-theme-btn]').forEach((el) => el.addEventListener('click', () => {
+    const t = el.dataset.themeBtn
+    if (t === 'auto') document.documentElement.removeAttribute('data-theme')
+    else document.documentElement.setAttribute('data-theme', t)
+    $$('[data-theme-btn]').forEach((b) => b.classList.toggle('on', b === el))
+  }))
+  // Deep links: #open, #notes, #dark, #light (combinable, e.g. home-v2.html#open-dark)
+  const h = location.hash
+  if (h.includes('open')) document.querySelector('[data-state="open"]').click()
+  if (h.includes('notes')) document.querySelector('[data-notes="on"]').click()
+  const tb = h.includes('dark') ? 'dark' : h.includes('light') ? 'light' : null
+  if (tb) document.querySelector(`[data-theme-btn="${tb}"]`).click()
+</script>
+</body>
+</html>
