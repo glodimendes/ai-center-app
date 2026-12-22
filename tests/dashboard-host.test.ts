@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { hostDashboards } from '../electron/main/dashboard-view'
 
 vi.mock('electron', () => {
@@ -26,6 +26,9 @@ function page() {
 
 describe('what a dashboard page may make the app handle', () => {
   it('counts refused navigations, DevTools events and console lines together, and ends the page', () => {
+    // A frozen clock keeps all 201 events inside one counting window, however slow the machine
+    vi.useFakeTimers({ now: new Date('2026-01-05T09:00:00Z') })
+    onTestFinished(() => { vi.useRealTimers() })
     const { host, guest, navigate, devtools } = page()
     for (let i = 0; i < 100; i++) {
       navigate()
