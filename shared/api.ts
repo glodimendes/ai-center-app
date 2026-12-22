@@ -285,7 +285,6 @@ export interface Api {
   /** With `day` (YYYY-MM-DD) the diff covers that one day only; otherwise the whole syncDays window. */
   syncPreview(day?: string): Promise<{ ops: SyncOp[]; problems: string[] }>
   syncApply(ops: SyncOp[]): Promise<{ done: number; failed: string[] }>
-  closeCapture(): Promise<void>
   /** Usage log: which screen or feature was opened (name only). */
   track(kind: string, name: string): Promise<void>
   // context updates (an AI edits the vault; the user keeps or undoes)
@@ -305,7 +304,7 @@ export const API_METHODS: Record<ApiMethod, true> = {
   applyPlanOption: true, pin: true, unpin: true, logBlock: true, unlog: true, timerStart: true, timerStop: true, timerCancel: true, recordTime: true, planWrapUp: true, applyWrapUp: true, openHomeLayout: true, getBrief: true,   setCalendarVisible: true, setCalendarBusy: true, setEventAvailability: true, createEvent: true, acceptBlocks: true, editEvent: true, deleteEvent: true,
   addTaskToBlock: true, removeTaskFromBlock: true, removeBlock: true, postponeBlock: true, restoreBlock: true, releaseHold: true,
   dashboards: true, listDocs: true, readDoc: true, writeDoc: true, savePreferences: true, saveSettings: true, chooseVault: true, revealVault: true,
-  connectCalendar: true, disconnectCalendar: true, refreshCalendar: true, viewRange: true, syncPreview: true, syncApply: true, closeCapture: true,
+  connectCalendar: true, disconnectCalendar: true, refreshCalendar: true, viewRange: true, syncPreview: true, syncApply: true,
   contextUpdate: true, contextCancel: true, contextKeep: true, contextUndo: true,
   setDayPick: true, setWeekGrid: true, setWeekNotes: true, archiveDone: true, suggestEstimates: true, applyEstimates: true, acknowledgeTasks: true, planWish: true, applyWish: true, removeWeekRule: true
 }

@@ -10,6 +10,7 @@ import { Controller } from './controller'
 import { dashboardSwitches, hostDashboards, loadDashboard } from './dashboard-view'
 import { asksForMcp } from './mcp/connect'
 import { metrics, startedAt } from './metrics'
+import { handleWindowIpc } from './window-ipc'
 
 // App data stays in the folder from before the rename to "AI Center" (settings, plan cache, sync state).
 // Dev builds share the productName with the installed app; keep their settings, caches and sync state apart.
@@ -133,12 +134,10 @@ app.whenReady().then(async () => {
     return loadDashboard(main.webContents, id, document)
   })
 
-  ipcMain.handle('api', async (event, method: ApiMethod, ...args: unknown[]) => {
-    // The app's own two windows (quick capture saves through here), never a frame or a page inside them.
-    if (![main, capture].some((w) => w && event.sender === w.webContents && event.senderFrame === w.webContents.mainFrame)) throw new Error('Use the app window.')
+  handleWindowIpc(ipcMain, () => main, () => capture, (method, ...args) => {
     // Only the public API: the controller's internal methods (restore, computePlan…) are not reachable.
     if (!Object.hasOwn(API_METHODS, method)) throw new Error(`Unknown method ${method}`)
-    const fn = controller[method] as (...a: unknown[]) => Promise<unknown>
+    const fn = controller[method as ApiMethod] as (...a: unknown[]) => Promise<unknown>
     // Which calls happen and how long they take (the usage log skips its own and the per-keystroke ones).
     return method === 'track' ? fn.apply(controller, args) : metrics.time('ipc', () => fn.apply(controller, args), { method })
   })

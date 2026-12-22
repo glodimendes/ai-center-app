@@ -1,6 +1,11 @@
 import { useState } from 'react'
 import { Inbox } from 'lucide-react'
-import { api } from '@/lib/api'
+
+declare global {
+  interface Window {
+    quickCapture: { add: (text: string) => Promise<void>; close: () => Promise<void> }
+  }
+}
 
 /** Frameless quick-capture window (⌘⇧Space): Enter saves to the inbox, Esc closes. */
 export function Capture() {
@@ -16,12 +21,12 @@ export function Capture() {
           value={text}
           onChange={(e) => (setText(e.target.value), setError(''))}
           onKeyDown={async (e) => {
-            if (e.key === 'Escape') void api.closeCapture()
+            if (e.key === 'Escape') void window.quickCapture.close()
             if (e.key === 'Enter' && text.trim()) {
               try {
-                await api.addInbox(text.trim())
+                await window.quickCapture.add(text.trim())
                 setSaved('Saved')
-                setTimeout(() => api.closeCapture(), 350)
+                setTimeout(() => window.quickCapture.close(), 350)
               } catch (err) {
                 setError((err as Error).message)
               }

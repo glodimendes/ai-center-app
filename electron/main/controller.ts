@@ -1710,10 +1710,6 @@ export class Controller implements Api {
     if (block.kind === 'pinned') await this.mirror([block.id])
   }
 
-  async closeCapture() {
-    BrowserWindow.getFocusedWindow()?.close()
-  }
-
   async dispose() {
     this.agents.stopAll()
     this.mcp?.close()
