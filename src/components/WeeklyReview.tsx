@@ -4,7 +4,7 @@ import { Archive, CloudUpload, Sparkles } from 'lucide-react'
 import type { Weekday } from '@shared/types'
 import { addDays, fmtDuration, isoDate, isoWeek, weekStart } from '@shared/time'
 import { ARCHIVE_DIR } from '@shared/paths'
-import { dayWords, rangeWords } from '@shared/tokens'
+import { dayWords, rangeWords, weekdayWords } from '@shared/tokens'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
 import { categoryOf, cx, inlineMd } from '@/lib/util'
@@ -197,14 +197,14 @@ export function WeeklyReview({ onClose }: { onClose: () => void }) {
                 <select
                   className="h-7 px-1.5 rounded-md border border-line bg-bg"
                   value={chosen ?? ''}
-                  onChange={(e) => act(api.setDayPick(week, r.id, e.target.value || null), e.target.value ? `${r.label} on ${e.target.value}` : 'The planner picks the day')}
+                  onChange={(e) => act(api.setDayPick(week, r.id, e.target.value || null), e.target.value ? `${r.label} on ${weekdayWords(e.target.value, new Date())}` : 'The planner picks the day')}
                 >
-                  <option value="">Planner picks{!chosen && auto ? ` (${new Date(auto + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'long' })})` : ''}</option>
+                  <option value="">Planner picks{!chosen && auto ? ` (${weekdayWords(auto, new Date())})` : ''}</option>
                   {weekDays
                     .filter((d) => r.weekdays.includes(DAYS[weekDays.indexOf(d)]))
                     .map((d) => (
                       <option key={d} value={d}>
-                        {new Date(d + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'long', day: 'numeric' })}
+                        {weekdayWords(d, new Date())}
                       </option>
                     ))}
                 </select>

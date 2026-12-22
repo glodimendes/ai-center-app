@@ -84,13 +84,13 @@ function Row({ task, today }: { task: Task; today: string }) {
         </div>
       </div>
       <div className="shrink-0 flex items-center gap-1.5">
-        <span className="hidden group-hover:flex items-center gap-1">
+        <span className="hidden group-hover:flex group-focus-within:flex items-center gap-1">
           {task.due !== tomorrow && (
             <button onClick={() => void act(api.patchTask(task.id, { due: tomorrow }), 'Moved to tomorrow')} className="h-6 px-2 rounded-md text-[11.5px] text-muted hover:bg-sunken hover:text-ink">
               Tomorrow
             </button>
           )}
-          <label className="relative h-6 px-2 rounded-md text-[11.5px] text-muted hover:bg-sunken hover:text-ink grid place-items-center cursor-pointer" title="Pick a new deadline">
+          <label className="relative h-6 px-2 rounded-md text-[11.5px] text-muted hover:bg-sunken hover:text-ink grid place-items-center cursor-pointer focus-within:outline-2 focus-within:outline-accent" title="Pick a new deadline">
             Pick date
             <input
               type="date"

@@ -67,7 +67,7 @@ function Card({ task, movable }: { task: Task; movable: boolean }) {
         draggable={movable}
         onDragStart={(e) => e.dataTransfer.setData('application/x-task', task.id)}
         onClick={() => setOpen(!open)}
-        className={cx('w-full text-left rounded-lg border border-line bg-panel px-2.5 py-2 hover:border-accent', movable && 'cursor-grab', task.done && 'opacity-60')}
+        className={cx('w-full text-left rounded-lg border border-line bg-panel px-2.5 py-2 hover:border-accent', movable && 'cursor-grab')}
       >
         <div className={cx('text-[12.5px] [overflow-wrap:anywhere]', statusOf(task) === 'canceled' && 'line-through')} dangerouslySetInnerHTML={{ __html: inlineMd(task.title) }} />
         <div className="mt-1 flex items-center gap-1.5 text-[10.5px] text-faint">

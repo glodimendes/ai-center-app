@@ -57,7 +57,7 @@ function CodeBlock({ code }: { code: string }) {
           setDone(true)
           setTimeout(() => setDone(false), 1200)
         }}
-        className="absolute top-2 right-2 text-[11px] px-2 py-0.5 rounded-md bg-panel border border-line text-muted opacity-0 group-hover/code:opacity-100"
+        className="absolute top-2 right-2 text-[11px] px-2 py-0.5 rounded-md bg-panel border border-line text-muted opacity-0 group-hover/code:opacity-100 focus-visible:opacity-100"
       >
         {done ? 'Copied' : 'Copy'}
       </button>

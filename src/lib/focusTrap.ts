@@ -12,3 +12,13 @@ export function trapIndex(count: number, current: number, back: boolean): number
 /** What gets focus back when a dialog closes: the first candidate still on the page. */
 export const returnTarget = <T extends { isConnected: boolean }>(candidates: (T | null | undefined)[]): T | undefined =>
   candidates.find((c): c is T => Boolean(c?.isConnected))
+
+/** Whether focus on `el` belongs to `dialog`: inside it, or in a popover opened from it (portalled elsewhere, so followed through its anchor). */
+export function belongsTo<T extends { closest(selector: string): T | null }>(el: T, inDialog: (node: T) => boolean, anchorOf: (popover: T) => T | undefined): boolean {
+  for (let at: T | undefined = el; at; ) {
+    if (inDialog(at)) return true
+    const popover: T | null = at.closest('[data-popover]')
+    at = popover ? anchorOf(popover) : undefined
+  }
+  return false
+}

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { returnTarget, trapIndex } from '../src/lib/focusTrap'
+import { belongsTo, returnTarget, trapIndex } from '../src/lib/focusTrap'
 
 describe('modal focus', () => {
   it('wraps Tab at the ends and leaves the steps between to the browser', () => {
@@ -26,7 +26,28 @@ describe('modal focus', () => {
   })
 })
 
+describe('focus moved by code', () => {
+  type Node = { id: string; closest: () => Node | null }
+  const node = (id: string, popover?: Node): Node => ({ id, closest() { return popover ?? (id.startsWith('popover') ? this : null) } })
+
+  it('stays with the dialog and the popovers opened from it, however deep', () => {
+    const popover = node('popover')
+    const nested = node('popover-nested')
+    const other = node('popover-other')
+    const [field, trigger, inner, outside] = [node('field'), node('trigger'), node('inner', popover), node('outside')]
+    const inDialog = (n: Node) => n === field || n === trigger
+    const anchors = new Map([[popover, trigger], [nested, inner], [other, outside]])
+    const owns = (el: Node) => belongsTo(el, inDialog, (p) => anchors.get(p))
+    expect([field, popover, inner, nested].map(owns)).toEqual([true, true, true, true])
+    expect([outside, other, node('popover-unknown')].map(owns)).toEqual([false, false, false])
+  })
+})
+
 describe('text contrast', () => {
+  it('never fades a finished task, which would take its text below the tokens', () => {
+    for (const file of ['src/components/TaskRow.tsx', 'src/components/TaskBoard.tsx']) expect(readFileSync(file, 'utf8')).not.toMatch(/task\.done && '[^']*opacity-/)
+  })
+
   const css = readFileSync('src/styles.css', 'utf8')
   const tokens = (block: string) => Object.fromEntries([...block.matchAll(/--color-([\w-]+): (#[0-9a-f]{6});/g)].map((m) => [m[1], m[2]]))
   const light = tokens(css.slice(css.indexOf('@theme'), css.indexOf(':root {')))

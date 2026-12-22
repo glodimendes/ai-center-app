@@ -245,7 +245,9 @@ function BlockDetail({ block, onClose }: { block: Block; onClose: () => void }) 
                 <div key={task.id} className="flex items-start gap-2">
                   <button
                     onClick={() => void toggleTask(task)}
-                    className={cx('mt-0.5 w-4 h-4 rounded border grid place-items-center shrink-0', st.done ? 'bg-accent-btn border-accent-btn text-white' : 'border-faint')}
+                    title={st.done ? 'Mark not done' : 'Mark done'}
+                    aria-label={`${st.done ? 'Mark not done' : 'Mark done'}: ${task.title.replace(/\*\*|`/g, '')}`}
+                    className={cx('hit mt-0.5 w-4 h-4 rounded border grid place-items-center shrink-0', st.done ? 'bg-accent-btn border-accent-btn text-white' : 'border-faint')}
                   >
                     {st.done && <Check size={11} strokeWidth={3} />}
                   </button>

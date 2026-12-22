@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { createPortal } from 'react-dom'
 import { MoreHorizontal } from 'lucide-react'
 import { cx } from '@/lib/util'
-import { returnTarget, trapIndex } from '@/lib/focusTrap'
+import { belongsTo, returnTarget, trapIndex } from '@/lib/focusTrap'
 
 export function Button({
   children,
@@ -117,7 +117,12 @@ const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), textarea:not(:di
 const modalStack: HTMLElement[] = []
 // The last thing focused outside any popover: where focus returns when a dialog was opened from a menu that is gone by then.
 let lastOutside: HTMLElement | null = null
+// Where focus last was in the dialog on top, to put it back if something moves it elsewhere.
+let lastInside: HTMLElement | null = null
 let focusListening = false
+// A popover is portalled to the body; its anchor says which dialog it was opened from.
+const popoverAnchors = new WeakMap<Element, Element>()
+const inDialog = (el: Element, dialog: Element) => belongsTo<Element>(el, (node) => dialog.contains(node), (popover) => popoverAnchors.get(popover))
 
 function listenForFocus() {
   if (focusListening) return
@@ -125,13 +130,21 @@ function listenForFocus() {
   window.addEventListener('focusin', (e) => {
     const t = e.target as HTMLElement
     if (!t.closest('[data-popover], [data-modal]')) lastOutside = t
+    // Later: a popover or dialog that opens with an autofocused field is not registered yet.
+    queueMicrotask(() => {
+      const dialog = modalStack[modalStack.length - 1]
+      const now = document.activeElement as HTMLElement | null
+      if (!dialog || !now || now === document.body) return
+      if (inDialog(now, dialog)) lastInside = now
+      else (lastInside?.isConnected && inDialog(lastInside, dialog) ? lastInside : dialog).focus()
+    })
   })
   window.addEventListener('keydown', (e) => {
     const dialog = modalStack[modalStack.length - 1]
     if (e.key !== 'Tab' || !dialog) return
     const active = document.activeElement as HTMLElement | null
     // A popover opened from the dialog is portalled outside it and holds its own focus.
-    const scope = active?.closest<HTMLElement>('[data-popover]') ?? dialog
+    const scope = (active && inDialog(active, dialog) && active.closest<HTMLElement>('[data-popover]')) || dialog
     const items = Array.from(scope.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.getClientRects().length)
     const next = trapIndex(items.length, active ? items.indexOf(active) : -1, e.shiftKey)
     if (next === null) return
@@ -147,7 +160,8 @@ export function Modal({ children, onClose, title, width = 'max-w-[560px]' }: { c
   const ref = useRef<HTMLDivElement>(null)
   // Read while rendering: an autoFocus field inside has taken focus before any effect runs.
   const [opener] = useState(() => document.activeElement as HTMLElement | null)
-  useEffect(() => {
+  // A layout effect, so the dialog is on the stack before the focus check above runs.
+  useLayoutEffect(() => {
     const dialog = ref.current!
     modalStack.push(dialog)
     // The dialog itself, not its first button, so that a stray Enter approves nothing.
@@ -185,6 +199,7 @@ export function Popover({ children, onClose, className, align = 'left' }: { chil
       const host = anchor.current?.parentElement
       const el = ref.current
       if (!host || !el) return
+      popoverAnchors.set(el, anchor.current!)
       const r = host.getBoundingClientRect()
       const m = 8
       const w = el.offsetWidth

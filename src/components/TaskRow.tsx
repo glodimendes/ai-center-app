@@ -16,7 +16,7 @@ import { rowMeta } from '@/lib/taskMeta'
 import { RepeatPicker } from './RepeatPicker'
 import { describeRepeat } from '@shared/repeat'
 
-const PRI_STYLE: Record<Priority, string> = { urgent: 'text-danger', high: 'text-warn', medium: 'text-faint hidden group-hover:flex', low: 'text-faint' }
+const PRI_STYLE: Record<Priority, string> = { urgent: 'text-danger', high: 'text-warn', medium: 'text-faint', low: 'text-faint' }
 // The flag cycles upward and wraps: low → medium → high → urgent → low.
 const PRI_NEXT: Record<Priority, Priority> = { low: 'medium', medium: 'high', high: 'urgent', urgent: 'low' }
 
@@ -102,10 +102,11 @@ export function TaskRow({
     } else setTitle(task.title)
   }
 
-  // In the detail pane every control shows, with its value in words; in a row the unset ones wait for hover.
+  // In the detail pane every control shows, with its value in words; in a row the unset ones wait for hover or
+  // keyboard focus, and stay while a menu is open (it takes focus out of the row and is placed by its button).
   const full = variant === 'detail'
-  const unset = full ? 'text-ink' : 'text-faint hidden group-hover:flex'
-  const action = full ? 'flex items-center gap-1.5 h-7 px-2 rounded-md text-[12px] hover:bg-hover' : 'hit h-5 px-1 rounded hidden group-hover:block'
+  const unset = full ? 'text-ink' : cx('text-faint', pop ? 'flex' : 'hidden group-hover:flex group-focus-within:flex')
+  const action = full ? 'flex items-center gap-1.5 h-7 px-2 rounded-md text-[12px] hover:bg-hover' : cx('hit h-5 px-1 rounded', pop ? 'block' : 'hidden group-hover:block group-focus-within:block')
 
   const check = (
     <button
@@ -153,7 +154,7 @@ export function TaskRow({
           role={onSelect ? 'button' : undefined}
           tabIndex={onSelect ? 0 : undefined}
           aria-pressed={onSelect ? Boolean(selected) : undefined}
-          className={cx('text-[13px] overflow-hidden min-w-0', onSelect && 'cursor-default', full ? 'break-words font-semibold' : compact ? 'line-clamp-2 break-words leading-snug' : 'truncate', task.done && 'line-through')}
+          className={cx('text-[13px] overflow-hidden min-w-0', onSelect && 'cursor-default', full ? 'break-words font-semibold' : compact ? 'line-clamp-2 break-words leading-snug' : 'truncate', task.done && 'line-through text-muted')}
           title={compact ? task.title.replace(/\*\*|`/g, '') : undefined}
           dangerouslySetInnerHTML={{ __html: inlineMd(task.title) }}
         />
@@ -382,7 +383,7 @@ export function TaskRow({
   const priorityControl = (
     <button
       onClick={() => (setPri(PRI_NEXT[pri]), patch({ priority: PRI_NEXT[pri] }))}
-      className={cx('h-5 px-1 rounded flex items-center gap-0.5 capitalize', full ? 'text-[11px]' : 'text-[10.5px]', full && (pri === 'medium' || pri === 'low') ? 'text-ink' : PRI_STYLE[pri])}
+      className={cx('h-5 px-1 rounded flex items-center gap-0.5 capitalize', full ? 'text-[11px]' : 'text-[10.5px]', full && (pri === 'medium' || pri === 'low') ? 'text-ink' : pri === 'medium' ? unset : PRI_STYLE[pri])}
       title={`Priority: ${pri} (click for ${PRI_NEXT[pri]})`}
     >
       {pri === 'low' ? <ArrowDown size={11} /> : pri === 'high' ? <ArrowUp size={11} /> : <Flag size={11} fill={pri === 'urgent' ? 'currentColor' : 'none'} />}
@@ -511,7 +512,6 @@ export function TaskRow({
         'group flex items-center gap-2 py-1.5 pr-2 rounded-md hover:bg-hover',
         // the row being edited, with a menu open or shown in the pane is the selected one
         (editing || pop || selected) && 'bg-accent-soft hover:bg-accent-soft',
-        task.done && 'opacity-55',
         dropPos === 'before' && 'border-t-2 border-accent',
         dropPos === 'after' && 'border-b-2 border-accent'
       )}
