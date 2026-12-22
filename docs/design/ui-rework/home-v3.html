@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Home v3</title>
+<style>
+/* ---------- Area palette (nine hues; no green or teal: those belong to the accent) ---------- */
+:root {
+  --area-blue: #3b6fe0;   --area-blue-soft: #e8effd;   --area-blue-ink: #1f4cb3;
+  --area-violet: #7c5ce6; --area-violet-soft: #f0ebfd; --area-violet-ink: #5536c0;
+  --area-pink: #d4468c;   --area-pink-soft: #fce9f3;   --area-pink-ink: #a12665;
+  --area-coral: #e0524a;  --area-coral-soft: #fdebe9;  --area-coral-ink: #ad2e27;
+  --area-orange: #dd7a22; --area-orange-soft: #fdf0e3; --area-orange-ink: #9a4c0a;
+  --area-amber: #c49606;  --area-amber-soft: #fbf4d8;  --area-amber-ink: #7c5e05;
+  --area-brown: #9a6b47;  --area-brown-soft: #f4ece5;  --area-brown-ink: #6e4a2e;
+  --area-cyan: #1a90c4;   --area-cyan-soft: #e0f1fa;   --area-cyan-ink: #0e6690;
+  --area-slate: #6b7489;  --area-slate-soft: #eceef2;  --area-slate-ink: #454d61;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --area-blue: #6f9bff;   --area-blue-soft: #1a2542;   --area-blue-ink: #b0c8ff;
+    --area-violet: #a58cff; --area-violet-soft: #251e42; --area-violet-ink: #cfc2ff;
+    --area-pink: #f07ab5;   --area-pink-soft: #3a1a2d;   --area-pink-ink: #f8b8d7;
+    --area-coral: #ff7b72;  --area-coral-soft: #3d1c1b;  --area-coral-ink: #ffb5af;
+    --area-orange: #ff9f4a; --area-orange-soft: #392513; --area-orange-ink: #ffc994;
+    --area-amber: #e8c14a;  --area-amber-soft: #342b10; --area-amber-ink: #f3dc92;
+    --area-brown: #c99a74;  --area-brown-soft: #322519;  --area-brown-ink: #e6cbb3;
+    --area-cyan: #4cb8e6;   --area-cyan-soft: #0f2a38;   --area-cyan-ink: #a0daf3;
+    --area-slate: #9aa3b8;  --area-slate-soft: #22262f;  --area-slate-ink: #ccd2de;
+  }
+}
+:root[data-theme="dark"] {
+  --area-blue: #6f9bff;   --area-blue-soft: #1a2542;   --area-blue-ink: #b0c8ff;
+  --area-violet: #a58cff; --area-violet-soft: #251e42; --area-violet-ink: #cfc2ff;
+  --area-pink: #f07ab5;   --area-pink-soft: #3a1a2d;   --area-pink-ink: #f8b8d7;
+  --area-coral: #ff7b72;  --area-coral-soft: #3d1c1b;  --area-coral-ink: #ffb5af;
+  --area-orange: #ff9f4a; --area-orange-soft: #392513; --area-orange-ink: #ffc994;
+  --area-amber: #e8c14a;  --area-amber-soft: #342b10; --area-amber-ink: #f3dc92;
+  --area-brown: #c99a74;  --area-brown-soft: #322519;  --area-brown-ink: #e6cbb3;
+  --area-cyan: #4cb8e6;   --area-cyan-soft: #0f2a38;   --area-cyan-ink: #a0daf3;
+  --area-slate: #9aa3b8;  --area-slate-soft: #22262f;  --area-slate-ink: #ccd2de;
+}
+.a-blue { --a: var(--area-blue); --a-soft: var(--area-blue-soft); --a-ink: var(--area-blue-ink); }
+.a-violet { --a: var(--area-violet); --a-soft: var(--area-violet-soft); --a-ink: var(--area-violet-ink); }
+.a-pink { --a: var(--area-pink); --a-soft: var(--area-pink-soft); --a-ink: var(--area-pink-ink); }
+.a-coral { --a: var(--area-coral); --a-soft: var(--area-coral-soft); --a-ink: var(--area-coral-ink); }
+.a-orange { --a: var(--area-orange); --a-soft: var(--area-orange-soft); --a-ink: var(--area-orange-ink); }
+.a-amber { --a: var(--area-amber); --a-soft: var(--area-amber-soft); --a-ink: var(--area-amber-ink); }
+.a-brown { --a: var(--area-brown); --a-soft: var(--area-brown-soft); --a-ink: var(--area-brown-ink); }
+/* Calendar events keep their calendar's own colour (--cal, from macOS Calendar or Google); soft and ink are derived per theme */
+.calc { --a: var(--cal); --a-soft: color-mix(in srgb, var(--cal) 14%, var(--color-panel)); --a-ink: color-mix(in srgb, var(--cal) 58%, var(--color-ink)); }
+.cal-course { --cal: #8e5bd9; } .cal-work { --cal: #1b8fd2; } .cal-personal { --cal: #e0569b; } .cal-holidays { --cal: #7d8698; } .cal-bdays { --cal: #e8892f; }
+.a-cyan { --a: var(--area-cyan); --a-soft: var(--area-cyan-soft); --a-ink: var(--area-cyan-ink); }
+.a-slate { --a: var(--area-slate); --a-soft: var(--area-slate-soft); --a-ink: var(--area-slate-ink); }
+
+/* ---------- Base ---------- */
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--color-backdrop); color: var(--color-ink);
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', system-ui, sans-serif;
+  font-size: 13.5px; line-height: 1.45; -webkit-font-smoothing: antialiased;
+}
+button { font: inherit; color: inherit; cursor: default; }
+svg.i { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+svg.i.sm { width: 13px; height: 13px; }
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: var(--radius-md); }
+.muted { color: var(--color-muted); } .faint { color: var(--color-faint); }
+.mono { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; }
+.tnum { font-variant-numeric: tabular-nums; }
+
+/* Mockup chrome (not part of the app) */
+.mock-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding: 12px 16px; max-width: 1400px; margin: 0 auto; }
+.mock-bar b { font-size: 13px; }
+.mock-bar .seg button { min-width: 64px; }
+.window { max-width: 1400px; margin: 0 auto 32px; height: 860px; display: flex; overflow: hidden; border-radius: 12px; border: 1px solid var(--color-line); background: var(--color-bg); box-shadow: var(--shadow-window); }
+@media (max-width: 720px) { .window { height: auto; min-height: 860px; flex-direction: column; } }
+
+/* ---------- Sidebar ---------- */
+.sidebar { width: 216px; flex: none; display: flex; flex-direction: column; padding: 12px 10px; gap: 2px; background: var(--color-sidebar); border-right: 1px solid var(--color-line); }
+.lights { display: flex; gap: 8px; padding: 4px 6px 18px; }
+.lights span { width: 12px; height: 12px; border-radius: 50%; background: var(--color-line-strong); }
+.brand { display: flex; align-items: center; gap: 8px; padding: 0 8px 14px; font-weight: 600; font-size: 13px; }
+.brand-mark { width: 18px; height: 18px; flex: none; color: var(--color-accent); }
+.nav-label { font-size: 11px; font-weight: 500; color: var(--color-faint); padding: 14px 10px 4px; }
+.nav-item { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 10px; border-radius: var(--radius-md); color: var(--color-muted); border: 0; background: none; width: 100%; text-align: left; }
+.nav-item:hover { background: var(--color-hover); color: var(--color-ink); }
+.nav-item .count { margin-left: auto; font-size: 11px; color: var(--color-faint); }
+.nav-spacer { flex: 1; }
+@media (max-width: 720px) { .sidebar { width: 100%; flex-direction: row; flex-wrap: wrap; } .lights, .nav-label, .nav-spacer, .brand { display: none; } .nav-item { width: auto; } }
+
+/* ---------- Main ---------- */
+.main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--color-bg); position: relative; }
+.header { display: flex; align-items: center; gap: 8px; padding: 18px 28px 14px; flex-wrap: wrap; }
+.header h1 { font-size: 20px; font-weight: 650; letter-spacing: -0.01em; margin: 0; }
+.header .sub { color: var(--color-muted); font-size: 12.5px; }
+.header .grow { flex: 1; }
+.scroll { flex: 1; min-height: 0; overflow: auto; }
+.view { display: none; flex: 1; min-height: 0; flex-direction: column; }
+.view.on { display: flex; }
+
+/* ---------- Primitives ---------- */
+.btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: var(--radius-md); font-size: 12.5px; font-weight: 500; border: 1px solid transparent; background: none; white-space: nowrap; }
+.btn-default { background: var(--color-panel); border-color: var(--color-line); box-shadow: var(--shadow-xs); }
+.btn-default:hover { background: var(--color-hover); }
+.btn-ghost { color: var(--color-muted); }
+.btn-ghost:hover { color: var(--color-ink); background: var(--color-hover); }
+.btn-primary { background: var(--color-accent-btn); color: #fff; box-shadow: var(--shadow-accent); }
+.btn-primary:hover { filter: brightness(1.06); }
+.btn-danger { color: var(--color-danger); }
+.btn-danger:hover { background: var(--color-danger-soft); }
+.btn-icon { width: 28px; padding: 0; justify-content: center; }
+.seg { display: inline-flex; padding: 2px; border-radius: var(--radius-md); background: var(--color-sunken); border: 1px solid var(--color-line); }
+.seg button { height: 22px; padding: 0 9px; border: 0; background: none; border-radius: 6px; font-size: 12px; color: var(--color-muted); }
+.seg button.on { background: var(--color-panel); color: var(--color-ink); box-shadow: var(--shadow-xs); }
+.kbd { font-size: 10.5px; color: var(--color-faint); border: 1px solid var(--color-line); border-radius: 4px; padding: 0 4px; }
+.chip { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 7px; border-radius: 999px; font-size: 11px; font-weight: 500; background: var(--a-soft, var(--color-sunken)); color: var(--a-ink, var(--color-muted)); white-space: nowrap; }
+.chip .dot, .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--a, var(--color-faint)); flex: none; }
+.chip-outline { background: none; border: 1px solid var(--color-line); color: var(--color-muted); }
+.chip-warn { background: var(--color-warn-soft); color: var(--color-warn); }
+.chip-danger { background: var(--color-danger-soft); color: var(--color-danger); }
+.chip-ok { background: var(--color-ok-soft); color: var(--color-ok); }
+.input { height: 30px; border-radius: var(--radius-md); border: 1px solid var(--color-line); background: var(--color-panel); padding: 0 10px; font: inherit; font-size: 12.5px; color: var(--color-ink); width: 100%; }
+.input::placeholder { color: var(--color-faint); }
+.input:focus { outline: none; border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-focus); }
+.check { width: 15px; height: 15px; border-radius: 5px; border: 1.5px solid var(--color-line-strong); flex: none; display: grid; place-items: center; background: var(--color-panel); }
+.check.on { background: var(--color-accent-btn); border-color: transparent; color: #fff; }
+.check.area { border-color: var(--a); }
+.check.area.on { background: var(--a); }
+
+/* ---------- Cards ---------- */
+.card { background: var(--color-panel); border: 1px solid var(--color-line); border-radius: var(--radius-xl); padding: 16px 18px; box-shadow: var(--shadow-sm); min-width: 0; }
+.card-h { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.card-h h2 { margin: 0; font-size: 13.5px; font-weight: 600; flex: 1; min-width: 0; }
+.card-h .src { font-size: 11px; color: var(--color-faint); }
+.icon-tile { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: var(--color-accent-soft); color: var(--color-accent); flex: none; }
+.icon-tile.a { background: var(--a-soft); color: var(--a-ink); }
+.home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; padding: 0 28px 28px; align-items: start; }
+.col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+@media (max-width: 1080px) { .home-grid { grid-template-columns: 1fr; } }
+@media (max-width: 720px) { .home-grid { padding: 0 16px 16px; } .header { padding: 16px; } }
+
+/* Now / Next */
+.nownext { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+.nn { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 4px; }
+.nn-label { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--color-faint); }
+.nn-title { font-weight: 600; display: flex; gap: 8px; align-items: center; }
+.progress { height: 4px; border-radius: 4px; background: var(--color-sunken); overflow: hidden; margin-top: 4px; }
+.progress > span { display: block; height: 100%; width: 74%; background: var(--a, var(--gradient-accent)); border-radius: 4px; }
+.vr { width: 1px; align-self: stretch; background: var(--color-line); }
+
+/* Brief prose */
+.prose { font-size: 13.5px; line-height: 1.6; }
+.prose p { margin: 0 0 8px; }
+.prose ul { margin: 0 0 8px; padding-left: 18px; }
+.prose li { margin: 2px 0; }
+.prose li::marker { color: var(--color-faint); }
+.prose code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; background: var(--color-sunken); padding: 1px 5px; border-radius: 5px; }
+.prose a { color: var(--color-accent); text-decoration: none; }
+
+/* Feed */
+.feed { display: flex; flex-direction: column; gap: 10px; }
+.fitem { border: 1px solid var(--color-line); border-radius: var(--radius-lg); padding: 12px 14px; background: var(--color-raised); }
+.fitem-h { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--color-muted); margin-bottom: 6px; flex-wrap: wrap; }
+.fitem-h .t { margin-left: auto; color: var(--color-faint); }
+.fitem h3 { margin: 0 0 4px; font-size: 13.5px; font-weight: 600; }
+.fitem .actions { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.fitem.ai { position: relative; }
+.src-tag { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 500; color: var(--a-ink); }
+.src-tag .dot { background: var(--a); }
+
+/* Agent panel */
+.slots { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 12px; }
+.slot { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: var(--radius-md); font-size: 12.5px; }
+.slot:hover { background: var(--color-hover); }
+.slot .time { width: 40px; color: var(--color-muted); }
+.slot .what { flex: 1; min-width: 0; }
+.sdot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.sdot.done { background: var(--color-ok); } .sdot.run { background: var(--color-accent); box-shadow: 0 0 0 3px var(--color-focus); } .sdot.wait { background: var(--color-line-strong); }
+.bundle { border: 1px solid var(--color-line); border-radius: var(--radius-lg); overflow: hidden; }
+.bundle-h { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--color-sunken); font-size: 12.5px; font-weight: 600; }
+.bundle-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--color-line); font-size: 12.5px; }
+.bundle-row .op { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; width: 44px; color: var(--color-muted); }
+.bundle-f { display: flex; justify-content: flex-end; gap: 6px; padding: 10px 12px; border-top: 1px solid var(--color-line); }
+.draft { border-left: 2px solid var(--color-line-strong); padding: 2px 0 2px 10px; color: var(--color-muted); font-size: 12.5px; margin: 6px 0 0; }
+
+/* Today list (right column) */
+.agenda-row { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; border-top: 1px solid var(--color-line); font-size: 12.5px; }
+.agenda-row:first-of-type { border-top: 0; }
+.agenda-row .time { width: 42px; flex: none; color: var(--color-muted); }
+.agenda-row .bar { width: 3px; align-self: stretch; border-radius: 3px; background: var(--a); flex: none; }
+.agenda-row.past { opacity: .55; }
+.task-row { display: flex; align-items: center; gap: 9px; padding: 6px 0; font-size: 12.5px; }
+.task-row .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-row .est { font-size: 11px; color: var(--color-faint); }
+
+/* ---------- Math (approximation of KaTeX output) ---------- */
+.math { font-family: KaTeX_Main, 'Latin Modern Math', 'STIX Two Math', 'Cambria Math', 'Times New Roman', serif; font-size: 1.12em; white-space: nowrap; }
+.math i { font-style: italic; }
+.math .bb { font-family: 'STIX Two Math', 'Cambria Math', serif; }
+.math sub, .math sup { font-size: .7em; line-height: 0; }
+.frac { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; margin: 0 .15em; }
+.frac > span:first-child { border-bottom: 1px solid currentColor; padding: 0 .2em .05em; }
+.frac > span:last-child { padding: .05em .2em 0; }
+.bigop { display: inline-flex; align-items: center; gap: .05em; vertical-align: middle; }
+.bigop .sym { font-size: 1.6em; line-height: 1; }
+.bigop .lim { display: inline-flex; flex-direction: column-reverse; font-size: .65em; line-height: 1.1; }
+.math-display { display: block; text-align: center; margin: 10px 0; padding: 12px; font-size: 1.3em; overflow-x: auto; border-radius: var(--radius-md); background: var(--color-math-bg); }
+
+/* ---------- Calendar ---------- */
+.cal { flex: 1; min-height: 0; display: flex; border-top: 1px solid var(--color-line); }
+.cal-side { width: 200px; flex: none; padding: 14px 14px; border-right: 1px solid var(--color-line); overflow: auto; display: flex; flex-direction: column; gap: 18px; background: var(--color-bg); }
+.mini { font-size: 11px; }
+.mini-h { display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 12px; margin-bottom: 6px; }
+.mini-g { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; text-align: center; }
+.mini-g span { height: 24px; line-height: 24px; border-radius: 6px; color: var(--color-ink); }
+.mini-g .wd { color: var(--color-faint); height: 18px; line-height: 18px; }
+.mini-g .out { color: var(--color-faint); }
+.mini-g .wk { background: var(--color-sunken); border-radius: 0; }
+.mini-g .today { background: var(--color-accent-btn); color: #fff; border-radius: 6px; font-weight: 600; }
+.side-h { font-size: 11px; font-weight: 600; color: var(--color-faint); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px; }
+.cal-row { display: flex; align-items: center; gap: 8px; padding: 4px 4px; border-radius: 6px; font-size: 12.5px; }
+.cal-row:hover { background: var(--color-hover); }
+.cal-row .lock { margin-left: auto; color: var(--color-faint); }
+.budget { display: flex; flex-direction: column; gap: 3px; margin-bottom: 8px; font-size: 12px; }
+.budget .row { display: flex; justify-content: space-between; }
+.budget .track { height: 4px; border-radius: 4px; background: var(--color-sunken); overflow: hidden; }
+.budget .track span { display: block; height: 100%; background: var(--a); border-radius: 4px; }
+
+.grid-wrap { flex: 1; min-width: 0; overflow: auto; position: relative; }
+.grid-head { position: sticky; top: 0; z-index: 30; background: var(--color-bg); display: flex; border-bottom: 1px solid var(--color-line); }
+.gutter { width: 52px; flex: none; }
+.dayh { flex: 1; min-width: 76px; text-align: center; padding: 8px 0 6px; }
+.dayh .wd { font-size: 11.5px; color: var(--color-muted); }
+.dayh .num { font-size: 16px; font-weight: 600; width: 30px; height: 30px; line-height: 30px; border-radius: 50%; margin: 2px auto 0; }
+.dayh.today .wd { color: var(--color-accent); font-weight: 600; }
+.dayh.today .num { background: var(--gradient-accent); color: #fff; }
+.allday { position: sticky; top: 63px; z-index: 29; background: var(--color-bg); display: flex; border-bottom: 1px solid var(--color-line); padding: 3px 0; min-height: 26px; }
+.allday .cell { flex: 1; min-width: 76px; padding: 0 2px; display: flex; flex-direction: column; gap: 2px; }
+.allday .pill { font-size: 11px; padding: 1px 6px; border-radius: 5px; background: var(--a-soft); color: var(--a-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.allday .due { background: none; border: 1px dashed var(--color-warn); color: var(--color-warn); }
+.gutter-label { font-size: 10px; color: var(--color-faint); text-align: right; padding: 0 8px 4px 0; align-self: flex-end; }
+.grid-body { display: flex; position: relative; height: 672px; }
+.hours { width: 52px; flex: none; position: relative; }
+.hours span { position: absolute; right: 8px; font-size: 10.5px; color: var(--color-faint); transform: translateY(-50%); }
+.cols { flex: 1; display: flex; position: relative; }
+.hline { position: absolute; left: 0; right: 0; border-top: 1px solid var(--color-grid); }
+.col-day { flex: 1; min-width: 76px; position: relative; border-left: 1px solid var(--color-grid); }
+.col-day.today { background: var(--color-today-col); }
+.col-day.weekend { background: var(--color-weekend); }
+
+/* Slots on the grid */
+.slot-ev { position: absolute; left: 3px; right: 3px; border-radius: 7px; padding: 4px 7px; font-size: 11.5px; line-height: 1.3; overflow: hidden; }
+.slot-ev .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; gap: 4px; align-items: center; }
+.slot-ev .s { font-size: 10.5px; opacity: .85; }
+/* Calendar event: filled with the calendar's hue */
+.ev { background: var(--ev-bg); color: var(--a-ink); border: 1px solid var(--ev-border); }
+/* Time block (planner): area soft fill + left bar */
+.blk { background: var(--blk-bg); color: var(--a-ink); border-left: 3px solid var(--a); box-shadow: var(--shadow-xs); }
+/* Recorded time: diagonal hatching in the area hue */
+.rec { color: var(--a-ink); border: 1px solid var(--ev-border); background: repeating-linear-gradient(135deg, var(--a-soft) 0 6px, var(--rec-stripe) 6px 8px); }
+.rec .t svg { color: var(--color-ok); }
+/* Proposed (ghost): dashed accent outline, only after Accept it becomes a block */
+.ghost { border: 1.5px dashed var(--color-accent); background: var(--color-accent-soft); color: var(--color-accent); opacity: .9; }
+.slot-ev.current { box-shadow: 0 0 0 2px var(--a), var(--shadow-sm); }
+.now { position: absolute; left: 0; right: 0; height: 2px; background: var(--gradient-accent); z-index: 20; }
+.now::before { content: ''; position: absolute; left: -5px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--color-accent); box-shadow: 0 0 0 3px var(--color-bg); }
+.now-label { position: absolute; left: -50px; top: -9px; font-size: 10px; font-weight: 600; color: #fff; background: var(--color-accent-btn); border-radius: 5px; padding: 1px 5px; z-index: 21; }
+
+/* Task pane */
+.tpane { width: 272px; flex: none; border-left: 1px solid var(--color-line); background: var(--color-panel-side); display: flex; flex-direction: column; min-height: 0; }
+.tpane-h { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--color-line); }
+.tpane-h h2 { margin: 0; font-size: 13.5px; font-weight: 600; flex: 1; }
+.tpane-b { overflow: auto; padding: 8px 14px 16px; }
+.tgroup { font-size: 11px; font-weight: 600; color: var(--color-faint); text-transform: uppercase; letter-spacing: .05em; margin: 12px 0 2px; display: flex; gap: 6px; }
+.trow { display: flex; gap: 9px; align-items: flex-start; padding: 7px 6px; margin: 0 -6px; border-radius: var(--radius-md); font-size: 12.5px; }
+.trow:hover { background: var(--color-hover); }
+.trow .body { flex: 1; min-width: 0; }
+.trow .meta { display: flex; gap: 6px; margin-top: 4px; flex-wrap: wrap; align-items: center; font-size: 11px; color: var(--color-faint); }
+@media (max-width: 1180px) { .tpane { display: none; } }
+@media (max-width: 900px) { .cal-side { display: none; } }
+
+/* Popover (block details) */
+.popover { position: absolute; z-index: 40; width: 260px; background: var(--color-raised); border: 1px solid var(--color-line); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop); padding: 12px 14px; font-size: 12.5px; }
+.popover h4 { margin: 0 0 2px; font-size: 13px; }
+.slot-ev.selected { box-shadow: 0 0 0 2px var(--color-accent), var(--shadow-pop); z-index: 5; }
+/* ===== Theme: calm and neutral, colour only where it carries meaning ===== */
+:root {
+  --color-backdrop: #e8e8eb;
+  --color-bg: #fafafa; --color-panel: #ffffff; --color-raised: #ffffff; --color-sunken: #f3f3f5;
+  --color-sidebar: #f4f4f6; --color-panel-side: #fdfdfd; --color-hover: rgba(20, 20, 30, .045);
+  --color-line: #e6e6ea; --color-line-strong: #d3d4da; --color-grid: #efeff2;
+  --color-ink: #17181c; --color-muted: #5f636d; --color-faint: #878b96;
+  --color-accent: #24633d; --color-accent-btn: #265537; --color-accent-soft: #e1f0e6; --color-focus: rgba(38, 85, 55, .24);
+  --gradient-accent: linear-gradient(135deg, #2a6e46 0%, #1d7f76 100%);
+  --color-danger: #d23434; --color-danger-soft: #fdeceb; --color-warn: #a8500a; --color-warn-soft: #fff4e5; --color-ok: #157a3c; --color-ok-soft: #e6f5eb;
+  --color-math-bg: var(--color-sunken); --color-today-col: rgba(38, 99, 61, .03); --color-weekend: rgba(20, 20, 30, .012);
+  --radius-md: 8px; --radius-lg: 12px; --radius-xl: 14px;
+  --shadow-xs: 0 1px 1px rgba(16, 16, 24, .04); --shadow-sm: 0 1px 2px rgba(16, 16, 24, .04);
+  --shadow-pop: 0 8px 28px rgba(16, 16, 24, .12), 0 1px 3px rgba(16, 16, 24, .06);
+  --shadow-accent: 0 1px 2px rgba(38, 85, 55, .25); --shadow-window: 0 20px 60px rgba(16, 16, 24, .12);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-backdrop: #040506;
+    --color-bg: #0e0f13; --color-panel: #15171c; --color-raised: #1a1c22; --color-sunken: #121318;
+    --color-sidebar: #0b0c0f; --color-panel-side: #111216; --color-hover: rgba(255, 255, 255, .055);
+    --color-line: #24262d; --color-line-strong: #363942; --color-grid: #1a1c21;
+    --color-ink: #ececf1; --color-muted: #a0a4af; --color-faint: #747985;
+    --color-accent: #5fbf86; --color-accent-btn: #367f53; --color-accent-soft: #183223; --color-focus: rgba(95, 191, 134, .32);
+    --gradient-accent: linear-gradient(135deg, #3a8a5a 0%, #21897e 100%);
+    --color-danger: #f87171; --color-danger-soft: #3a1818; --color-warn: #f0b35a; --color-warn-soft: #2e2312; --color-ok: #4ade80; --color-ok-soft: #12301e;
+    --color-today-col: rgba(95, 191, 134, .04); --color-weekend: rgba(255, 255, 255, .012);
+    --shadow-xs: none; --shadow-sm: none; --shadow-pop: 0 12px 36px rgba(0, 0, 0, .5); --shadow-accent: none; --shadow-window: 0 20px 60px rgba(0, 0, 0, .6);
+  }
+}
+:root[data-theme="dark"] {
+  --color-backdrop: #040506;
+  --color-bg: #0e0f13; --color-panel: #15171c; --color-raised: #1a1c22; --color-sunken: #121318;
+  --color-sidebar: #0b0c0f; --color-panel-side: #111216; --color-hover: rgba(255, 255, 255, .055);
+  --color-line: #24262d; --color-line-strong: #363942; --color-grid: #1a1c21;
+  --color-ink: #ececf1; --color-muted: #a0a4af; --color-faint: #747985;
+  --color-accent: #5fbf86; --color-accent-btn: #367f53; --color-accent-soft: #183223; --color-focus: rgba(95, 191, 134, .32);
+  --gradient-accent: linear-gradient(135deg, #3a8a5a 0%, #21897e 100%);
+  --color-danger: #f87171; --color-danger-soft: #3a1818; --color-warn: #f0b35a; --color-warn-soft: #2e2312; --color-ok: #4ade80; --color-ok-soft: #12301e;
+  --color-today-col: rgba(95, 191, 134, .04); --color-weekend: rgba(255, 255, 255, .012);
+  --shadow-xs: none; --shadow-sm: none; --shadow-pop: 0 12px 36px rgba(0, 0, 0, .5); --shadow-accent: none; --shadow-window: 0 20px 60px rgba(0, 0, 0, .6);
+}
+
+/* Skin details */
+.slot-ev { --ev-bg: color-mix(in srgb, var(--a) 13%, var(--color-panel)); --ev-border: color-mix(in srgb, var(--a) 28%, transparent); --blk-bg: var(--a-soft); --rec-stripe: color-mix(in srgb, var(--a) 22%, var(--a-soft)); }
+.nav-item.on { background: var(--color-panel); color: var(--color-ink); box-shadow: var(--shadow-xs), 0 0 0 1px var(--color-line); }
+.nav-item.on svg { color: var(--color-accent); }
+.fitem.ai::before { content: ''; position: absolute; left: -1px; top: 12px; bottom: 12px; width: 2px; border-radius: 2px; background: var(--gradient-accent); }
+.hero-wash { display: none; }
+
+/* ===================== Home v2: one calm column ===================== */
+.window { height: 900px; }
+.header { border-bottom: 1px solid transparent; }
+.header .sub { margin-top: 1px; }
+.home1 { max-width: 720px; margin: 0 auto; padding: 6px 28px 48px; display: flex; flex-direction: column; gap: 28px; }
+@media (max-width: 720px) { .home1 { padding: 4px 16px 32px; } }
+
+/* Section heading: small, with a count and grey meta on the right */
+.sec-h { display: flex; align-items: baseline; gap: 8px; margin: 0 2px 8px; }
+.sec-h h2 { margin: 0; font-size: 13px; font-weight: 600; }
+.sec-h .n { font-size: 12px; color: var(--color-faint); font-variant-numeric: tabular-nums; }
+.sec-h .meta { margin-left: auto; font-size: 11.5px; color: var(--color-faint); text-align: right; }
+.sec-h .meta button { border: 0; background: none; padding: 0; color: var(--color-accent); font-size: 11.5px; }
+
+/* A list card: rows divided by hairlines */
+.list { background: var(--color-panel); border: 1px solid var(--color-line); border-radius: var(--radius-xl); box-shadow: var(--shadow-sm); overflow: hidden; }
+.row { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 8px 14px; border-top: 1px solid var(--color-line); font-size: 13px; position: relative; }
+.list > .row:first-child, .list > details:first-child > .row { border-top: 0; }
+.list > details + details > .row, .list > details + .row, .list > .row + details > .row { border-top: 1px solid var(--color-line); }
+.row:hover { background: var(--color-hover); }
+.row .lead { width: 18px; display: grid; place-items: center; flex: none; color: var(--color-faint); }
+.row .txt { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; }
+.row .title { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; max-width: 60%; }
+.row .pre { color: var(--color-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; font-size: 12.5px; }
+.row .when { font-size: 11.5px; color: var(--color-faint); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.row .acts { display: flex; gap: 4px; flex: none; }
+/* Secondary row actions appear on hover or keyboard focus (Raycast / Linear); the primary one always shows */
+.row .acts .hov { opacity: 0; }
+.row:hover .acts .hov, .row:focus-within .acts .hov { opacity: 1; }
+@media (hover: none) { .row .acts .hov { opacity: 1; } }
+.chev { color: var(--color-faint); transition: transform .15s; flex: none; }
+details[open] > summary .chev { transform: rotate(90deg); }
+summary { list-style: none; cursor: default; }
+summary::-webkit-details-marker { display: none; }
+summary:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; border-radius: 0; }
+.detail { padding: 4px 14px 14px 42px; font-size: 13px; }
+.detail .prose { font-size: 13px; }
+.detail .actions { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; align-items: center; }
+
+/* Now / Next: one compact strip */
+.nowbar { display: flex; align-items: stretch; background: var(--color-panel); border: 1px solid var(--color-line); border-radius: var(--radius-xl); box-shadow: var(--shadow-sm); }
+.nowbar .cell { flex: 1; min-width: 0; padding: 12px 16px; display: flex; flex-direction: column; gap: 3px; }
+.nowbar .cell + .cell { border-left: 1px solid var(--color-line); }
+.nowbar .lbl { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--color-faint); }
+.nowbar .lbl.on { color: var(--color-accent); }
+.nowbar .t { font-weight: 600; display: flex; gap: 8px; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nowbar .progress { margin-top: 6px; }
+.nowbar .side { display: flex; align-items: center; padding: 0 12px; gap: 4px; border-left: 1px solid var(--color-line); }
+@media (max-width: 620px) { .nowbar { flex-wrap: wrap; } .nowbar .cell + .cell { border-left: 0; border-top: 1px solid var(--color-line); flex-basis: 100%; } .nowbar .side { border-left: 0; } }
+
+/* Focus today: ranked priorities, numbers as quiet markers */
+.rank { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 10.5px; font-weight: 600; background: var(--color-accent-soft); color: var(--color-accent); flex: none; }
+.more { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; border-top: 1px solid var(--color-line); background: none; padding: 8px 14px 8px 42px; font-size: 12px; color: var(--color-muted); text-align: left; }
+.more:hover { background: var(--color-hover); color: var(--color-ink); }
+.rate { display: inline-flex; gap: 2px; }
+.rate button { border: 0; background: none; padding: 2px 4px; border-radius: 6px; color: var(--color-faint); font-size: 12px; }
+.rate button:hover { background: var(--color-hover); color: var(--color-ink); }
+
+/* Assistant: one status line with a badge of what waits for a click */
+.asst > summary { min-height: 48px; }
+.asst-ico { width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; background: var(--color-accent-soft); color: var(--color-accent); flex: none; margin-left: -3px; }
+.badge { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; background: var(--color-accent-btn); color: #fff; font-size: 11px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.badge.quiet { background: var(--color-sunken); color: var(--color-muted); border: 1px solid var(--color-line); }
+.slotdots { display: inline-flex; gap: 4px; align-items: center; }
+.asst-body { border-top: 1px solid var(--color-line); background: var(--color-bg); }
+.asst-body > .row, .asst-body > details > .row { padding-left: 42px; background: none; }
+.asst-body > .row:first-child { border-top: 0; }
+.asst-body > details > .row { border-top: 1px solid var(--color-line); }
+.asst-body .detail { padding-left: 70px; }
+.kind { font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--color-faint); width: 68px; flex: none; }
+.wrap-pre { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.foot-tools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 10px 14px 12px 42px; border-top: 1px solid var(--color-line); font-size: 11.5px; color: var(--color-faint); }
+.foot-tools .grow { flex: 1; }
+.calls { margin: 6px 0 0; padding: 0; list-style: none; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 11.5px; color: var(--color-muted); display: flex; flex-direction: column; gap: 2px; }
+.calls .ok { color: var(--color-ok); }
+
+/* Group label inside a list (Proposed / Results / Due) */
+.glabel { padding: 10px 14px 4px 42px; font-size: 11px; font-weight: 600; color: var(--color-faint); text-transform: uppercase; letter-spacing: .05em; border-top: 1px solid var(--color-line); }
+.list > .glabel:first-child { border-top: 0; }
+.glabel + .row, .glabel + details > .row { border-top: 0; }
+
+/* Later today */
+.sched .row .time { width: 92px; flex: none; color: var(--color-muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.sched .bar { width: 3px; height: 18px; border-radius: 3px; background: var(--a); flex: none; }
+
+/* Quiet footer: secondary info, out of the way */
+.foot { display: flex; flex-direction: column; gap: 4px; padding: 14px 2px 0; border-top: 1px solid var(--color-line); font-size: 12px; color: var(--color-faint); }
+.foot .fl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 26px; }
+.foot .fl .grow { flex: 1; }
+.foot .link { border: 0; background: none; padding: 0 2px; color: var(--color-accent); font-size: 12px; }
+.foot .link:hover { text-decoration: underline; }
+.wdot { width: 6px; height: 6px; border-radius: 50%; background: var(--color-warn); flex: none; }
+
+
+/* ===================== Home v3: Today first, decisions, updates, chat ===================== */
+[hidden] { display: none !important; }
+.brand-mark { width: 20px; height: 20px; color: var(--color-accent); }
+.home1 { gap: 26px; padding-bottom: 96px; }
+.sec-h { position: relative; }
+.glabel { display: flex; gap: 8px; align-items: baseline; padding-left: 14px; }
+.glabel .m { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 11.5px; }
+.glabel .m button, .lnk { border: 0; background: none; padding: 0; color: var(--color-accent); font-size: 11.5px; }
+.lnk:hover, .glabel .m button:hover { text-decoration: underline; }
+.row .lead .check { margin: 0; }
+.row.done .title { text-decoration: line-through; color: var(--color-faint); }
+.row.quiet { color: var(--color-faint); font-size: 12.5px; min-height: 36px; }
+.row.quiet:hover { background: none; }
+.due-over { color: var(--color-danger); } .due-today { color: var(--color-warn); }
+.adot { width: 7px; height: 7px; border-radius: 50%; background: var(--a); flex: none; }
+.sched .row .time { width: 92px; }
+.link-note { font-size: 11.5px; color: var(--color-accent); border: 0; background: none; padding: 0; white-space: nowrap; }
+
+/* Needs your review: one row per decision; kind, title, source, one action */
+.rv .kind { width: 62px; }
+.rv .src { font-size: 11.5px; color: var(--color-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.rv .src .adot { display: inline-block; margin-right: 5px; vertical-align: 1px; }
+.rv .txt { flex-direction: column; align-items: flex-start; gap: 1px; }
+.rv .title { max-width: 100%; }
+.evid { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--color-accent); border: 0; background: none; padding: 0; }
+
+/* Assistant run status: one compact line, details on demand */
+.runline { display: inline-flex; align-items: center; gap: 7px; border: 0; background: none; padding: 2px 6px; margin: -2px -6px; border-radius: 6px; font-size: 11.5px; color: var(--color-faint); }
+.runline:hover, .runline[aria-expanded="true"] { background: var(--color-hover); color: var(--color-ink); }
+.runline .sdot { width: 7px; height: 7px; }
+.sdot.fail { background: var(--color-warn); }
+.runline .warn { color: var(--color-warn); }
+.runpop { right: 0; top: 24px; width: 360px; padding: 0; overflow: hidden; }
+.runpop .rp-h { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--color-line); font-weight: 600; font-size: 12.5px; }
+.runpop .slot { padding: 7px 12px; border-radius: 0; align-items: flex-start; }
+.runpop .slot .sdot { margin-top: 5px; }
+.runpop .slot small { display: block; color: var(--color-faint); font-size: 11.5px; }
+.runpop details { border-top: 1px solid var(--color-line); }
+.runpop summary { display: flex; gap: 6px; align-items: center; padding: 8px 12px; font-size: 12px; color: var(--color-muted); }
+.runpop .calls { padding: 0 12px 10px 30px; }
+.runpop .rp-f { display: flex; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--color-line); background: var(--color-sunken); }
+
+/* Ask bar: pinned under the Home scroll area */
+.askbar-wrap { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 28px 14px; background: linear-gradient(to top, var(--color-bg) 62%, transparent); pointer-events: none; z-index: 20; }
+.askbar { pointer-events: auto; max-width: 664px; width: 100%; margin: 0 auto; display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 8px 0 14px; border-radius: 12px; border: 1px solid var(--color-line); background: var(--color-raised); box-shadow: var(--shadow-pop); color: var(--color-faint); font-size: 13px; text-align: left; }
+.askbar:hover { border-color: var(--color-line-strong); color: var(--color-muted); }
+.askbar .ai, .ai-ink { color: var(--color-accent); }
+.askbar .grow { flex: 1; }
+@media (max-width: 720px) { .askbar-wrap { padding: 14px 16px 12px; } }
+
+/* Conversation sheet: rises from the bar on Home, docks right on other screens */
+.scrim { position: absolute; inset: 0; background: rgba(10, 12, 16, .16); z-index: 40; display: none; }
+.sheet { position: absolute; z-index: 41; display: none; flex-direction: column; background: var(--color-raised); border: 1px solid var(--color-line); box-shadow: var(--shadow-pop); overflow: hidden; }
+.sheet.home { left: 50%; transform: translateX(-50%); bottom: 12px; width: min(720px, calc(100% - 32px)); height: min(80%, 660px); border-radius: 16px; }
+.sheet.side { right: 12px; top: 12px; bottom: 12px; width: min(420px, calc(100% - 24px)); border-radius: 14px; }
+body[data-state="chat"] .sheet.home, body[data-state="chat"] .scrim, body[data-state="cal"] .sheet.side { display: flex; }
+body[data-state="chat"] .askbar-wrap { visibility: hidden; }
+.sh-h { display: flex; align-items: center; gap: 8px; padding: 9px 10px 9px 14px; border-bottom: 1px solid var(--color-line); }
+.sh-h h2 { margin: 0; font-size: 13.5px; font-weight: 600; }
+.sh-h .grow { flex: 1; }
+.ctx { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 4px 0 8px; border-radius: 6px; background: var(--color-sunken); border: 1px solid var(--color-line); font-size: 11.5px; color: var(--color-muted); }
+.ctx button { border: 0; background: none; padding: 0; width: 16px; height: 16px; display: grid; place-items: center; color: var(--color-faint); border-radius: 4px; }
+.ctx button:hover { background: var(--color-hover); color: var(--color-ink); }
+.sh-b { flex: 1; min-height: 0; overflow: auto; padding: 14px 16px 10px; display: flex; flex-direction: column; gap: 16px; }
+.msg { max-width: 94%; font-size: 13px; line-height: 1.55; }
+.msg.me { align-self: flex-end; background: var(--color-sunken); border: 1px solid var(--color-line); border-radius: 12px 12px 4px 12px; padding: 7px 12px; max-width: 80%; }
+.msg.ai { align-self: stretch; }
+.who { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--color-faint); margin-bottom: 3px; }
+.msg .prose { font-size: 13px; }
+.msg .prose p:last-child, .msg .prose ul:last-child { margin-bottom: 0; }
+.used { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; align-items: center; }
+.used .lbl { font-size: 11px; color: var(--color-faint); margin-right: 2px; }
+.uchip { display: inline-flex; align-items: center; gap: 4px; height: 21px; padding: 0 7px; border-radius: 6px; border: 1px solid var(--color-line); background: var(--color-panel); font-size: 11px; color: var(--color-muted); max-width: 100%; }
+.uchip:hover { color: var(--color-accent); border-color: color-mix(in srgb, var(--color-accent) 50%, var(--color-line)); }
+.uchip svg { width: 11px; height: 11px; }
+.pcard { border: 1px solid var(--color-line); border-radius: 12px; background: var(--color-panel); overflow: hidden; margin-top: 10px; }
+.pcard-h { display: flex; align-items: center; gap: 8px; padding: 9px 12px; font-size: 12.5px; font-weight: 600; border-bottom: 1px solid var(--color-line); }
+.pcard-h .kind { width: auto; }
+.pcard-h .grow { flex: 1; }
+.pcard-b { padding: 10px 12px; font-size: 12.5px; }
+.pcard-b .draft { margin: 0; color: var(--color-ink); white-space: pre-line; }
+.pcard .bundle-row:first-child { border-top: 0; }
+.pcard-f { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 8px 12px; border-top: 1px solid var(--color-line); background: var(--color-sunken); }
+.hold { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--color-muted); margin-right: auto; }
+.pcard.done .pcard-f { background: var(--color-ok-soft); color: var(--color-ok); font-size: 12px; }
+.pcard.done .pcard-b { color: var(--color-muted); }
+.thinking { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--color-faint); }
+.composer { border-top: 1px solid var(--color-line); padding: 10px 12px 12px; }
+.composer .box { display: flex; align-items: flex-end; gap: 8px; border: 1px solid var(--color-line); border-radius: 10px; background: var(--color-panel); padding: 7px 7px 7px 12px; }
+.composer .box:focus-within { border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-focus); }
+.composer textarea { flex: 1; border: 0; outline: 0; resize: none; background: none; font: inherit; font-size: 13px; color: var(--color-ink); height: 22px; padding: 3px 0; }
+.composer textarea::placeholder { color: var(--color-faint); }
+.composer .hint { display: flex; gap: 8px; font-size: 11px; color: var(--color-faint); margin-top: 6px; padding: 0 2px; flex-wrap: wrap; }
+.composer .hint .grow { flex: 1; }
+
+/* Calendar screen (for the ⌘J state) */
+.cal-h { display: flex; align-items: center; gap: 8px; padding: 14px 20px 12px; flex-wrap: wrap; }
+.cal-h h1 { font-size: 18px; font-weight: 650; margin: 0 6px 0 0; }
+.cal .grid-body { height: 572px; }
+.ask-nav .kbd { margin-left: auto; }
+.lights + .brand { padding-top: 0; }
+
+/* Mockup chrome: state picker */
+.mock-bar .seg button { min-width: 0; }
+.mock-cap { max-width: 1400px; margin: -24px auto 32px; padding: 0 16px; font-size: 12px; color: var(--color-muted); }
+.sec-h .meta .runline { color: var(--color-faint); font-size: 11.5px; }
+.sec-h .meta .runline:hover { color: var(--color-ink); }
+.row .when.due-over { color: var(--color-danger); } .row .when.due-today { color: var(--color-warn); }
+.row.sum .title { color: var(--color-muted); font-weight: 500; }
+
+.list > .first { border-top: 0 !important; }
+.glabel + .sched > .row:first-child { border-top: 0; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></symbol>
+  <symbol id="i-tasks" viewBox="0 0 24 24"><path d="m4 6 2 2 3-3M4 13l2 2 3-3M12 7h8M12 14h8M12 20h8"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M3 13h5l1.5 3h5L16 13h5M5 5h14l2 8v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6z"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9M10 20a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H20v15H5.5A1.5 1.5 0 0 0 4 19.5zM4 19.5A1.5 1.5 0 0 0 5.5 21H20"/></symbol>
+  <symbol id="i-trend" viewBox="0 0 24 24"><path d="m3 17 6-6 4 4 8-8M15 7h6v6"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></symbol>
+  <symbol id="i-bot" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 13v1M15 13v1M2 14h2M20 14h2"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M7 10v10H4V10zM7 10l4-7a2 2 0 0 1 3 2l-1 5h6a2 2 0 0 1 2 2.3l-1.3 6A2 2 0 0 1 17.7 20H7"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M7 14V4H4v10zM7 14l4 7a2 2 0 0 0 3-2l-1-5h6a2 2 0 0 0 2-2.3l-1.3-6A2 2 0 0 0 17.7 4H7"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5M12 16h.01"/></symbol>
+  <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3l7.5-7.5a4 4 0 0 0-2-2zM15 3.5a4 4 0 0 1 5.5 5.5l-3-1-1-3z"/></symbol>
+  <symbol id="i-layout" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 10h18M10 10v10"/></symbol>
+  <symbol id="i-broom" viewBox="0 0 24 24"><path d="M14 4l6 6M12 6l6 6-5 5H7l-2-2v-4z"/></symbol>
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+</svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></symbol>
+  <symbol id="i-retry" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11V4.5a1.5 1.5 0 0 1 3 0V12M14 11.5V6a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-7 7h-.5a6 6 0 0 1-4.6-2.2L3.5 15.5a1.6 1.6 0 0 1 2.4-2.1L8 15.5"/></symbol>
+  <symbol id="i-new" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+</svg>
+
+<div class="mock-bar">
+  <b>AI Center · Home v3 · Today first</b>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <div class="seg" aria-label="State">
+      <button data-state="morning">Morning</button><button data-state="day" class="on">Day</button><button data-state="evening">Evening</button><button data-state="empty">Empty</button><button data-state="chat">Chat open</button><button data-state="cal">⌘J over Calendar</button>
+    </div>
+    <div class="seg" aria-label="Theme">
+      <button class="on" data-theme-btn="auto">System</button><button data-theme-btn="light">Light</button><button data-theme-btn="dark">Dark</button>
+    </div>
+  </div>
+</div>
+
+<div class="window">
+  <aside class="sidebar">
+    <div class="lights"><span></span><span></span><span></span></div>
+    <div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" class="brand-mark" aria-hidden="true"><path fill="currentColor" d="M14.42 6.87C14.48 7.14 14.66 7.93 14.74 8.47C14.82 9.01 14.88 9.56 14.93 10.11C14.97 10.67 15 11.23 15.02 11.8C15.04 12.37 15.04 12.95 15.04 13.53C15.03 14.12 15.02 14.71 15 15.32C14.99 15.92 14.97 16.53 14.95 17.15C14.93 17.77 14.91 18.4 14.9 19.03C14.88 19.67 14.87 20.32 14.87 20.97C14.87 21.63 14.87 22.29 14.9 22.97C14.92 23.64 14.95 24.33 15 25.02C15.06 25.72 15.12 26.42 15.22 27.14C15.31 27.86 15.5 28.96 15.56 29.32A0.75 0.75 0 0 0 17.04 29.08C17.01 28.73 16.88 27.67 16.83 26.98C16.78 26.29 16.76 25.61 16.75 24.95C16.74 24.28 16.75 23.62 16.77 22.97C16.79 22.32 16.82 21.68 16.86 21.04C16.91 20.41 16.96 19.78 17.02 19.16C17.07 18.53 17.14 17.92 17.2 17.3C17.26 16.69 17.33 16.08 17.39 15.47C17.45 14.86 17.51 14.26 17.56 13.65C17.62 13.05 17.66 12.44 17.69 11.84C17.73 11.23 17.75 10.63 17.76 10.02C17.76 9.41 17.75 8.8 17.72 8.18C17.69 7.57 17.6 6.64 17.58 6.33A1.6 1.6 0 0 0 14.42 6.87ZM14.59 7.11C14.72 7.37 15.1 8.16 15.38 8.65C15.67 9.14 15.99 9.59 16.31 10.02C16.63 10.46 16.98 10.87 17.33 11.28C17.67 11.69 18.03 12.07 18.39 12.47C18.74 12.86 19.1 13.25 19.45 13.65C19.8 14.05 20.15 14.44 20.48 14.86C20.81 15.28 21.14 15.71 21.44 16.16C21.75 16.61 22.04 17.08 22.31 17.58C22.58 18.09 22.83 18.61 23.05 19.19C23.26 19.76 23.46 20.36 23.61 21.02C23.77 21.68 23.9 22.37 23.97 23.13C24.05 23.89 24.06 25.17 24.08 25.57A0.72 0.72 0 0 0 25.52 25.63C25.53 25.19 25.57 23.83 25.53 23.01C25.48 22.18 25.38 21.41 25.25 20.67C25.12 19.94 24.94 19.25 24.73 18.6C24.53 17.94 24.28 17.33 24.02 16.74C23.75 16.16 23.46 15.61 23.15 15.08C22.85 14.56 22.52 14.06 22.2 13.59C21.87 13.11 21.53 12.66 21.2 12.22C20.87 11.78 20.54 11.35 20.22 10.94C19.91 10.52 19.59 10.12 19.31 9.72C19.02 9.31 18.75 8.92 18.51 8.52C18.27 8.12 18.04 7.73 17.86 7.32C17.68 6.92 17.49 6.29 17.41 6.09A1.5 1.5 0 0 0 14.59 7.11ZM14.58 6.1C14.51 6.32 14.31 6.97 14.13 7.4C13.95 7.82 13.73 8.23 13.49 8.64C13.26 9.06 12.99 9.46 12.72 9.88C12.44 10.29 12.14 10.7 11.83 11.12C11.53 11.54 11.2 11.97 10.89 12.41C10.57 12.85 10.24 13.3 9.92 13.77C9.61 14.24 9.29 14.72 9 15.23C8.7 15.75 8.41 16.28 8.15 16.84C7.89 17.4 7.65 17.99 7.44 18.61C7.24 19.23 7.05 19.89 6.91 20.58C6.78 21.27 6.67 22 6.61 22.77C6.56 23.54 6.58 24.81 6.58 25.21A0.72 0.72 0 0 0 8.02 25.19C8.05 24.81 8.08 23.63 8.17 22.93C8.25 22.22 8.39 21.57 8.54 20.95C8.7 20.34 8.9 19.77 9.12 19.23C9.34 18.68 9.58 18.18 9.85 17.7C10.11 17.21 10.4 16.76 10.7 16.31C11 15.87 11.32 15.45 11.65 15.03C11.98 14.61 12.32 14.22 12.66 13.81C13 13.41 13.36 13.02 13.7 12.61C14.05 12.21 14.4 11.81 14.74 11.39C15.08 10.97 15.41 10.54 15.73 10.09C16.05 9.64 16.36 9.17 16.64 8.67C16.92 8.17 17.29 7.36 17.42 7.1A1.5 1.5 0 0 0 14.58 6.1ZM15.48 7.9C15.7 7.97 16.36 8.17 16.8 8.3C17.25 8.43 17.7 8.56 18.14 8.69C18.59 8.82 19.05 8.95 19.5 9.1C19.94 9.24 20.39 9.38 20.84 9.54C21.28 9.7 21.72 9.86 22.14 10.05C22.57 10.23 22.99 10.43 23.4 10.65C23.81 10.87 24.21 11.1 24.59 11.36C24.97 11.63 25.33 11.91 25.68 12.22C26.03 12.53 26.36 12.87 26.67 13.25C26.98 13.63 27.28 14.03 27.54 14.49C27.81 14.94 28.05 15.43 28.26 15.97C28.48 16.52 28.72 17.45 28.81 17.74A0.7 0.7 0 0 0 30.19 17.46C30.1 17.12 29.88 16.09 29.67 15.46C29.47 14.84 29.22 14.26 28.95 13.72C28.67 13.18 28.36 12.68 28.02 12.21C27.69 11.75 27.32 11.32 26.94 10.92C26.56 10.52 26.15 10.16 25.73 9.83C25.31 9.49 24.87 9.19 24.42 8.9C23.98 8.62 23.52 8.36 23.06 8.12C22.6 7.88 22.14 7.66 21.68 7.45C21.21 7.24 20.75 7.05 20.3 6.87C19.84 6.68 19.39 6.51 18.95 6.33C18.52 6.16 18.09 5.99 17.68 5.82C17.27 5.65 16.71 5.39 16.52 5.3A1.4 1.4 0 0 0 15.48 7.9ZM22.69 10.2C22.81 10.24 23.18 10.37 23.41 10.41C23.65 10.44 23.9 10.43 24.13 10.4C24.36 10.37 24.58 10.29 24.78 10.21C24.99 10.12 25.18 10.01 25.36 9.88C25.54 9.75 25.71 9.61 25.86 9.46C26.02 9.3 26.17 9.13 26.31 8.96C26.45 8.78 26.58 8.59 26.7 8.4C26.82 8.2 26.94 8 27.04 7.79C27.15 7.58 27.24 7.36 27.33 7.14C27.42 6.92 27.49 6.69 27.56 6.46C27.62 6.24 27.68 6 27.72 5.77C27.77 5.54 27.8 5.19 27.82 5.07A0.62 0.62 0 0 0 26.58 4.93C26.56 5.02 26.51 5.3 26.46 5.49C26.41 5.67 26.35 5.86 26.28 6.04C26.21 6.23 26.13 6.41 26.05 6.59C25.96 6.76 25.87 6.93 25.77 7.1C25.67 7.26 25.57 7.41 25.46 7.56C25.36 7.7 25.24 7.83 25.13 7.95C25.02 8.07 24.9 8.18 24.79 8.27C24.68 8.35 24.57 8.43 24.46 8.49C24.36 8.54 24.26 8.58 24.17 8.61C24.08 8.63 24 8.64 23.93 8.63C23.86 8.63 23.81 8.62 23.75 8.6C23.69 8.57 23.6 8.51 23.57 8.49A0.96 0.96 0 0 0 22.69 10.2ZM15.44 5.32C15.25 5.41 14.68 5.7 14.28 5.89C13.88 6.07 13.45 6.25 13.02 6.44C12.59 6.63 12.15 6.81 11.7 7.01C11.26 7.21 10.8 7.41 10.35 7.62C9.9 7.84 9.44 8.06 9 8.3C8.55 8.55 8.1 8.8 7.66 9.08C7.23 9.35 6.8 9.65 6.39 9.97C5.98 10.29 5.57 10.63 5.19 11.01C4.82 11.38 4.45 11.78 4.12 12.22C3.79 12.65 3.48 13.11 3.2 13.61C2.92 14.11 2.67 14.64 2.46 15.21C2.24 15.78 2.01 16.73 1.92 17.03A0.7 0.7 0 0 0 3.28 17.37C3.37 17.1 3.63 16.27 3.84 15.78C4.06 15.29 4.31 14.85 4.57 14.44C4.84 14.02 5.13 13.65 5.44 13.3C5.74 12.95 6.07 12.64 6.42 12.34C6.77 12.04 7.13 11.77 7.51 11.52C7.89 11.27 8.28 11.04 8.69 10.82C9.09 10.61 9.51 10.41 9.93 10.22C10.36 10.03 10.79 9.86 11.23 9.69C11.67 9.53 12.12 9.37 12.56 9.22C13.01 9.07 13.46 8.92 13.91 8.77C14.35 8.63 14.8 8.48 15.24 8.33C15.69 8.19 16.34 7.96 16.56 7.88A1.4 1.4 0 0 0 15.44 5.32ZM8.5 8.67C8.47 8.69 8.4 8.75 8.34 8.77C8.28 8.79 8.23 8.81 8.16 8.81C8.09 8.81 8.01 8.8 7.92 8.77C7.83 8.74 7.72 8.7 7.61 8.63C7.5 8.57 7.39 8.49 7.27 8.39C7.15 8.29 7.03 8.18 6.92 8.05C6.8 7.93 6.68 7.78 6.57 7.63C6.46 7.48 6.35 7.32 6.25 7.15C6.15 6.98 6.05 6.8 5.97 6.62C5.88 6.43 5.8 6.25 5.73 6.06C5.66 5.87 5.59 5.68 5.54 5.49C5.49 5.3 5.44 5.02 5.42 4.93A0.62 0.62 0 0 0 4.18 5.07C4.2 5.19 4.23 5.54 4.28 5.78C4.32 6.01 4.38 6.25 4.45 6.48C4.52 6.71 4.6 6.94 4.68 7.17C4.77 7.39 4.87 7.62 4.98 7.83C5.08 8.05 5.2 8.26 5.32 8.46C5.45 8.66 5.58 8.86 5.72 9.04C5.86 9.23 6.01 9.4 6.17 9.56C6.33 9.72 6.5 9.87 6.68 10.01C6.86 10.14 7.06 10.26 7.26 10.35C7.47 10.45 7.69 10.53 7.92 10.57C8.15 10.6 8.41 10.62 8.65 10.59C8.89 10.56 9.27 10.41 9.39 10.38A0.96 0.96 0 0 0 8.5 8.67Z"/><circle cx="16" cy="5.5" r="3.25" fill="currentColor"/></svg>AI Center</div>
+    <button class="nav-item" data-nav="home"><svg class="i"><use href="#i-home"/></svg>Home<span class="count" data-s="morning">1</span><span class="count" data-s="day">5</span><span class="count" data-s="evening">3</span></button>
+    <div class="nav-label">Plan</div>
+    <button class="nav-item" data-nav="cal"><svg class="i"><use href="#i-cal"/></svg>Calendar</button>
+    <button class="nav-item"><svg class="i"><use href="#i-tasks"/></svg>Tasks<span class="count">12</span></button>
+    <button class="nav-item"><svg class="i"><use href="#i-inbox"/></svg>Inbox<span class="count">2</span></button>
+    <div class="nav-label">Look back</div>
+    <button class="nav-item"><svg class="i"><use href="#i-bell"/></svg>Alerts</button>
+    <button class="nav-item"><svg class="i"><use href="#i-book"/></svg>Docs</button>
+    <button class="nav-item"><svg class="i"><use href="#i-trend"/></svg>Review</button>
+    <div class="nav-spacer"></div>
+    <button class="nav-item ask-nav" data-open-chat title="Ask assistant (⌘J), on every screen"><svg class="i ai-ink"><use href="#i-spark"/></svg>Ask assistant<span class="kbd">⌘J</span></button>
+    <button class="nav-item"><svg class="i"><use href="#i-gear"/></svg>Settings<span class="count"><span class="wdot" title="Setup check: 1 file missing" style="display:inline-block;vertical-align:middle;margin-right:6px"></span><span class="kbd">⌘,</span></span></button>
+  </aside>
+
+  <main class="main">
+    <!-- ======================= HOME ======================= -->
+    <div class="view on" id="v-home">
+      <header class="header">
+        <div>
+          <h1 data-s="morning">Good morning</h1><h1 data-s="day empty">Good afternoon</h1><h1 data-s="evening">Good evening</h1>
+          <div class="sub">Monday, 21 December</div>
+        </div>
+        <span class="grow"></span>
+        <button class="btn btn-ghost btn-icon" title="More: Edit the Home layout, Assistant runs, Something was missed, Setup check"><svg class="i"><use href="#i-more"/></svg></button>
+      </header>
+
+      <div class="scroll">
+        <div class="home1">
+
+          <!-- 1. Now / Next -->
+          <section aria-label="Now and next">
+            <div class="nowbar" data-s="morning">
+              <div class="cell"><span class="lbl">Now · 06:50</span><span class="t faint" style="font-weight:500">Free until 08:00</span></div>
+              <div class="cell a-coral"><span class="lbl">Next · 08:00</span><span class="t"><span class="dot"></span>Morning run</span><span class="faint" style="font-size:11.5px">45 min · time block</span></div>
+              <div class="side"><button class="btn btn-ghost btn-icon" title="Start the timer"><svg class="i sm"><use href="#i-play"/></svg></button></div>
+            </div>
+            <div class="nowbar" data-s="day">
+              <div class="cell a-blue"><span class="lbl on">Now · until 15:30</span><span class="t"><span class="dot"></span>Project report: results section</span><div class="progress"><span style="width:22%"></span></div></div>
+              <div class="cell a-violet"><span class="lbl">Next · 15:45</span><span class="t"><span class="dot"></span>Study group: exercise sheet 7</span><span class="faint" style="font-size:11.5px">45 min · Room B</span></div>
+              <div class="side"><button class="btn btn-ghost btn-icon" title="Timer running: 20 min"><svg class="i sm" style="color:var(--color-accent)"><use href="#i-clock"/></svg></button></div>
+            </div>
+            <div class="nowbar" data-s="evening">
+              <div class="cell"><span class="lbl">Now · 19:40</span><span class="t faint" style="font-weight:500">Free until 20:30</span></div>
+              <div class="cell a-brown"><span class="lbl">Next · 20:30</span><span class="t"><span class="dot"></span>Reading: chapter 3</span><span class="faint" style="font-size:11.5px">45 min · time block</span></div>
+              <div class="side"><button class="btn btn-ghost btn-icon" title="Start the timer"><svg class="i sm"><use href="#i-play"/></svg></button></div>
+            </div>
+            <div class="nowbar" data-s="empty">
+              <div class="cell"><span class="lbl">Now · 14:20</span><span class="t faint" style="font-weight:500">Free</span></div>
+              <div class="cell"><span class="lbl">Next</span><span class="t faint" style="font-weight:500">Nothing else today</span></div>
+              <div class="side"><button class="btn btn-ghost btn-icon" title="Start the timer"><svg class="i sm"><use href="#i-play"/></svg></button></div>
+            </div>
+          </section>
+
+          <!-- 2. Today -->
+          <section aria-labelledby="h-today">
+            <div class="sec-h"><h2 id="h-today">Today</h2><span class="meta"><button>Open calendar →</button></span></div>
+            <div class="list">
+
+              <!-- Focus -->
+              <div class="glabel" data-s="morning"><span>Focus</span></div>
+              <div class="row quiet" data-s="morning"><span class="lead"><svg class="i sm ai-ink"><use href="#i-spark"/></svg></span><span>Up to three priorities arrive with the morning brief at 07:00.</span></div>
+
+              <div class="glabel" data-s="day evening"><span>Focus</span><span class="m">from the 07:00 brief · <span class="rate"><button title="Useful"><svg class="i sm"><use href="#i-up"/></svg></button><button title="Not useful"><svg class="i sm"><use href="#i-down"/></svg></button></span></span></div>
+              <div class="row" data-s="day"><span class="lead"><span class="rank">1</span></span><span class="txt"><span class="title" style="max-width:none;white-space:normal">Finish the results section of the project report</span></span><span class="when due-today">today</span></div>
+              <div class="row" data-s="day"><span class="lead"><span class="rank">2</span></span><span class="txt"><span class="title" style="max-width:none;white-space:normal">Answer the venue about the seat count for Friday</span></span><button class="link-note" title="Jump to the reply draft">draft ready ↓</button><span class="when due-over">overdue</span></div>
+              <div class="row" data-s="day"><span class="lead"><span class="rank">3</span></span><span class="txt"><span class="title" style="max-width:none;white-space:normal">Check exercise 4: does <span class="math"><span class="bigop"><span class="sym">∑</span><span class="lim"><span><i>n</i>=1</span><span>∞</span></span></span> <span class="frac"><span>1</span><span><i>n</i><sup>2</sup></span></span></span> converge?</span></span></div>
+
+              <div class="row sum" data-s="evening"><span class="lead"><span class="check on"><svg class="i sm" style="width:10px;height:10px"><use href="#i-check"/></svg></span></span><span class="txt"><span class="title">2 of 3 done</span><span class="pre">results section, venue answered</span></span><button class="lnk">Show</button></div>
+              <div class="row" data-s="evening"><span class="lead"><span class="rank">3</span></span><span class="txt"><span class="title" style="max-width:none;white-space:normal">Check exercise 4: does <span class="math"><span class="bigop"><span class="sym">∑</span><span class="lim"><span><i>n</i>=1</span><span>∞</span></span></span> <span class="frac"><span>1</span><span><i>n</i><sup>2</sup></span></span></span> converge?</span></span></div>
+
+              <!-- Left to log (evening) -->
+              <div class="glabel" data-s="evening"><span>Left to log</span><span class="m">2 blocks</span></div>
+              <div class="row a-blue" data-s="evening"><span class="lead"><span class="adot"></span></span><span class="txt"><span class="title">Project report: results section</span><span class="pre tnum">14:00–15:30</span></span><span class="acts"><button class="btn btn-ghost hov">Adjust</button><button class="btn btn-default">Log as planned</button></span></div>
+              <div class="row calc cal-work" data-s="evening"><span class="lead"><span class="adot"></span></span><span class="txt"><span class="title">Call with the print shop</span><span class="pre tnum">16:45–17:30</span></span><span class="acts"><button class="btn btn-ghost hov">Adjust</button><button class="btn btn-default">Log as planned</button></span></div>
+
+              <!-- Due -->
+              <div class="glabel" data-s="morning day evening"><span>Due</span></div>
+              <div class="row a-blue" data-s="morning"><span class="lead"><span class="check area"></span></span><span class="txt"><span class="title">Finish the results section of the project report</span><span class="pre">~3h</span></span><span class="when due-today">today</span></div>
+              <div class="row a-amber" data-s="morning"><span class="lead"><span class="check area"></span></span><span class="txt"><span class="title">Answer the venue about the seat count for Friday</span></span><span class="when due-over">overdue 1 day</span></div>
+              <div class="row a-amber" data-s="morning day"><span class="lead"><span class="check area"></span></span><span class="txt"><span class="title">Renew the library card</span><span class="pre">~15m</span></span><span class="when due-today">today</span></div>
+              <div class="row a-amber" data-s="day evening"><span class="lead"><span class="check area"></span></span><span class="txt"><span class="title">Submit the travel receipts</span><span class="pre">~30m</span></span><span class="when due-over">overdue 2 days</span></div>
+
+              <!-- Coming up -->
+              <div class="glabel" data-s="morning day evening"><span>Coming up</span><span class="m" data-s="evening"><button>5 earlier today</button></span></div>
+              <div class="sched" data-s="morning">
+                <div class="row calc cal-course"><span class="time">09:00–10:30</span><span class="bar"></span><span class="txt"><span class="title">Lecture: linear algebra</span></span></div>
+                <div class="row calc cal-personal"><span class="time">11:00–11:45</span><span class="bar"></span><span class="txt"><span class="title">Dentist</span></span></div>
+                <div class="row a-blue"><span class="time">14:00–15:30</span><span class="bar"></span><span class="txt"><span class="title">Project report: results section</span><span class="pre">time block</span></span></div>
+              </div>
+              <div class="sched" data-s="day">
+                <div class="row calc cal-work"><span class="time">16:45–17:30</span><span class="bar"></span><span class="txt"><span class="title">Call with the print shop</span></span></div>
+                <div class="row a-coral"><span class="time">18:30–19:30</span><span class="bar"></span><span class="txt"><span class="title">Evening run</span><span class="pre">time block</span></span></div>
+              </div>
+              <div class="row quiet" data-s="evening"><span class="lead"></span><span>Nothing else today. Tomorrow starts 08:00 with Morning run.</span></div>
+
+              <!-- Empty day -->
+              <div class="row quiet" data-s="empty"><span class="lead"><svg class="i sm"><use href="#i-check"/></svg></span><span>Nothing due today.</span><button class="lnk" style="margin-left:auto">Plan something in Tasks</button></div>
+              <div class="row quiet" data-s="empty"><span class="lead"><svg class="i sm"><use href="#i-cal"/></svg></span><span>Nothing scheduled today.</span></div>
+            </div>
+          </section>
+
+          <!-- 3. Needs your review -->
+          <section aria-labelledby="h-review" id="review">
+            <div class="sec-h">
+              <h2 id="h-review">Needs your review</h2>
+              <span class="n" data-s="morning">1</span><span class="n" data-s="day">5</span><span class="n" data-s="evening">3</span>
+              <span class="meta">
+                <button class="runline" data-s="morning" title="Assistant runs"><span class="slotdots"><span class="sdot wait"></span><span class="sdot wait"></span><span class="sdot wait"></span></span>Assistant · next run 07:00</button>
+                <button class="runline" data-s="day" aria-expanded="false" data-runpop title="Assistant runs"><span class="slotdots"><span class="sdot done"></span><span class="sdot fail"></span><span class="sdot wait"></span></span><span class="warn">14:00 ran without mail</span> · Retry</button>
+                <button class="runline" data-s="evening" title="Assistant runs"><span class="slotdots"><span class="sdot done"></span><span class="sdot done"></span><span class="sdot done"></span></span>Assistant · 3 runs today</button>
+                <button class="runline" data-s="empty" title="Assistant runs"><span class="slotdots"><span class="sdot done"></span><span class="sdot done"></span><span class="sdot wait"></span></span>Assistant · next run 19:00</button>
+              </span>
+              <div class="popover runpop" hidden id="runpop" role="dialog" aria-label="Assistant runs today">
+                <div class="rp-h"><svg class="i sm ai-ink"><use href="#i-spark"/></svg>Assistant runs today<span style="flex:1"></span><span class="faint" style="font-weight:400;font-size:11.5px">Haiku · own login</span></div>
+                <div class="slot"><span class="time">07:00</span><span class="sdot done"></span><span class="what">Brief + mail triage<small>12 mails read · 1 reply draft · 1 inbox suggestion</small></span></div>
+                <div class="slot"><span class="time">14:00</span><span class="sdot fail"></span><span class="what">Mail triage<small>Ran without mail: Gmail did not answer (timeout after 30 s). Nothing was sent.</small></span><button class="btn btn-default" style="height:24px">Retry mail triage</button></div>
+                <div class="slot"><span class="time">19:00</span><span class="sdot wait"></span><span class="what">Wrap-up + mail triage<small>waiting</small></span></div>
+                <details><summary><svg class="i sm chev"><use href="#i-right"/></svg>Tool calls of the last run (5)</summary>
+                  <ul class="calls"><li><span class="ok">✓</span> get_today</li><li><span class="ok">✓</span> list_tasks status=open</li><li><span class="ok">✓</span> search_vault "venue"</li><li><span style="color:var(--color-warn)">!</span> mail.list_unread → timeout</li><li><span class="ok">✓</span> post_result 14:00 summary</li></ul>
+                </details>
+                <div class="rp-f"><button class="btn btn-ghost">Pause runs</button><span style="flex:1"></span><button class="btn btn-ghost">Open Settings → Assistant</button></div>
+              </div>
+            </div>
+
+            <div class="list rv" data-s="morning">
+              <div class="row"><span class="kind">Task</span><span class="txt"><span class="title">Read the two papers the literature search found</span><span class="src">Codex session · 23:40 · <button class="evid"><svg class="i sm"><use href="#i-file"/></svg>result: 6 sources</button></span></span><span class="acts"><button class="btn btn-ghost hov">Dismiss</button><button class="btn btn-default">Accept</button></span></div>
+            </div>
+
+            <div class="list rv" data-s="day">
+              <details><summary class="row"><span class="kind">Reply</span><span class="txt"><span class="title">Re: Seat count for Friday</span><span class="src">to Venue team · Assistant, 07:00 triage</span></span><span class="acts"><span class="btn btn-default">Review reply</span></span></summary>
+                <div class="detail" style="padding-left:86px"><p class="draft" style="color:var(--color-ink)">Hello, we will be 40 people on Friday. Could you set the room up in rows with a table at the front? Thank you.</p>
+                  <div class="actions"><button class="btn btn-primary"><svg class="i sm"><use href="#i-send"/></svg>Send</button><button class="btn btn-default">Save as draft</button><button class="btn btn-ghost">Edit</button><button class="btn btn-ghost btn-danger">Discard</button><span class="faint" style="font-size:11.5px;margin-left:auto">Sent only after your click, by the app</span></div></div>
+              </details>
+              <div class="row"><span class="kind">Calendar</span><span class="txt"><span class="title">Move 2 blocks after the dentist ran late · 3 changes</span><span class="src">Chat · 14:12</span></span><span class="acts"><button class="btn btn-default">Review changes</button></span></div>
+              <div class="row"><span class="kind">Reply</span><span class="txt"><span class="title">Re: Shared notes for chapter 3</span><span class="src">to Study partner · Chat · 14:12</span></span><span class="acts"><button class="btn btn-default">Review reply</button></span></div>
+              <div class="row"><span class="kind">Task</span><span class="txt"><span class="title">Book the room for the January workshop</span><span class="src">Claude Code session · 11:20</span></span><span class="acts"><button class="btn btn-ghost hov">Dismiss</button><button class="btn btn-default">Accept</button></span></div>
+              <div class="row"><span class="kind">Inbox</span><span class="txt"><span class="title">Return the signed form to the department office · due Wed</span><span class="src">Morning brief · Email</span></span><span class="acts"><button class="btn btn-ghost hov">Hide</button><button class="btn btn-default"><svg class="i sm"><use href="#i-plus"/></svg>Add</button></span></div>
+            </div>
+
+            <div class="list rv" data-s="evening">
+              <details open><summary class="row"><span class="kind">Wrap-up</span><span class="txt"><span class="title">Today's wrap-up · 3 entries, 5 h 10 min</span><span class="src">Assistant, 19:00 · not saved yet</span></span><span class="acts"><span class="btn btn-default">Review wrap-up</span></span></summary>
+                <div class="detail" style="padding-left:86px"><div class="prose"><ul><li>Results section drafted; figures still missing (2 h 30).</li><li>Answered the venue: 40 seats, rows (15 min).</li><li>Study group: sheet 7 done except exercise 4 (1 h 45).</li></ul></div>
+                  <div class="actions"><button class="btn btn-primary">Save wrap-up</button><button class="btn btn-ghost">Edit</button><button class="btn btn-ghost">Discard</button></div></div>
+              </details>
+              <div class="row"><span class="kind">Reply</span><span class="txt"><span class="title">Re: Shared notes for chapter 3</span><span class="src">to Study partner · Chat · 14:12</span></span><span class="acts"><button class="btn btn-default">Review reply</button></span></div>
+              <div class="row"><span class="kind">Task</span><span class="txt"><span class="title">Book the room for the January workshop</span><span class="src">Claude Code session · 11:20</span></span><span class="acts"><button class="btn btn-ghost hov">Dismiss</button><button class="btn btn-default">Accept</button></span></div>
+            </div>
+
+            <div class="list" data-s="empty">
+              <div class="row quiet"><span class="lead"><svg class="i sm"><use href="#i-check"/></svg></span><span>Nothing to review.</span></div>
+            </div>
+          </section>
+
+          <!-- 4. Updates (omitted when empty) -->
+          <section aria-labelledby="h-upd" data-s="day evening">
+            <div class="sec-h"><h2 id="h-upd">Updates</h2><span class="n">3</span><span class="meta">rows and titles from workflows/home-layout.md</span></div>
+            <div class="list">
+              <details><summary class="row"><span class="lead"><svg class="i sm chev"><use href="#i-right"/></svg></span><span class="txt"><span class="title">Email</span><span class="pre">4 points · 1 deadline</span></span><span class="when">brief 07:00</span></summary>
+                <div class="detail"><div class="prose"><ul><li>The department office needs the signed form by Wednesday (suggestion in review).</li><li>The venue asked for the seat count; a reply draft is in review.</li><li>Two newsletters and a shipping notice, nothing to do.</li></ul></div></div>
+              </details>
+              <details><summary class="row"><span class="lead"><svg class="i sm chev"><use href="#i-right"/></svg></span><span class="txt"><span class="title">Course news</span><span class="pre">Exercise sheet 8 is out</span></span><span class="when">course-feed · 09:12</span></summary>
+                <div class="detail"><div class="prose"><p>Sheet 8 covers eigenvalues; due 8 January. Office hours move to Thursday 15:00 this week.</p></div><div class="actions"><button class="btn btn-default">Done</button><button class="btn btn-ghost"><svg class="i sm"><use href="#i-open"/></svg>Open</button><button class="btn btn-ghost">Dismiss</button></div></div>
+              </details>
+              <details><summary class="row"><span class="lead"><svg class="i sm chev"><use href="#i-right"/></svg></span><span class="txt"><span class="title">Literature search</span><span class="pre">6 sources on spaced repetition</span></span><span class="when">Codex · 11:20</span></summary>
+                <div class="detail"><div class="prose"><p>Two review papers and four studies. The two reviews are summarised in <code>notes/reading/spaced-repetition.md</code>.</p></div><div class="actions"><button class="btn btn-default">Done</button><button class="btn btn-ghost"><svg class="i sm"><use href="#i-open"/></svg>Open</button><button class="btn btn-ghost">Dismiss</button><span class="rate" style="margin-left:auto"><button title="Useful"><svg class="i sm"><use href="#i-up"/></svg></button><button title="Not useful"><svg class="i sm"><use href="#i-down"/></svg></button></span></div></div>
+              </details>
+            </div>
+          </section>
+
+          <!-- 5. Footer -->
+          <footer class="foot">
+            <div class="fl"><span class="wdot"></span><span>Setup check: 1 framework file is missing (<span class="mono">workflows/context-maintenance.md</span>)</span><span class="grow"></span><button class="link">Review</button><button class="link">Add it</button><button class="link" style="color:var(--color-faint)">Hide</button></div>
+            <div class="fl"><svg class="i sm"><use href="#i-broom"/></svg><span>Cleanup: 38 checked tasks older than 30 days</span><span class="grow"></span><button class="link">Preview</button></div>
+            <div class="fl"><svg class="i sm"><use href="#i-layout"/></svg><button class="link" style="color:var(--color-faint)">Edit the Home layout</button></div>
+          </footer>
+        </div>
+      </div>
+
+      <!-- Pinned Ask bar -->
+      <div class="askbar-wrap">
+        <button class="askbar" data-open-chat aria-haspopup="dialog"><svg class="i ai"><use href="#i-spark"/></svg><span class="grow">Ask assistant about today, your tasks or notes</span><span class="kbd">⌘J</span></button>
+      </div>
+
+      <!-- Conversation sheet (Home) -->
+      <div class="scrim" data-close-chat></div>
+      <div class="sheet home" role="dialog" aria-label="Assistant conversation">
+        <div class="sh-h"><svg class="i ai-ink"><use href="#i-spark"/></svg><h2>Assistant</h2><span class="ctx">Home · Mon 21 Dec<button title="Ask without this context"><svg class="i sm" style="width:10px;height:10px"><use href="#i-x"/></svg></button></span><span class="grow"></span><button class="btn btn-ghost" title="New conversation"><svg class="i sm"><use href="#i-new"/></svg>New</button><button class="btn btn-ghost btn-icon" data-close-chat title="Close (Esc)"><svg class="i"><use href="#i-x"/></svg></button></div>
+        <div class="sh-b">
+          <div class="msg me">What changed in my plan since this morning?</div>
+          <div class="msg ai"><div class="who"><svg class="i sm ai-ink"><use href="#i-spark"/></svg>Assistant · 14:10</div>
+            <div class="prose"><p>Two things moved:</p><ul><li>The dentist ran until 12:15, so the report block started at 14:00 instead of 12:30. You have 1 h 30 left on it today, not 3 h.</li><li>The venue question is now overdue; a reply draft from the morning triage is waiting in review.</li></ul></div>
+            <div class="used"><span class="lbl">Used</span><button class="uchip"><svg class="i"><use href="#i-cal"/></svg>Dentist 11:00–12:15</button><button class="uchip"><svg class="i"><use href="#i-tasks"/></svg>Project report: results section</button><button class="uchip"><svg class="i"><use href="#i-mail"/></svg>Reply draft: seat count</button></div>
+          </div>
+          <div class="msg me">Add a task to order two spare cables for the workshop room.</div>
+          <div class="msg ai"><div class="who"><svg class="i sm ai-ink"><use href="#i-spark"/></svg>Assistant · 14:11</div>
+            <div class="pcard done"><div class="pcard-h"><span class="kind">Task</span><span class="grow">Order two spare cables for the workshop room</span></div><div class="pcard-b">Under <b>Admin</b> · ~15m · no due date</div><div class="pcard-f"><svg class="i sm"><use href="#i-check"/></svg>Added to Tasks at 14:11 by your click<span style="flex:1"></span><button class="lnk">Open in Tasks</button></div></div>
+          </div>
+          <div class="msg me">Move my afternoon so I still get 90 minutes on the report, and write a short reply to my study partner that the chapter 3 notes come tonight.</div>
+          <div class="msg ai"><div class="who"><svg class="i sm ai-ink"><use href="#i-spark"/></svg>Assistant · 14:12</div>
+            <div class="prose"><p>Here is a calendar change and a reply. Both wait for you.</p></div>
+            <div class="pcard"><div class="pcard-h"><span class="kind">Calendar</span><span class="grow">Move 2 blocks · 3 changes</span><span class="faint" style="font-weight:400;font-size:11.5px">AI Center calendar</span></div>
+              <div class="bundle-row"><span class="op">Move</span><span style="flex:1">Evening run</span><span class="tnum muted">18:30 → 19:30</span></div>
+              <div class="bundle-row"><span class="op">Move</span><span style="flex:1">Reading: chapter 3</span><span class="tnum muted">19:30 → 20:30</span></div>
+              <div class="bundle-row"><span class="op">Add</span><span style="flex:1">Project report: results section</span><span class="tnum muted">17:45–19:15</span></div>
+              <div class="pcard-f"><span class="hold"><svg class="i sm"><use href="#i-hand"/></svg>Nothing happens until you click</span><button class="btn btn-ghost">Reject</button><button class="btn btn-ghost">Edit</button><button class="btn btn-primary">Apply 3 changes</button></div></div>
+            <div class="pcard"><div class="pcard-h"><span class="kind">Reply</span><span class="grow">Re: Shared notes for chapter 3</span><span class="faint" style="font-weight:400;font-size:11.5px">to Study partner</span></div>
+              <div class="pcard-b"><p class="draft">Hi, the chapter 3 notes will be in the shared folder tonight. See you at the study group.</p></div>
+              <div class="pcard-f"><span class="hold"><svg class="i sm"><use href="#i-hand"/></svg>Nothing happens until you click</span><button class="btn btn-ghost">Edit</button><button class="btn btn-default">Save as draft</button><button class="btn btn-primary"><svg class="i sm"><use href="#i-send"/></svg>Send</button></div></div>
+            <div class="used"><span class="lbl">Used</span><button class="uchip"><svg class="i"><use href="#i-cal"/></svg>Today's plan</button><button class="uchip"><svg class="i"><use href="#i-mail"/></svg>Mail: Shared notes for chapter 3</button><button class="uchip"><svg class="i"><use href="#i-file"/></svg>preferences: day rules</button></div>
+          </div>
+        </div>
+        <div class="composer">
+          <div class="box"><textarea rows="1" placeholder="Ask about today, your tasks or notes" aria-label="Message"></textarea><button class="btn btn-primary btn-icon" title="Send (Return)"><svg class="i sm"><use href="#i-send"/></svg></button></div>
+          <div class="hint"><span>Reads your plan and vault · can only propose</span><span class="grow"></span><span>Esc closes · ⌘J anywhere</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======================= CALENDAR (for ⌘J) ======================= -->
+    <div class="view" id="v-cal">
+      <div class="cal-h"><h1>December 2026</h1><span class="faint">Week 52</span><button class="btn btn-ghost btn-icon"><svg class="i sm"><use href="#i-left"/></svg></button><button class="btn btn-default">Today</button><button class="btn btn-ghost btn-icon"><svg class="i sm"><use href="#i-right"/></svg></button><span style="flex:1"></span><div class="seg"><button>Day</button><button>3 days</button><button class="on">Week</button><button>Month</button></div></div>
+      <div class="cal">
+        <div class="grid-wrap">
+          <div class="grid-head"><div class="gutter"></div>
+            <div class="dayh today"><div class="wd">Mon</div><div class="num">21</div></div><div class="dayh"><div class="wd">Tue</div><div class="num">22</div></div><div class="dayh"><div class="wd">Wed</div><div class="num">23</div></div><div class="dayh"><div class="wd">Thu</div><div class="num">24</div></div><div class="dayh"><div class="wd">Fri</div><div class="num">25</div></div><div class="dayh"><div class="wd">Sat</div><div class="num">26</div></div><div class="dayh"><div class="wd">Sun</div><div class="num">27</div></div>
+          </div>
+          <div class="grid-body">
+            <div class="hours"><span style="top:0">08</span><span style="top:52px">09</span><span style="top:104px">10</span><span style="top:156px">11</span><span style="top:208px">12</span><span style="top:260px">13</span><span style="top:312px">14</span><span style="top:364px">15</span><span style="top:416px">16</span><span style="top:468px">17</span><span style="top:520px">18</span></div>
+            <div class="cols">
+              <div class="hline" style="top:52px"></div><div class="hline" style="top:104px"></div><div class="hline" style="top:156px"></div><div class="hline" style="top:208px"></div><div class="hline" style="top:260px"></div><div class="hline" style="top:312px"></div><div class="hline" style="top:364px"></div><div class="hline" style="top:416px"></div><div class="hline" style="top:468px"></div><div class="hline" style="top:520px"></div>
+              <div class="col-day today">
+                <div class="slot-ev ev calc cal-course" style="top:52px;height:76px"><div class="t">Lecture: linear algebra</div><div class="s">09:00–10:30</div></div>
+                <div class="slot-ev ev calc cal-personal" style="top:156px;height:65px"><div class="t">Dentist</div><div class="s">11:00–12:15</div></div>
+                <div class="slot-ev blk a-blue current" style="top:312px;height:76px"><div class="t">Project report</div><div class="s">14:00–15:30</div></div>
+                <div class="slot-ev ev calc cal-course" style="top:403px;height:39px"><div class="t">Study group</div></div>
+                <div class="slot-ev ev calc cal-work" style="top:455px;height:39px"><div class="t">Print shop call</div></div>
+                <div class="now" style="top:329px"><span class="now-label">14:20</span></div>
+              </div>
+              <div class="col-day">
+                <div class="slot-ev ev calc cal-course" style="top:52px;height:76px"><div class="t">Lecture</div><div class="s">09:00–10:30</div></div>
+                <div class="slot-ev ghost" style="top:130px;height:76px"><div class="t">+ Project report</div><div class="s">10:30–12:00 · proposed</div></div>
+                <div class="slot-ev ev calc cal-work" style="top:260px;height:52px"><div class="t">Team lunch</div><div class="s">13:00–14:00</div></div>
+              </div>
+              <div class="col-day">
+                <div class="slot-ev blk a-coral" style="top:0;height:52px"><div class="t">Morning run</div></div>
+                <div class="slot-ev blk a-blue" style="top:104px;height:104px"><div class="t">Project report</div><div class="s">10:00–12:00</div></div>
+                <div class="slot-ev ghost" style="top:312px;height:76px"><div class="t">+ Project report</div><div class="s">14:00–15:30 · proposed</div></div>
+              </div>
+              <div class="col-day">
+                <div class="slot-ev ev calc cal-course" style="top:52px;height:76px"><div class="t">Lecture</div><div class="s">09:00–10:30</div></div>
+                <div class="slot-ev ev calc cal-course" style="top:364px;height:52px"><div class="t">Office hours</div><div class="s">15:00–16:00</div></div>
+              </div>
+              <div class="col-day">
+                <div class="slot-ev ev calc cal-holidays" style="top:0;height:572px;opacity:.7"><div class="t">Holiday</div></div>
+              </div>
+              <div class="col-day weekend">
+                <div class="slot-ev blk a-coral" style="top:104px;height:78px"><div class="t">Long run</div><div class="s">10:00–11:30</div></div>
+              </div>
+              <div class="col-day weekend"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Same conversation component, docked right on screens without the Ask bar -->
+      <div class="sheet side" role="dialog" aria-label="Assistant conversation">
+        <div class="sh-h"><svg class="i ai-ink"><use href="#i-spark"/></svg><h2>Assistant</h2><span class="ctx">Calendar · week of 21 Dec<button title="Ask without this context"><svg class="i sm" style="width:10px;height:10px"><use href="#i-x"/></svg></button></span><span class="grow"></span><button class="btn btn-ghost btn-icon" data-close-chat title="Close (Esc)"><svg class="i"><use href="#i-x"/></svg></button></div>
+        <div class="sh-b">
+          <div class="msg me">Where can I fit 3 more hours on the project report this week?</div>
+          <div class="msg ai"><div class="who"><svg class="i sm ai-ink"><use href="#i-spark"/></svg>Assistant · 14:21</div>
+            <div class="prose"><p>Tuesday after the lecture and Wednesday afternoon are free and inside your focus hours. Friday is a holiday, so I left it out.</p></div>
+            <div class="pcard"><div class="pcard-h"><span class="kind">Calendar</span><span class="grow">Add 2 time blocks · 3 h</span></div>
+              <div class="bundle-row"><span class="op">Add</span><span style="flex:1">Project report</span><span class="tnum muted">Tue 10:30–12:00</span></div>
+              <div class="bundle-row"><span class="op">Add</span><span style="flex:1">Project report</span><span class="tnum muted">Wed 14:00–15:30</span></div>
+              <div class="pcard-f"><span class="hold"><svg class="i sm"><use href="#i-hand"/></svg>Shown dashed on the grid · nothing happens until you click</span><button class="btn btn-ghost">Reject</button><button class="btn btn-ghost">Edit</button><button class="btn btn-primary">Apply 2 changes</button></div></div>
+            <div class="used"><span class="lbl">Used</span><button class="uchip"><svg class="i"><use href="#i-cal"/></svg>Week 52</button><button class="uchip"><svg class="i"><use href="#i-tasks"/></svg>Project report: ~6h left</button><button class="uchip"><svg class="i"><use href="#i-file"/></svg>preferences: focus hours</button></div>
+          </div>
+        </div>
+        <div class="composer">
+          <div class="box"><textarea rows="1" placeholder="Ask about this week" aria-label="Message"></textarea><button class="btn btn-primary btn-icon" title="Send (Return)"><svg class="i sm"><use href="#i-send"/></svg></button></div>
+          <div class="hint"><span>One conversation on every screen · can only propose</span><span class="grow"></span><span>Esc closes</span></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+<p class="mock-cap">Mockup only. Made-up data. URL shortcuts: <span class="mono">#morning</span>, <span class="mono">#evening</span>, <span class="mono">#empty</span>, <span class="mono">#chat</span>, <span class="mono">#cal</span>, plus <span class="mono">-dark</span> / <span class="mono">-light</span> (e.g. <span class="mono">home-v3.html#chat-dark</span>). ⌘J (or Ctrl+J) toggles the chat, Esc closes it.</p>
+
+<script>
+  const $$ = (s) => document.querySelectorAll(s)
+  // Which Home content each mockup state shows (chat opens over the busy day; ⌘J over the Calendar)
+  const homeOf = { morning: 'morning', day: 'day', evening: 'evening', empty: 'empty', chat: 'day', cal: 'day', calx: 'day' }
+  let opener = null
+  const setState = (s) => {
+    document.body.dataset.state = s
+    const h = homeOf[s]
+    $$('[data-s]').forEach((el) => (el.hidden = !el.dataset.s.split(' ').includes(h)))
+    const cal = s === 'cal' || s === 'calx'
+    document.getElementById('v-home').classList.toggle('on', !cal)
+    document.getElementById('v-cal').classList.toggle('on', cal)
+    $$('[data-nav]').forEach((b) => b.classList.toggle('on', b.dataset.nav === (cal ? 'cal' : 'home')))
+    $$('[data-state]').forEach((b) => b.classList.toggle('on', b.dataset.state === (s === 'calx' ? 'cal' : s)))
+    document.getElementById('runpop').hidden = true
+    $$('.list').forEach((l) => { const kids = [...l.children]; kids.forEach((c) => c.classList.toggle('first', c === kids.find((k) => !k.hidden))) })
+    if (s === 'chat' || s === 'cal') setTimeout(() => document.querySelector(s === 'cal' ? '.sheet.side textarea' : '.sheet.home textarea')?.focus({ preventScroll: true }), 0)
+  }
+  const isOpen = () => ['chat', 'cal'].includes(document.body.dataset.state)
+  const openChat = () => { opener = document.activeElement; setState(document.body.dataset.state === 'calx' || document.body.dataset.state === 'cal' ? 'cal' : 'chat') }
+  const closeChat = () => { setState(document.body.dataset.state === 'cal' ? 'calx' : 'day'); (opener && opener.focus ? opener : document.querySelector('.askbar')).focus({ preventScroll: true }) }
+  $$('[data-state]').forEach((b) => b.addEventListener('click', () => setState(b.dataset.state)))
+  $$('[data-open-chat]').forEach((b) => b.addEventListener('click', openChat))
+  $$('[data-close-chat]').forEach((b) => b.addEventListener('click', closeChat))
+  $$('[data-nav]').forEach((b) => b.addEventListener('click', () => setState(b.dataset.nav === 'cal' ? 'calx' : 'day')))
+  document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') { e.preventDefault(); isOpen() ? closeChat() : openChat() }
+    else if (e.key === 'Escape') { const p = document.getElementById('runpop'); if (!p.hidden) { p.hidden = true; return } if (isOpen()) closeChat() }
+  })
+  // Assistant run details on demand
+  const rb = document.querySelector('[data-runpop]')
+  rb.addEventListener('click', (e) => { e.stopPropagation(); const p = document.getElementById('runpop'); p.hidden = !p.hidden; rb.setAttribute('aria-expanded', String(!p.hidden)) })
+  document.getElementById('runpop').addEventListener('click', (e) => e.stopPropagation())
+  document.addEventListener('click', () => { document.getElementById('runpop').hidden = true; rb.setAttribute('aria-expanded', 'false') })
+  // Theme: follows macOS by default; Light/Dark override
+  $$('[data-theme-btn]').forEach((el) => el.addEventListener('click', () => {
+    const t = el.dataset.themeBtn
+    if (t === 'auto') document.documentElement.removeAttribute('data-theme')
+    else document.documentElement.setAttribute('data-theme', t)
+    $$('[data-theme-btn]').forEach((b) => b.classList.toggle('on', b === el))
+  }))
+  // Deep links: #morning #evening #empty #chat #cal, combinable with -dark / -light
+  const hs = location.hash
+  setState(['morning', 'evening', 'empty', 'chat', 'cal'].find((k) => hs.includes(k)) || 'day')
+  const tb = hs.includes('dark') ? 'dark' : hs.includes('light') ? 'light' : null
+  if (tb) document.querySelector(`[data-theme-btn="${tb}"]`).click()
+</script>
+</body>
+</html>

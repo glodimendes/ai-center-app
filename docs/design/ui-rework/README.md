@@ -8,7 +8,9 @@ Mockup first: no app code changes until the design is settled. Round 2 (2026-12-
 | `variant-a.html` | Home and Calendar in the chosen design |
 | `logo-options.html` | three logo marks (center, origin, root) at 16, 32 and 128px, in the sidebar and as app tiles, light and dark |
 | `home-references.md` | U3: ten references for a calm "today" screen and the patterns taken from them |
-| `home-v2.html` | U3: a less crowded Home in the same style (bar on top: Collapsed / Expanded, Clean / What moved, theme; `#open`, `#notes`, `#dark`, `#light`) |
+| `home-v2.html` | U3 round 1: a less crowded Home in the same style (bar on top: Collapsed / Expanded, Clean / What moved, theme; `#open`, `#notes`, `#dark`, `#light`) |
+| `home-structure-memo.md` | U3: brainstorm on Home's sections, the assistant chat and the layout file |
+| `home-v3.html` | U3 round 2: Today first, Needs your review, Updates, the Ask bar and the chat (bar on top: Morning / Day / Evening / Empty / Chat open / ⌘J over Calendar, theme; `#morning`, `#evening`, `#empty`, `#chat`, `#cal`, `-dark`, `-light`; ⌘J and Esc work) |
 | `logo/` | the marks as SVG (`logo-a.svg`, …), the app tiles (`logo-a-tile-light.svg`, `logo-a-tile-dark.svg`, …) and the chosen root mark's 16 px variant `logo-c-small.svg` |
 
 Open a file in a browser. In `variant-a.html` the bar at the top switches Home / Calendar and System / Light / Dark (System follows macOS). URL shortcuts: `#cal`, `#dark`, `#light`, combinable (`variant-a.html#cal-dark`). Self-contained: no network requests, system fonts only, made-up data.
@@ -39,7 +41,62 @@ Which logo: (a) center, (b) origin or (c) root?
 
 Assumptions not yet checked with use: nine area hues are enough; the Now line in the accent instead of red is easy enough to find; calendar colours close to the accent green are still easy to tell apart from accent marks.
 
-## Home v2 (U3): what moves where
+## Home v3 (U3): Today first
+
+Proposal for round 2, built from `home-structure-memo.md` and the user's decisions of 2026-12-21. `home-v2.html` stays for comparison. One column (max ~720 px), a **fixed main order**, and a slim **Ask assistant** bar pinned under the scroll area. States in `home-v3.html`: Morning (before the brief), Day (busy), Evening (blocks to log, wrap-up), Empty, Chat open, ⌘J over Calendar.
+
+Order, top to bottom:
+1. **Now / Next**: the v2 strip with the timer button at the end.
+2. **Today**: one card with up to four groups. *Focus*: up to 3 ranked priorities from the brief, rating thumbs in the group label. Before the brief, one quiet line: "Up to three priorities arrive with the morning brief at 07:00". *Left to log* (evening only): past blocks with Log as planned and Adjust on hover. *Due*: due today and recent overdue. *Coming up*: the next calendar items, at most 3, without the Next event. A task shown in Focus is not repeated in Due. The heading link "Open calendar →" replaces the header button.
+3. **Needs your review** with a count: one row per decision. Each row shows its kind (Task, Inbox, Reply, Calendar, Wrap-up), its title, its source and time, and one review action (Accept, Add, Review reply, Review changes, Review wrap-up). Dismiss or Hide shows on hover. Rows open in place to the exact content (the reply text with Send / Save as draft / Edit / Discard; the wrap-up with Save). A calendar bundle opens the existing bundle review. When empty: "Nothing to review."
+4. **Updates**: collapsed rows for informational brief sections and `source:` results, with a count or preview line and the time. Left out entirely when empty.
+5. **Footer**: setup check (plus the Settings dot), cleanup, Edit the Home layout.
+
+| v2 / today | v3 |
+|---|---|
+| Stats line | Dropped (totals stay in Calendar and Review) |
+| "Focus today" section | Focus group inside Today |
+| "Later today" | Coming up group inside Today, no Next duplicate |
+| Assistant row with badge, slots, drafts, bundles, wrap-up | Drafts, bundles, wrap-up become rows in Needs your review. Run status becomes one line in that heading: three slot dots plus one phrase ("next run 07:00", "3 runs today"). On failure it names the scope and next step ("14:00 ran without mail · Retry"). Click opens a popover: slot times and states, Retry mail triage, Tool calls of the last run (collapsed), Pause runs. It is also in the ⋯ menu as "Assistant runs" |
+| "Waiting for you" (proposals, results, due tasks) | Proposals → review. Results → Updates, unless a result belongs to a proposal (then it is a link on that row: "result: 6 sources"). Due tasks → Today |
+| "From the brief" | Updates. Inbox suggestions with Add move to review |
+| Header: "n blocks to log", Open calendar | Left to log group in Today, and the "Open calendar →" link in Today |
+| — | Ask assistant bar (pinned) and an "Ask assistant ⌘J" item above Settings in the sidebar |
+
+**Home layout file.** The format and `parseHome` stay the same. The main order is fixed. `now` shows or hides the strip. `triage` maps to Needs your review, which is always shown. `brief: Priorities` (a heading containing "priorit") feeds Focus and its title. Other `brief:` and `source:` lines become Updates rows in file order, using their titles. A `source:` proposal always goes to review. Update the shipped example and the Edit Home layout help so they say that line positions no longer move the main sections.
+
+**Time of day.** Before the brief, Focus shows its waiting line and Today uses live tasks and calendar data. Updates is usually absent. In the evening, done focus items collapse into one summary row ("2 of 3 done · Show"), past schedule rows collapse behind "n earlier today", Left to log appears, and the wrap-up is the first review row, opened. "Nothing scheduled today" appears only when calendar data loaded and is empty. When the calendar is unavailable, say that instead.
+
+### Assistant chat
+
+- **Entry points.** The pinned Ask bar on Home; ⌘J on every screen, which toggles; the sidebar item. Check ⌘J against existing shortcuts before building.
+- **One component, two anchors.** On Home the sheet rises from the bar across the column, max 720 px wide and about 80 % of the height, over a light scrim. On other screens it docks on the right (420 px) without a scrim, so the grid or list stays readable. On Calendar, proposed blocks are drawn dashed on the grid.
+- **Context chip.** The chip shows where the chat was opened ("Home · Mon 21 Dec", "Calendar · week of 21 Dec"). × removes the chip, so the question goes in without that context.
+- **Conversation.** One conversation is kept in memory for the app session, across screens. "New" clears it. Esc or × closes the sheet. Focus goes back to the opener, and Home keeps its scroll position.
+- **Answers** are Markdown, followed by a "Used" row: links to the exact items read (events, tasks, notes, a mail, preferences). A click opens the item on its own screen.
+- **Proposal cards** (task, reply draft, calendar bundle ≤ 10 changes) carry "Nothing happens until you click". The actions are Accept / Edit / Dismiss for a task, Send / Save as draft / Edit / Discard for a reply, and Apply n changes / Edit / Reject for a bundle. A pending card also appears in Needs your review, with source "Chat · time". It is one item counted once, so deciding in either place resolves both.
+- **States to build:**
+
+| State | What it shows |
+|---|---|
+| Closed | The Ask bar |
+| Open and empty | Composer, plus 3 suggestions: "What changed in my plan?", "What's left for today?", "Find the note behind a task" |
+| Thinking | A grey line with the step ("Reading today's plan…") and Stop |
+| Answer | Markdown plus the Used links |
+| Card pending | Footer with the hold note and the actions |
+| Card done | Green footer, e.g. "Added to Tasks at 14:11 by your click", with an Open link. Bundle: "Applied 3 of 3", with a link to Calendar |
+| Rejected / Dismissed | The card fades and shows a one-word state |
+| Partial failure (bundle) | "Applied 1 of 3, stopped at: Reading (calendar is read-only)", with the changes listed by state and no auto-retry |
+| Stale | "Your calendar or mail changed since this was proposed", with Ask again and no Apply. An approval is bound to the exact content |
+| Error | "Assistant unavailable: sign-in missing", with a link to Settings → Assistant. On a mail error, say what is missing and keep answering from the plan |
+
+- **Composer hint:** "Reads your plan and vault · can only propose". In code the chat role has read and propose tools only: no completing tasks, no calendar writes, no sending, no mailbox drafts. The executor does those after the click.
+
+**Builder notes.** Reuse the v2 classes (`nowbar`, `list`, `row`, `glabel`, `foot`, `badge`, `bundle-row`). New classes: `runline`, `askbar`, `sheet` (`home` / `side`), `msg`, `uchip`, `pcard`. No new tokens. The Home nav count equals the Needs your review count. The sheet is `role="dialog"` with a focus trap while open, the Ask bar has `aria-haspopup="dialog"`, and the run popover closes on Esc and outside click. Keep the last list row clear of the pinned bar (bottom padding of about 96 px).
+
+Assumptions not yet checked with use: three Coming up rows are enough; a run failure in the review heading gets noticed; the right-docked chat is wide enough for bundle cards; people find ⌘J without the sidebar item.
+
+## Home v2 (U3, superseded by v3): what moved where
 
 Proposal, not decided. One primary column (max ~720 px) instead of a full-width stack; nothing is removed, only moved or collapsed. Read top to bottom: what matters now, what waits for a click, the rest of the day, then reference material.
 
