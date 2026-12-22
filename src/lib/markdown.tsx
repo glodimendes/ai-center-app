@@ -71,7 +71,7 @@ function Items({ items, ordered, k, opts }: { items: Item[]; ordered: boolean; k
       {items.map((it, j) => (
         <li key={j} className={it.check !== undefined || !ordered ? 'flex gap-2.5 list-none' : undefined}>
           {it.check !== undefined && <span className={`shrink-0 mt-[5px] w-4 h-4 rounded border grid place-items-center text-[10px] ${it.check ? 'bg-accent border-accent text-white' : 'border-faint'}`}>{it.check ? '✓' : ''}</span>}
-          {it.check === undefined && !ordered && <span className="shrink-0 mt-[11px] w-1 h-1 rounded-full bg-faint" />}
+          {it.check === undefined && !ordered && <span className="shrink-0 mt-[calc(0.5lh-2px)] w-1 h-1 rounded-full bg-faint" />}
           <div className="min-w-0 flex-1">
             <span className={it.check ? 'text-muted line-through' : undefined}>{inline(it.text, `${k}${j}`, opts)}</span>
             {it.children.length > 0 && (
@@ -147,18 +147,16 @@ function BlockView({ block, k, opts }: { block: Block; k: string; opts: MdOption
  */
 export function Markdown({ text, onOpenDoc }: { text: string } & MdOptions) {
   const opts: MdOptions = { onOpenDoc }
-  const segments = parseSegments(text)
+  // Segments split a list into one block per top-level item; for display, adjacent items join one list again so they sit tight.
+  const groups: (Block | { kind: 'items'; items: Item[]; ordered: boolean })[] = []
+  for (const b of parseSegments(text).flatMap((seg) => seg.blocks)) {
+    const last = groups[groups.length - 1]
+    if (b.kind === 'item' && last?.kind === 'items' && last.ordered === b.item.ordered) last.items.push(b.item)
+    else groups.push(b.kind === 'item' ? { kind: 'items', items: [b.item], ordered: b.item.ordered } : b)
+  }
   return (
-    <div className="space-y-3">
-      {segments.map((seg, si) => (
-        <div key={si}>
-          <div className="space-y-3">
-            {seg.blocks.map((b, bi) => (
-              <BlockView key={bi} block={b} k={`s${si}b${bi}`} opts={opts} />
-            ))}
-          </div>
-        </div>
-      ))}
+    <div className="space-y-2.5">
+      {groups.map((g, gi) => (g.kind === 'items' ? <Items key={gi} items={g.items} ordered={g.ordered} k={`g${gi}`} opts={opts} /> : <BlockView key={gi} block={g} k={`g${gi}`} opts={opts} />))}
     </div>
   )
 }
