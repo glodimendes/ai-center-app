@@ -33,6 +33,22 @@ function gmailNote(error: unknown) {
   return gmailNotes.find((note) => error instanceof Error && error.message === note) ?? GMAIL_PREFETCH_NOTE
 }
 
+const STATUSES = ['starting', 'running', 'done', 'failed', 'cancelled', 'skipped']
+const optStr = (v: unknown) => v === undefined || typeof v === 'string'
+const strList = (v: unknown) => v === undefined || (Array.isArray(v) && v.every((s) => typeof s === 'string'))
+
+/** A saved run record is read back only if every field the renderer shows has the right type (a damaged file must not crash Home). */
+export function validRun(r: unknown): r is AgentRun {
+  if (!r || typeof r !== 'object') return false
+  const x = r as Record<string, unknown>
+  const wrap = x.wrapUp as Record<string, unknown> | undefined
+  return typeof x.id === 'string' && typeof x.role === 'string' && optStr(x.label) && STATUSES.includes(x.status as string) && typeof x.startedAt === 'string'
+    && optStr(x.endedAt) && optStr(x.reason) && optStr(x.summary) && optStr(x.note) && strList(x.tools) && strList(x.plugins) && strList(x.limits)
+    && (wrap === undefined || (!!wrap && typeof wrap === 'object' && typeof wrap.text === 'string' && typeof wrap.scope === 'string'))
+    && Array.isArray(x.calls) && x.calls.every((c) => !!c && typeof c === 'object' && typeof (c as Record<string, unknown>).tool === 'string' && typeof (c as Record<string, unknown>).allowed === 'boolean'
+      && typeof (c as Record<string, unknown>).at === 'string' && optStr((c as Record<string, unknown>).reason) && optStr((c as Record<string, unknown>).detail))
+}
+
 function keepRuns(runs: AgentRun[]) {
   return runs.filter((run, index) => index < KEEP || run.wrapUp)
 }
@@ -166,7 +182,7 @@ export class AgentHub {
   private loadRun(file: string): AgentRun[] {
     try {
       const r = JSON.parse(readFileSync(join(this.dir, file), 'utf8')) as AgentRun
-      if (typeof r?.startedAt !== 'string' || !Array.isArray(r.calls) || !r.calls.every((call) => call && typeof call === 'object')) return []
+      if (!validRun(r)) return []
       // A run that was going when the app quit did not finish.
       return [r.status === 'starting' || r.status === 'running' ? { ...r, status: 'failed' as const, reason: 'The app closed during the run.' } : r]
     } catch {

@@ -2,7 +2,7 @@ import { chmodSync, mkdirSync, mkdtempSync, statSync, readFileSync, readdirSync,
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { AgentHub } from '../electron/main/agents/hub'
+import { AgentHub, validRun } from '../electron/main/agents/hub'
 import { InitFailed, buildClaudeArgs, checkInit, runClaude } from '../electron/main/agents/runner'
 import { SessionStore } from '../electron/main/agents/sessions'
 import { AUTH_ENV, agentClaudeDir, agentEnv, ensureAgentClaudeDir, isSignedIn, keychainService, signInCommand, terminalArgs } from '../electron/main/agents/login'
@@ -480,6 +480,13 @@ describe('round 2: the security core', () => {
     expect(h.recent().filter((run) => run.wrapUp)).toEqual([pending])
     h.clearWrapUp(pending.id)
     expect(hubWith({ dataDir }).recent().filter((run) => run.wrapUp)).toEqual([])
+  })
+
+  it('accepts a run record only when every shown field has the right type', () => {
+    const ok = { id: 'a', role: 'assistant', label: 'L', status: 'done', startedAt: '2026-12-21T10:00:00Z', calls: [{ tool: 'mail_list', allowed: true, at: 'x' }], wrapUp: { text: 't', scope: 's' } }
+    expect(validRun(ok)).toBe(true)
+    for (const bad of [{ summary: {} }, { reason: 1 }, { note: [] }, { status: 'weird' }, { wrapUp: { text: {} , scope: 's' } }, { calls: [{ tool: 'x', allowed: 'yes', at: 'x' }] }, { calls: [{ tool: 'x', allowed: true, at: 'x', reason: {} }] }, { tools: [1] }])
+      expect(validRun({ ...ok, ...bad })).toBe(false)
   })
 
   it('skips a damaged run record, also one the schedule still references', () => {
