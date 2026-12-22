@@ -13,7 +13,7 @@ The UI is in English. Task text is whatever language the user writes, and it mus
 The plan has five steps (`ROADMAP.md`); older handoffs are in `docs/history.md`.
 
 - **Step 1 (MVP) is done and installed** from the local branch `mvp`: the assistant's three daily runs, Gmail triage, reply drafts, Google Calendar with proposals, notifications, vault retrieval tools, and after it a UI rework, Home v3 and the assistant chat.
-- **Step 2 (stable and secured) is in progress** on `mvp`: done are the separate executor process with single-use, expiring, hash-bound approvals, the review findings, and this cleanup of settings and docs; still open is a live red-team run on the made-up mailbox. The step 2 changes are not installed.
+- **Step 2 (stable and secured) is in progress** on `mvp`: done are the separate executor process with single-use, expiring, hash-bound approvals, the review findings, the cleanup of settings and docs, and a live red-team run on the made-up mailbox (`docs/security/redteam-2026-12.md`). The step 2 changes are not installed.
 - **Nothing is merged to `main` or pushed** until step 2 is done and the maintainer says so.
 - **Not checked live:** chat citation clicks, chat-proposed drafts and calendar bundles, and the older calendar and view checks listed in `ROADMAP.md` ("Next").
 - **Rollback** for each install is in `backups/` in the app data folder; upgrade and rollback notes are in `docs/mvp-install.md`.
