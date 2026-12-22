@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en" data-dir="a" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Polish directions</title>
+<style>
+/* ===== Page chrome (not part of the design) ===== */
+:root{color-scheme:light}
+html[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;background:var(--page);color:var(--ink);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;white-space:nowrap}
+.bar{position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:10px 16px;background:var(--pagebar);border-bottom:1px solid var(--line);backdrop-filter:blur(10px)}
+.bar b{font-weight:650}
+.bar .grp{display:flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:8px;background:var(--page)}
+.bar .grp button{border:0;background:none;padding:4px 10px;border-radius:6px;cursor:pointer;font-size:12.5px;color:var(--muted)}
+.bar .grp button[aria-pressed=true]{background:var(--accent-btn);color:#fff}
+.bar .note{font-size:12px;color:var(--muted)}
+.intro{max-width:880px;margin:0 auto;padding:28px 16px 6px}
+.intro h1{font:650 22px/1.25 var(--hfont);margin:0 0 6px;letter-spacing:-.01em}
+.intro p{margin:6px 0;color:var(--muted);max-width:760px}
+.intro .why{color:var(--ink)}
+.intro ul{margin:8px 0;padding-left:18px;color:var(--muted)}
+.intro li{margin:2px 0}
+.shot{padding:22px 16px 8px}
+.shot h3{max-width:1200px;margin:0 auto 4px;font:600 13px/1.3 -apple-system,sans-serif;color:var(--muted);letter-spacing:.02em}
+.shot p.cap{max-width:1200px;margin:0 auto 10px;font-size:12.5px;color:var(--faint)}
+.stage{overflow-x:auto;padding-bottom:6px}
+.stage>.win{margin:0 auto}
+
+/* ===== Shared tokens, per direction and theme ===== */
+/* A: Notebook — warm paper, serif headings, no cards, rules and margins */
+html[data-dir=a][data-theme=light]{
+  --page:#ecebe6;--pagebar:rgba(236,235,230,.9);
+  --bg:#fbfaf7;--side:#f5f3ee;--surface:#fbfaf7;--raised:#ffffff;--sunken:#f1efe9;
+  --line:#e4e0d6;--line-strong:#cfcabd;--grid:#efece4;--grid-half:#f5f3ed;
+  --ink:#22211d;--muted:#5f5b52;--faint:#8c877b;
+  --accent:#265537;--accent-btn:#265537;--accent-soft:#e3eee5;--ok:#2d7a47;--warn:#9a5208;--danger:#b4322b;
+  --block:#f1eee6;--sel:transparent;--hover:rgba(60,50,20,.045);
+  --shadow:0 1px 0 rgba(0,0,0,.02);--pop:0 18px 50px rgba(40,30,10,.18);
+}
+html[data-dir=a][data-theme=dark]{
+  --page:#121110;--pagebar:rgba(18,17,16,.9);
+  --bg:#1b1a17;--side:#171614;--surface:#1b1a17;--raised:#22211d;--sunken:#151412;
+  --line:#2e2c27;--line-strong:#45423a;--grid:#25231f;--grid-half:#201f1b;
+  --ink:#ebe6db;--muted:#aaa395;--faint:#7c766a;
+  --accent:#7cc495;--accent-btn:#367f53;--accent-soft:#1d3024;--ok:#79c792;--warn:#e7b065;--danger:#ef8579;
+  --block:#25231f;--sel:transparent;--hover:rgba(255,245,220,.05);
+  --shadow:none;--pop:0 18px 50px rgba(0,0,0,.55);
+}
+/* B: Mac utility — cool greys, source list, unified toolbar, inset grouped lists */
+html[data-dir=b][data-theme=light]{
+  --page:#dcdde1;--pagebar:rgba(220,221,225,.9);
+  --bg:#ffffff;--side:#e9e9ec;--surface:#f5f5f7;--raised:#ffffff;--sunken:#ececef;
+  --line:#e0e0e4;--line-strong:#c9c9cf;--grid:#ededf0;--grid-half:#f6f6f8;
+  --ink:#1d1d1f;--muted:#5d5d63;--faint:#8a8a91;
+  --accent:#24633d;--accent-btn:#265537;--accent-soft:#e1efe6;--ok:#1f7a41;--warn:#a8500a;--danger:#c9322f;
+  --block:#f1f1f4;--sel:#265537;--hover:rgba(0,0,0,.045);
+  --shadow:0 0 0 .5px rgba(0,0,0,.08),0 1px 1px rgba(0,0,0,.04);--pop:0 22px 60px rgba(0,0,0,.25),0 0 0 .5px rgba(0,0,0,.18);
+}
+html[data-dir=b][data-theme=dark]{
+  --page:#0d0d0f;--pagebar:rgba(13,13,15,.9);
+  --bg:#1e1e20;--side:#2a2a2d;--surface:#171719;--raised:#2b2b2e;--sunken:#262628;
+  --line:#353538;--line-strong:#48484c;--grid:#2a2a2d;--grid-half:#232325;
+  --ink:#f2f2f4;--muted:#a9a9b0;--faint:#7d7d84;
+  --accent:#6fcb92;--accent-btn:#367f53;--accent-soft:#1b3324;--ok:#6fd291;--warn:#f0b35a;--danger:#ff7b72;
+  --block:#2c2c2f;--sel:#367f53;--hover:rgba(255,255,255,.06);
+  --shadow:0 0 0 .5px rgba(255,255,255,.07);--pop:0 22px 60px rgba(0,0,0,.6),0 0 0 .5px rgba(255,255,255,.12);
+}
+html[data-dir=a]{--hfont:ui-serif,"New York","Iowan Old Style",Georgia,serif;--bfont:-apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;--r:6px;--rowh:34px;--fs:14px}
+html[data-dir=b]{--hfont:-apple-system,BlinkMacSystemFont,"SF Pro Display",sans-serif;--bfont:-apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;--r:8px;--rowh:30px;--fs:13px}
+
+/* ===== Window ===== */
+.win{position:relative;display:flex;border-radius:11px;overflow:hidden;background:var(--bg);box-shadow:0 0 0 .5px rgba(0,0,0,.25),0 18px 50px rgba(0,0,0,.18);font:var(--fs)/1.45 var(--bfont);color:var(--ink)}
+html[data-theme=dark] .win{box-shadow:0 0 0 .5px rgba(255,255,255,.14),0 18px 50px rgba(0,0,0,.6)}
+.lights{display:flex;gap:8px;padding:14px 14px 0}
+.lights i{width:12px;height:12px;border-radius:50%;background:#ff5f57;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.15)}
+.lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
+.ico{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.ico.s{width:14px;height:14px}
+
+/* Sidebar */
+.side{flex:none;width:208px;background:var(--side);display:flex;flex-direction:column;border-right:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:8px;padding:16px 16px 14px;font-weight:600}
+.brand svg{width:18px;height:18px;color:var(--accent)}
+.nav{display:flex;flex-direction:column;gap:1px;padding:0 8px}
+.nav .lbl{font-size:11px;color:var(--faint);padding:14px 10px 4px}
+.nav a{display:flex;align-items:center;gap:10px;height:30px;padding:0 10px;border-radius:var(--r);color:var(--ink);text-decoration:none;position:relative}
+.nav a .ico{color:var(--muted)}
+.nav a .n{margin-left:auto;font-size:11.5px;color:var(--faint);font-variant-numeric:tabular-nums}
+.nav a .k{margin-left:auto;font-size:11px;color:var(--faint)}
+.side .foot{margin-top:auto;padding:8px 8px 12px}
+/* A: text list, green ribbon in the margin, no fills, no group labels (spacing instead) */
+html[data-dir=a] .side{background:var(--side)}
+html[data-dir=a] .brand{font:600 16px/1 var(--hfont);padding:18px 18px 18px}
+html[data-dir=a] .nav .lbl{display:none}
+html[data-dir=a] .nav .gap{height:14px}
+html[data-dir=a] .nav a{height:32px;color:var(--muted);font-size:14px}
+html[data-dir=a] .nav a .ico{color:var(--faint)}
+html[data-dir=a] .nav a.on{color:var(--ink);font-weight:600}
+html[data-dir=a] .nav a.on .ico{color:var(--accent)}
+html[data-dir=a] .nav a.on::before{content:"";position:absolute;left:-8px;top:7px;bottom:7px;width:3px;border-radius:0 3px 3px 0;background:var(--accent)}
+html[data-dir=a] .nav a:not(.on):hover{color:var(--ink)}
+/* B: native source list, group labels, accent selection fill */
+html[data-dir=b] .side{background:var(--side);border-right:1px solid var(--line)}
+html[data-dir=b] .nav .gap{display:none}
+html[data-dir=b] .nav .lbl{font-weight:600}
+html[data-dir=b] .nav a.on{background:var(--sel);color:#fff}
+html[data-dir=b] .nav a.on .ico,html[data-dir=b] .nav a.on .n,html[data-dir=b] .nav a.on .k{color:#fff}
+html[data-dir=b] .nav a .ico{color:var(--accent)}
+
+/* Icon rail (720 px) */
+.rail{flex:none;width:56px;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center}
+.rail .lights{flex-direction:column;gap:6px;padding:12px 0 8px}
+.rail .lights i{width:10px;height:10px}
+.rail a{width:36px;height:32px;display:grid;place-items:center;border-radius:var(--r);color:var(--muted);position:relative;margin:1px 0}
+html[data-dir=a] .rail a.on{color:var(--accent)}
+html[data-dir=a] .rail a.on::before{content:"";position:absolute;left:-10px;top:7px;bottom:7px;width:3px;border-radius:0 3px 3px 0;background:var(--accent)}
+html[data-dir=b] .rail a{color:var(--accent)}
+html[data-dir=b] .rail a.on{background:var(--sel);color:#fff}
+.rail .sep{height:10px}
+
+/* Main + toolbar */
+.main{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
+.tb{display:flex;align-items:center;gap:8px;flex:none;min-width:0}
+.tb .title{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tb .sp{flex:1}
+.btn{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:var(--r);border:1px solid transparent;background:none;cursor:pointer;font-size:12.5px;font-weight:500;color:var(--ink);white-space:nowrap}
+.btn.icon{width:28px;padding:0;justify-content:center;color:var(--muted)}
+.btn.pri{background:var(--accent-btn);color:#fff}
+.btn.def{border-color:var(--line-strong);background:var(--raised)}
+.btn.ghost{color:var(--muted)}
+.btn[disabled]{opacity:.45;cursor:default}
+.kbd{font-size:11px;color:var(--faint);border:1px solid var(--line);border-radius:4px;padding:0 4px;line-height:16px}
+/* A toolbar: no bar, part of the page; serif date; text tabs */
+html[data-dir=a] .tb{padding:18px 28px 12px}
+html[data-dir=a] .tb .title{font:600 22px/1.2 var(--hfont);letter-spacing:-.01em}
+html[data-dir=a] .tb .title small{font:400 13px var(--bfont);color:var(--faint);margin-left:8px;letter-spacing:0}
+html[data-dir=a] .seg{display:flex;gap:14px;margin:0 6px}
+html[data-dir=a] .seg button{border:0;background:none;padding:4px 0;font-size:13px;color:var(--muted);cursor:pointer;border-bottom:1.5px solid transparent}
+html[data-dir=a] .seg button.on{color:var(--ink);border-bottom-color:var(--ink)}
+html[data-dir=a] .btn.def{background:transparent}
+/* B toolbar: unified window toolbar with a hairline, segmented control */
+html[data-dir=b] .tb{height:52px;padding:0 14px 0 18px;border-bottom:1px solid var(--line);background:var(--bg)}
+html[data-dir=b] .tb .title{font:700 15px/1.2 var(--hfont)}
+html[data-dir=b] .tb .title small{font-weight:400;font-size:12px;color:var(--faint);margin-left:6px}
+html[data-dir=b] .seg{display:flex;padding:2px;border-radius:7px;background:var(--sunken)}
+html[data-dir=b] .seg button{border:0;background:none;height:22px;padding:0 10px;border-radius:5px;font-size:12px;color:var(--ink);cursor:pointer}
+html[data-dir=b] .seg button.on{background:var(--raised);box-shadow:var(--shadow)}
+html[data-dir=b] .btn.def{background:var(--raised);border-color:var(--line);box-shadow:var(--shadow)}
+html[data-dir=b] .btn.icon:hover,html[data-dir=b] .btn.ghost:hover{background:var(--hover)}
+
+.content{flex:1;min-height:0;overflow:hidden;position:relative}
+
+/* ===== Home ===== */
+.home{max-width:700px;margin:0 auto;padding:6px 28px 110px}
+.home .ph h1{margin:0;font:600 26px/1.2 var(--hfont);letter-spacing:-.015em}
+.home .ph .sub{color:var(--muted);margin-top:2px;font-size:13px}
+.nownext{display:flex;align-items:stretch;margin:18px 0 6px}
+.nownext .cell{flex:1;min-width:0;padding:10px 14px}
+.nownext .cell+.cell{border-left:1px solid var(--line)}
+.nownext .lab{font-size:11.5px;color:var(--faint)}
+.nownext .t{font-weight:600;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nownext .m{font-size:12px;color:var(--muted)}
+.prog{height:3px;border-radius:2px;background:var(--grid);margin-top:7px;overflow:hidden}
+.prog i{display:block;height:100%;width:38%;background:var(--accent)}
+.nownext .act{display:flex;align-items:center;padding:0 10px}
+.sec{margin-top:26px}
+.sec h2{display:flex;align-items:baseline;gap:8px;margin:0 0 6px;font:600 17px/1.3 var(--hfont)}
+.sec h2 .count{font:500 12.5px var(--bfont);color:var(--muted)}
+.sec h2 .r{margin-left:auto;font:400 12.5px var(--bfont);color:var(--accent);text-decoration:none}
+.sec h2 .runline{margin-left:auto;font:400 12px var(--bfont);color:var(--faint);display:flex;align-items:center;gap:6px}
+.dots{display:inline-flex;gap:3px}.dots i{width:6px;height:6px;border-radius:50%;background:var(--ok)}.dots i.w{background:var(--line-strong)}
+.glabel{font-size:12px;color:var(--faint);margin:12px 0 2px}
+.list{display:flex;flex-direction:column}
+.row{display:flex;align-items:center;gap:10px;min-height:var(--rowh);padding:4px 0}
+.row .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .m{font-size:12px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.row .m.warn{color:var(--warn)}
+.row .m.danger{color:var(--danger)}
+.row .kind{width:64px;flex:none;font-size:12px;color:var(--faint)}
+.row .num{width:16px;flex:none;color:var(--faint);font-size:12px;text-align:right;font-variant-numeric:tabular-nums}
+.row .time{width:44px;flex:none;color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
+.adot{width:7px;height:7px;border-radius:50%;flex:none;background:var(--a)}
+.cb{width:15px;height:15px;flex:none;border:1.5px solid var(--line-strong);border-radius:4px;display:grid;place-items:center}
+.cb.done{background:var(--accent-btn);border-color:var(--accent-btn)}
+.cb.done::after{content:"";width:7px;height:4px;border:1.6px solid #fff;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+html[data-dir=a] .cb{border-radius:50%}
+.done-t{color:var(--faint);text-decoration:line-through;text-decoration-color:var(--line-strong)}
+.foot{display:flex;gap:16px;flex-wrap:wrap;margin-top:30px;font-size:12px;color:var(--faint)}
+.foot a{color:var(--muted);text-decoration:none}
+.askbar{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);width:min(644px,calc(100% - 56px));height:40px;display:flex;align-items:center;gap:10px;padding:0 8px 0 14px;color:var(--muted);font-size:13px}
+.askbar .kbd{margin-left:auto}
+/* A Home: no cards, rules between rows, ribbon-like Now strip */
+html[data-dir=a] .home{padding-top:4px}
+html[data-dir=a] .nownext{border-top:1px solid var(--line-strong);border-bottom:1px solid var(--line-strong)}
+html[data-dir=a] .nownext .cell:first-child{padding-left:0}
+html[data-dir=a] .sec h2{border-bottom:1px solid var(--line-strong);padding-bottom:6px}
+html[data-dir=a] .list .row{border-bottom:1px solid var(--line)}
+html[data-dir=a] .glabel{font:italic 13px var(--hfont);color:var(--muted);margin:14px 0 0}
+html[data-dir=a] .askbar{background:var(--raised);border:1px solid var(--line-strong);border-radius:20px;box-shadow:0 6px 20px rgba(40,30,10,.08)}
+html[data-dir=a] .row .kind{font:italic 13px var(--hfont);color:var(--muted)}
+/* B Home: inset grouped lists, like System Settings */
+html[data-dir=b] .content.home-c{background:var(--surface)}
+html[data-dir=b] .home .ph h1{font-size:22px;font-weight:700}
+html[data-dir=b] .nownext{background:var(--raised);border-radius:10px;box-shadow:var(--shadow)}
+html[data-dir=b] .sec h2{font-size:13px;font-weight:600;color:var(--muted);padding:0 12px}
+html[data-dir=b] .sec h2 .count{color:var(--faint)}
+html[data-dir=b] .card{background:var(--raised);border-radius:10px;box-shadow:var(--shadow);padding:2px 0}
+html[data-dir=b] .card .glabel{padding:0 14px;margin:10px 0 2px;font-weight:600;font-size:11.5px}
+html[data-dir=b] .card .row{padding:4px 14px;position:relative}
+html[data-dir=b] .card .row+.row::before{content:"";position:absolute;top:0;left:40px;right:0;border-top:1px solid var(--line)}
+html[data-dir=b] .card .row.sel{background:var(--accent-soft)}
+html[data-dir=b] .askbar{background:var(--raised);border-radius:10px;box-shadow:var(--pop)}
+
+/* ===== Calendar ===== */
+.cal{display:flex;flex-direction:column;height:100%}
+.calwrap{flex:1;min-height:0;display:flex}
+.grid{flex:1;min-width:0;display:flex;flex-direction:column}
+.dh{display:grid;flex:none}
+.dh div{padding:6px 6px 8px;text-align:left;min-width:0}
+.dh .wd{font-size:11.5px;color:var(--muted)}
+.dh .dd{font-size:17px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
+.dh .today .wd{color:var(--accent);font-weight:600}
+.dh .today .dd{color:var(--accent)}
+.dh .dim{opacity:.4}
+.allday{display:grid;flex:none;border-bottom:1px solid var(--line)}
+.allday div{padding:2px 3px 4px;min-width:0}
+.ad{font-size:11px;padding:1px 6px;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--warn)}
+.body{flex:1;min-height:0;display:grid;position:relative;overflow:hidden}
+.gut{position:relative}
+.gut span{position:absolute;right:8px;font-size:10.5px;color:var(--faint);transform:translateY(-6px);font-variant-numeric:tabular-nums}
+.col{position:relative;border-left:1px solid var(--grid)}
+.col.we{background:var(--grid-half)}
+.col.dim>*{opacity:.42}
+.hl{position:absolute;left:0;right:0;border-top:1px solid var(--grid)}
+.it{position:absolute;left:3px;right:4px;border-radius:5px;padding:3px 6px;overflow:hidden;font-size:11.5px;line-height:1.3}
+.it b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it span{display:block;font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+/* event: calendar colour */
+.it.ev{background:color-mix(in srgb,var(--c) 15%,var(--bg));color:color-mix(in srgb,var(--c) 60%,var(--ink));border:1px solid color-mix(in srgb,var(--c) 28%,transparent)}
+.it.ev span{color:color-mix(in srgb,var(--c) 45%,var(--muted))}
+/* work block: neutral fill, thin area edge */
+.it.bk{background:var(--block);color:var(--ink);box-shadow:inset 2px 0 0 var(--a)}
+/* logged: check + time */
+.it.lg span{color:var(--ok)}
+.it.lg b::before{content:"✓ ";color:var(--ok)}
+/* proposal: dashed green edge */
+.it.pr{background:color-mix(in srgb,var(--accent-soft) 70%,transparent);border:1.5px dashed var(--accent);color:var(--ink)}
+.it.pr span{color:var(--accent)}
+.it.rm{background:none;border:1.5px dashed var(--danger);color:var(--faint)}
+.it.rm b{text-decoration:line-through}
+.it.rm span{color:var(--danger)}
+.it.ghost{background:none;border:1px dashed var(--line-strong);color:var(--faint)}
+.it.sel{box-shadow:inset 2px 0 0 var(--a),0 0 0 2px var(--accent)}
+.it.slot{background:none;border:1.5px solid var(--accent);color:var(--accent);display:flex;align-items:center;gap:4px;font-weight:500}
+.now{position:absolute;left:0;right:0;height:0;border-top:2px solid var(--accent);z-index:3}
+.now::before{content:"";position:absolute;left:-5px;top:-6px;width:10px;height:10px;border-radius:50%;background:var(--accent)}
+.nowlab{position:absolute;right:4px;font-size:10px;font-weight:600;color:#fff;background:var(--accent-btn);border-radius:4px;padding:0 4px;transform:translateY(-8px);z-index:3}
+html[data-dir=a] .dh .dd{font:600 19px/1.1 var(--hfont)}
+html[data-dir=a] .it{border-radius:3px}
+html[data-dir=a] .it b{font-weight:500}
+html[data-dir=a] .dh{border-bottom:1px solid var(--line-strong)}
+html[data-dir=b] .dh .today .dd{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 4px;border-radius:13px;background:var(--accent-btn);color:#fff;font-size:14px}
+html[data-dir=b] .dh{border-bottom:1px solid var(--line)}
+html[data-dir=b] .it.bk{box-shadow:inset 3px 0 0 var(--a),var(--shadow)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--muted);max-width:1200px;margin:8px auto 0}
+.legend .sw{display:inline-block;width:22px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:6px}
+
+/* Plan panel */
+.plan{flex:none;width:340px;border-left:1px solid var(--line);display:flex;flex-direction:column;background:var(--bg)}
+.plan .ph{padding:14px 16px 10px;border-bottom:1px solid var(--line)}
+.plan .ph .k{font-size:11.5px;color:var(--faint)}
+.plan .ph .range{font:600 17px/1.25 var(--hfont);margin-top:2px}
+.plan .ph .scope{font-size:12px;color:var(--muted);margin-top:4px}
+.plan .pb{flex:1;overflow:hidden;padding:4px 16px}
+.plan .grp h4{margin:14px 0 4px;font-size:12px;font-weight:600;color:var(--muted);display:flex;gap:6px;align-items:center}
+.op{display:inline-block;width:14px;text-align:center;font-weight:700}
+.op.add{color:var(--accent)}.op.mv{color:var(--warn)}.op.rmv{color:var(--danger)}
+.plan .row{min-height:28px;font-size:12.5px}
+.plan .row .m{font-size:11.5px}
+.adjust{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+.adjust summary{font-size:12.5px;color:var(--muted);cursor:pointer;list-style:none;display:flex;gap:6px;align-items:center}
+.adjust summary::-webkit-details-marker{display:none}
+.composer{margin-top:8px;border:1px solid var(--line-strong);border-radius:var(--r);padding:8px 10px;background:var(--raised);font-size:12.5px;color:var(--faint);min-height:54px}
+.composer .hint{display:flex;justify-content:space-between;margin-top:14px;font-size:11px}
+.plan .pf{padding:12px 16px 14px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.plan .pf .note{font-size:11.5px;color:var(--muted)}
+.plan .pf .acts{display:flex;gap:8px;justify-content:flex-end}
+html[data-dir=b] .plan{background:var(--surface)}
+html[data-dir=b] .plan .grp .card{margin-top:2px}
+html[data-dir=b] .plan .grp .row{padding:2px 12px}
+html[data-dir=b] .plan .ph{background:var(--bg)}
+html[data-dir=a] .plan .grp h4{font:italic 13.5px var(--hfont);color:var(--ink)}
+html[data-dir=a] .plan .grp .row{border-bottom:1px solid var(--line)}
+
+/* Tasks */
+.tasks{max-width:760px;margin:0 auto;padding:4px 28px 40px}
+.tasks .head{display:flex;align-items:baseline;gap:8px;margin:20px 0 2px}
+.tasks .head h2{margin:0;font:600 16px/1.3 var(--hfont)}
+.tasks .head .n{font-size:12px;color:var(--faint)}
+.tasks .head .path{margin-left:auto;font-size:11.5px;color:var(--faint)}
+.tasks .row .t .sub{color:var(--faint)}
+.tasks .row.child{padding-left:26px}
+.tasks .row.sel .t{font-weight:500}
+.qa{display:flex;align-items:center;gap:10px;margin-top:6px;color:var(--faint);font-size:13px}
+html[data-dir=a] .tasks .row{border-bottom:1px solid var(--line)}
+html[data-dir=a] .tasks .row.sel{background:linear-gradient(90deg,var(--accent-soft),transparent 70%);margin-left:-10px;padding-left:10px}
+html[data-dir=a] .tasks .row.sel.child{padding-left:36px}
+html[data-dir=a] .tasks .head{border-bottom:1px solid var(--line-strong);padding-bottom:6px;margin-top:24px}
+html[data-dir=a] .qa{border-bottom:1px solid var(--line);height:34px}
+html[data-dir=b] .content.tasks-c{background:var(--surface)}
+html[data-dir=b] .tasks .head{padding:0 12px;margin-bottom:6px}
+html[data-dir=b] .tasks .head h2{font-size:13px;font-weight:600;color:var(--muted)}
+html[data-dir=b] .tasks .row.child{padding-left:40px}
+html[data-dir=b] .card .row.child+.row::before,html[data-dir=b] .card .row.child::before{left:66px}
+html[data-dir=b] .qa{padding:6px 14px;margin:0}
+.detail{position:absolute;right:0;top:0;bottom:0;width:280px;border-left:1px solid var(--line);background:var(--bg);padding:16px}
+.detail h3{margin:0 0 10px;font:600 16px/1.3 var(--hfont)}
+.kv{display:grid;grid-template-columns:78px 1fr;gap:7px 10px;font-size:12.5px}
+.kv dt{color:var(--faint)}.kv dd{margin:0}
+.detail .src{margin-top:14px;font:12px/1.5 ui-monospace,"SF Mono",monospace;color:var(--muted);background:var(--sunken);border-radius:var(--r);padding:8px 10px}
+
+/* Dialog */
+.scrim{position:absolute;inset:0;background:rgba(20,18,12,.28);display:grid;place-items:center;z-index:10}
+html[data-theme=dark] .scrim{background:rgba(0,0,0,.55)}
+.dlg{width:440px;background:var(--raised);border-radius:12px;box-shadow:var(--pop);padding:18px 20px 16px}
+.dlg h3{margin:0;font:600 17px/1.3 var(--hfont)}
+.dlg .sub{font-size:12.5px;color:var(--muted);margin:2px 0 12px}
+.field{margin-top:12px}
+.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+.inp{display:flex;align-items:center;gap:8px;height:32px;padding:0 10px;border:1px solid var(--line-strong);border-radius:var(--r);background:var(--bg);font-size:13px}
+.inp.focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+.inp .ph{color:var(--faint)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pick{margin-top:4px;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.pick .row{padding:3px 10px;min-height:30px;font-size:12.5px}
+.pick .row+.row{border-top:1px solid var(--line)}
+.pick .row.on{background:var(--accent-soft)}
+.pick .row.on .t{font-weight:600}
+.where{margin-top:12px;font-size:12px;color:var(--muted);display:flex;gap:6px;align-items:center}
+.dlg .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+html[data-dir=a] .dlg{border-radius:8px}
+html[data-dir=a] .dlg .seg{margin:0 0 4px}
+html[data-dir=b] .dlg h3{font-size:15px;font-weight:700}
+html[data-dir=b] .dlg .seg{display:inline-flex;margin-bottom:2px}
+
+/* small helpers */
+.muted{color:var(--muted)}.faint{color:var(--faint)}
+.anno{max-width:1200px;margin:6px auto 0;font-size:12px;color:var(--muted)}
+.anno b{color:var(--ink);font-weight:600}
+</style>
+</head>
+<body>
+<div class="bar" role="toolbar" aria-label="Mockup controls">
+  <b>AI Center · visual direction</b>
+  <div class="grp" id="dirs" role="group" aria-label="Direction">
+    <button data-d="a" aria-pressed="true">A · Notebook</button>
+    <button data-d="b" aria-pressed="false">B · Mac utility</button>
+  </div>
+  <div class="grp" id="themes" role="group" aria-label="Theme">
+    <button data-t="system">System</button>
+    <button data-t="light">Light</button>
+    <button data-t="dark">Dark</button>
+  </div>
+  <span class="note">URL: <code>#a</code>, <code>#b-dark</code> … · made-up data</span>
+</div>
+
+<div class="intro">
+  <h1 id="dname"></h1>
+  <p class="why" id="dwhy"></p>
+  <ul id="dlist"></ul>
+  <p>Same for both: the green accent, the root logo, light and dark, Home v3's order, and the decisions of 22 Dec: calendar task drawer closed by default with a slot picker, neutral work blocks with an area edge, calendar-coloured events, dashed green proposals, logged time as a check and its time, a dated Plan separate from the ⌘J chat, and Tasks opening as a heading list.</p>
+</div>
+
+<section class="shot"><h3>1 · App shell and 2 · Home (Day state)</h3><p class="cap">Sidebar and window toolbar; Home keeps the v3 order: Now / Next, Today, Needs your review, Updates, footer, Ask bar.</p><div class="stage"><div class="win" id="s-home" style="width:1200px;height:1000px"></div></div></section>
+<section class="shot"><h3>3 · Calendar week, 1200 px</h3><p class="cap">Task drawer closed: the grid takes the full width. A free slot was clicked: the slot shows its time and opens the small task picker (screen 6).</p><div class="stage"><div class="win" id="s-cal" style="width:1200px;height:720px"></div></div>
+<div class="legend" id="legend"></div></section>
+<section class="shot"><h3>3 · Calendar week, 720 px</h3><p class="cap">Icon rail; date and navigation stay together; one view menu; New stays visible. Sources and secondary commands move to the ⋯ menu.</p><div class="stage"><div class="win" id="s-cal720" style="width:720px;height:600px"></div></div></section>
+<section class="shot"><h3>4 · Tasks, grouped by heading</h3><p class="cap">First use opens the list; Board stays one click away and the choice is remembered. One useful date or estimate per row; the rest in the detail pane.</p><div class="stage"><div class="win" id="s-tasks" style="width:1200px;height:700px"></div></div></section>
+<section class="shot"><h3>5 · Plan panel, ready</h3><p class="cap">The date range is at the top, the days outside it are dimmed, every add / move / remove is listed and drawn before Accept. The instruction box sits behind “Adjust this preview”.</p><div class="stage"><div class="win" id="s-plan" style="width:1200px;height:720px"></div></div></section>
+<section class="shot"><h3>6 · New block (dialog)</h3><p class="cap">Opened from the free slot: start and end are labelled, the task picker suggests tasks that fit, and the form says where the block goes.</p><div class="stage"><div class="win" id="s-dlg" style="width:1200px;height:740px"></div></div></section>
+<div style="height:40px"></div>
+
+<script>
+const LOGO='<svg viewBox="0 0 32 32" aria-hidden="true"><g fill="currentColor"><circle cx="16" cy="5.5" r="3.25"/><path d="M14.4 6.9C15.3 11 14.6 17 14.9 23c.1 2.2.3 4.3.7 6.3a.75.75 0 0 0 1.5-.2c-.4-4.4-.1-9 .4-13.4.4-3.3.6-6.4.6-9.4a1.6 1.6 0 0 0-3.2.6Z"/><path d="M14.6 7.1c1.6 3.4 5 6 7.3 9.5 1.5 2.4 2.1 5.4 2.2 9a.72.72 0 0 0 1.4 0c.2-4.6-.7-8-2.8-11-1.9-2.8-4.4-5-5.3-8.5a1.5 1.5 0 0 0-2.8 1Z"/><path d="M17.4 7.1c-1.6 3.4-5 6-7.3 9.5-1.5 2.4-2.1 5.4-2.1 8.6a.72.72 0 0 1-1.4 0c-.1-4.4.8-7.6 2.8-10.6 1.9-2.8 4.4-5 5.2-8.5a1.5 1.5 0 0 1 2.8 1Z"/><path d="M15.5 7.9c5.3 1.6 11.6 3 13.3 9.8a.7.7 0 0 0 1.4-.3C28.7 9.6 21.9 8 16.5 5.3a1.4 1.4 0 0 0-1 2.6Z"/><path d="M16.5 7.9C11.2 9.5 4.9 10.9 3.3 17.4a.7.7 0 0 1-1.4-.3C3.4 9.6 10.2 7.9 15.4 5.3a1.4 1.4 0 0 1 1.1 2.6Z"/></g></svg>'
+const P={
+home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+tasks:'<path d="m4 6 2 2 3-3M4 13l2 2 3-3M12 7h8M12 14h8M12 20h8"/>',
+inbox:'<path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5 5h14l2 8v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6z"/>',
+bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+book:'<path d="M4 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 4h-6a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h6z"/>',
+review:'<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',
+chat:'<path d="M4 5h16v11H9l-5 4z"/>',
+gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
+left:'<path d="m15 6-6 6 6 6"/>',right:'<path d="m9 6 6 6-6 6"/>',
+plus:'<path d="M12 5v14M5 12h14"/>',search:'<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',
+more:'<circle cx="6" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18" cy="12" r="1"/>',
+drawer:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>',
+spark:'<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>',
+play:'<path d="M8 5v14l11-7z"/>',down:'<path d="m6 9 6 6 6-6"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',
+clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'}
+const I=(n,c='')=>`<svg class="ico ${c}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`
+
+const AREA={thesis:'#7c5ce6',study:'#3b6fe0',health:'#dd7a22',home:'#c49606'}
+const CALC={Courses:'#1a90c4',Personal:'#d4468c'}
+
+function sidebar(active){
+  const nav=[['home','Home','home',3,0],['calendar','Calendar','cal',0,1],['tasks','Tasks','tasks',0,1],['inbox','Inbox','inbox',0,1],['alerts','Alerts','bell',0,2],['docs','Docs','book',0,2],['review','Review','review',0,2]]
+  const lbl=['','Plan','Look back']
+  let h=`<aside class="side"><div class="lights"><i></i><i></i><i></i></div><div class="brand">${LOGO}AI Center</div><nav class="nav" aria-label="Main">`
+  let g=0
+  nav.forEach(([v,l,ic,n,gr])=>{ if(gr!==g){g=gr;h+=`<div class="gap"></div><div class="lbl">${lbl[gr]}</div>`}
+    h+=`<a href="#" class="${v===active?'on':''}" ${v===active?'aria-current="page"':''}>${I(ic)}<span>${l}</span>${n?`<span class="n" aria-label="${n} to review">${n}</span>`:''}</a>`})
+  h+=`</nav><div class="foot nav"><a href="#">${I('chat')}<span>Ask assistant</span><span class="k">⌘J</span></a><a href="#">${I('gear')}<span>Settings</span></a></div></aside>`
+  return h
+}
+function rail(active){
+  const nav=[['home','home'],['calendar','cal'],['tasks','tasks'],['inbox','inbox'],['sep'],['alerts','bell'],['docs','book'],['review','review']]
+  return `<aside class="rail"><div class="lights"><i></i><i></i><i></i></div>`+nav.map(([v,ic])=>v==='sep'?'<div class="sep"></div>':`<a href="#" class="${v===active?'on':''}" aria-label="${v}">${I(ic)}</a>`).join('')+`<div style="margin-top:auto"></div><a href="#" aria-label="Ask assistant">${I('chat')}</a><a href="#" aria-label="Settings" style="margin-bottom:10px">${I('gear')}</a></aside>`
+}
+
+/* ---------- Home ---------- */
+function home(){
+  const B=document.documentElement.dataset.dir==='b'
+  const wrap=(inner)=>B?`<div class="card">${inner}</div>`:inner
+  const today=wrap(`
+    <div class="glabel">Focus</div><div class="list">
+      <div class="row"><span class="num">1</span><span class="cb done"></span><span class="t done-t">Draft chapter 2 outline</span><span class="m">logged 1h 45m</span></div>
+      <div class="row"><span class="num">2</span><span class="cb"></span><span class="t">Read paper on sparse attention</span><span class="m">now · until 15:30</span></div>
+      <div class="row"><span class="num">3</span><span class="cb"></span><span class="t">Problem set 7, questions 3–5</span><span class="m warn">Due Thu</span></div></div>
+    <div class="glabel">Due</div><div class="list">
+      <div class="row"><span class="num"></span><span class="cb"></span><span class="t">Renew library card</span><span class="m danger">Overdue · Mon</span></div>
+      <div class="row"><span class="num"></span><span class="cb"></span><span class="t">Send room booking for the reading group</span><span class="m">Today</span></div></div>
+    <div class="glabel">Coming up</div><div class="list">
+      <div class="row"><span class="time">17:30</span><span class="adot" style="--a:${CALC.Personal}"></span><span class="t">Call with the flat co-op</span><span class="m">30 min</span></div>
+      <div class="row"><span class="time">19:00</span><span class="adot" style="--a:${CALC.Courses}"></span><span class="t">Study group</span><span class="m">1h 30m</span></div></div>`)
+  const review=wrap(`<div class="list">
+      <div class="row sel"><span class="kind">Reply</span><span class="t">Re: Reading group room for January</span><span class="m">Daily assistant · 12:02</span><button class="btn def">Review reply</button></div>
+      <div class="row"><span class="kind">Calendar</span><span class="t">Move two blocks off Thursday's lab</span><span class="m">Chat · 11:40</span><button class="btn def">Review changes</button></div>
+      <div class="row"><span class="kind">Task</span><span class="t">Book a dentist check-up before February</span><span class="m">Inbox · 09:15</span><button class="btn def">Accept</button></div></div>`)
+  const upd=wrap(`<div class="list">
+      <div class="row"><span class="kind">Brief</span><span class="t">Mail: 4 points, 1 needs a reply</span><span class="m">07:00</span></div>
+      <div class="row"><span class="kind">Result</span><span class="t">Literature scan: 6 sources on sparse attention</span><span class="m">Codex · 10:20</span></div></div>`)
+  return `${sidebar('home')}<div class="main">
+   <div class="tb"><span class="sp"></span><button class="btn icon" aria-label="Search">${I('search')}</button><button class="btn icon" aria-label="More">${I('more')}</button></div>
+   <div class="content home-c" style="overflow:hidden"><div class="home">
+    <div class="ph"><h1>Good afternoon</h1><div class="sub">Tuesday 22 December · week 52</div></div>
+    <div class="nownext">
+      <div class="cell"><div class="lab">Now · until 15:30</div><div class="t">Read paper on sparse attention</div><div class="prog"><i></i></div></div>
+      <div class="cell"><div class="lab">Next · 16:00</div><div class="t">Run 5 km</div><div class="m">1h · Health</div></div>
+      <div class="act"><button class="btn def">${I('play','s')}Start timer</button></div>
+    </div>
+    <div class="sec"><h2>Today<a class="r" href="#">Open calendar →</a></h2>${today}</div>
+    <div class="sec"><h2>Needs your review<span class="count">3</span><span class="runline"><span class="dots" aria-hidden="true"><i></i><i></i><i class="w"></i></span>next run 18:00</span></h2>${review}</div>
+    <div class="sec"><h2>Updates</h2>${upd}</div>
+    <div class="foot"><span>Setup complete</span><a href="#">Clean up done tasks</a><a href="#">Edit Home layout</a></div>
+   </div>
+   <div class="askbar" role="button" aria-haspopup="dialog">${I('chat')}<span>Ask about your plan or vault…</span><span class="kbd">⌘J</span></div>
+   </div></div>`
+}
+
+/* ---------- Calendar ---------- */
+const DAYS=[['Mon',21],['Tue',22],['Wed',23],['Thu',24],['Fri',25],['Sat',26],['Sun',27]]
+const BASE=[
+ {d:0,s:9,e:10.5,k:'ev',c:'Courses',t:'Lecture: Linear systems'},
+ {d:0,s:11,e:12.5,k:'bk lg',a:'study',t:'Problem set 7',tm:'11:00–12:30 logged'},
+ {d:0,s:14,e:16,k:'bk lg',a:'thesis',t:'Draft chapter 2 outline',tm:'14:00–15:40 logged'},
+ {d:1,s:8.5,e:9,k:'ev',c:'Personal',t:'Physio'},
+ {d:1,s:9,e:11,k:'bk lg',a:'thesis',t:'Draft chapter 2 outline',tm:'9:00–10:45 logged'},
+ {d:1,s:12,e:13,k:'ev',c:'Personal',t:'Lunch with Alex'},
+ {d:1,s:14,e:15.5,k:'bk',a:'study',t:'Read paper on sparse attention',tm:'14:00–15:30',id:'cur'},
+ {d:1,s:16,e:17,k:'bk',a:'health',t:'Run 5 km',tm:'16:00–17:00'},
+ {d:2,s:10,e:12,k:'ev',c:'Courses',t:'Lab session'},
+ {d:2,s:15,e:16,k:'bk',a:'home',t:'Renew library card',tm:'15:00–16:00',id:'lib'},
+ {d:3,s:9,e:11.5,k:'bk',a:'thesis',t:'Draft chapter 2 outline',tm:'9:00–11:30'},
+ {d:3,s:14,e:15,k:'ev',c:'Personal',t:'Dentist'},
+ {d:4,s:9,e:10.5,k:'ev',c:'Courses',t:'Lecture: Linear systems'},
+ {d:4,s:11,e:12,k:'bk',a:'study',t:'Weekly review',tm:'11:00–12:00',id:'wr'},
+ {d:5,s:10,e:11,k:'bk',a:'health',t:'Run 5 km',tm:'10:00–11:00'}]
+const PROP=[
+ {d:2,s:13,e:14.5,k:'pr',a:'study',t:'Problem set 7',tm:'13:00–14:30 · add'},
+ {d:3,s:16,e:17,k:'pr',a:'home',t:'Call landlord about heating',tm:'16:00–17:00 · add'},
+ {d:4,s:14,e:16,k:'pr',a:'study',t:'Read paper on sparse attention',tm:'14:00–16:00 · add'},
+ {d:4,s:16.5,e:17.5,k:'pr',a:'study',t:'Weekly review',tm:'moved from 11:00'}]
+function fmt(h){const m=Math.round((h%1)*60);return Math.floor(h)+':'+String(m).padStart(2,'0')}
+function calendar({narrow=false,plan=false,slot=false,H=46}={}){
+  const first=8,last=19,cols=`44px repeat(7,minmax(0,1fr))`
+  const inRange=d=>!plan||(d>=2&&d<=4)
+  let items=BASE.map(x=>({...x}))
+  if(plan){items=items.map(x=>x.id==='lib'?{...x,k:'rm',tm:'remove · already done'}:x.id==='wr'?{...x,k:'ghost',tm:'moves to 16:30'}:x);items=items.concat(PROP)}
+  let dh=`<div class="dh" style="grid-template-columns:${cols}"><div></div>`+DAYS.map(([w,n],i)=>`<div class="${i===1?'today':''} ${inRange(i)?'':'dim'}"><div class="wd">${w}</div><div class="dd">${n}</div></div>`).join('')+'</div>'
+  let ad=`<div class="allday" style="grid-template-columns:${cols}"><div></div>`+DAYS.map((_,i)=>`<div>${i===3?`<div class="ad" style="border:1px dashed var(--warn)">⚑ ${narrow?'PS 7':'Problem set 7 due'}</div>`:''}</div>`).join('')+'</div>'
+  let gut='<div class="gut">'+Array.from({length:last-first},(_,i)=>i?`<span style="top:${i*H}px">${first+i}</span>`:'').join('')+'</div>'
+  let colsH=DAYS.map((_,i)=>{
+    let c=`<div class="col ${i>4?'we':''} ${inRange(i)?'':'dim'}">`
+    for(let h=1;h<last-first;h++)c+=`<div class="hl" style="top:${h*H}px"></div>`
+    items.filter(x=>x.d===i).forEach(x=>{
+      const top=(x.s-first)*H+1,ht=(x.e-x.s)*H-3
+      const st=x.a?`--a:${AREA[x.a]}`:`--c:${CALC[x.c]}`
+      const tm=x.tm||`${fmt(x.s)}–${fmt(x.e)}${narrow?'':' · '+x.c}`
+      c+=`<div class="it ${x.k} ${x.id==='cur'&&!plan?'':''}" style="top:${top}px;height:${ht}px;${st}"><b>${x.t}</b>${ht>30?`<span>${tm}</span>`:''}</div>`})
+    if(i===1){const y=(14.33-first)*H;c+=`<div class="now" style="top:${y}px"></div>`}
+    if(slot&&i===6)c+=`<div class="it slot" style="top:${(10-first)*H+1}px;height:${1.5*H-3}px">${I('plus','s')} 10:00–11:30</div>`
+    return c+'</div>'}).join('')
+  const body=`<div class="body" style="grid-template-columns:${cols}">${gut}${colsH}</div>`
+  return `<div class="grid">${dh}${ad}${body}</div>`
+}
+function calToolbar(narrow,plan){
+  if(narrow) return `<div class="tb"><button class="btn icon" aria-label="Previous week">${I('left')}</button><span class="title">Dec 21–27</span><button class="btn icon" aria-label="Next week">${I('right')}</button><span class="sp"></span><button class="btn def">Week ${I('down','s')}</button><button class="btn icon" aria-label="More: calendars, Tasks drawer, Sync">${I('more')}</button><button class="btn pri" aria-label="New">${I('plus','s')}New</button></div>`
+  return `<div class="tb"><span class="title">December 2026<small>Week 52</small></span><button class="btn icon" aria-label="Previous week">${I('left')}</button><button class="btn def">Today</button><button class="btn icon" aria-label="Next week">${I('right')}</button><span class="sp"></span>
+   <div class="seg" role="group" aria-label="View"><button>Day</button><button>3 days</button><button class="on">Week</button><button>Month</button></div>
+   <button class="btn ghost">Calendars ${I('down','s')}</button>
+   <button class="btn ${plan?'def':'ghost'}" ${plan?'aria-pressed="true"':''}>${I('spark','s')}Preview plan</button>
+   <button class="btn icon" aria-label="Tasks drawer (closed)">${I('drawer')}</button>
+   <button class="btn pri">${I('plus','s')}New</button></div>`
+}
+function calScreen(narrow){
+  return `${narrow?rail('calendar'):sidebar('calendar')}<div class="main">${calToolbar(narrow,false)}<div class="content"><div class="calwrap" style="height:100%">${calendar({narrow,slot:!narrow,H:narrow?42:46})}</div></div></div>`
+}
+function planScreen(){
+  const B=document.documentElement.dataset.dir==='b'
+  const w=s=>B?`<div class="card">${s}</div>`:s
+  const r=(op,cls,a,t,m)=>`<div class="row"><span class="op ${cls}">${op}</span><span class="adot" style="--a:${AREA[a]}"></span><span class="t">${t}</span><span class="m">${m}</span></div>`
+  return `${sidebar('calendar')}<div class="main">${calToolbar(false,true)}<div class="content"><div class="calwrap" style="height:100%">${calendar({plan:true,H:46})}
+  <aside class="plan" aria-label="Plan preview">
+    <div class="ph"><div class="k">Plan preview · ready</div><div class="range">Wed 23 – Fri 25 Dec</div><div class="scope">Changes only these three days. Other days keep their blocks.</div></div>
+    <div class="pb">
+      <div class="grp"><h4><span class="op add">+</span>Add 3</h4>${w(r('','','study','Problem set 7','Wed 13:00 · 1h 30m')+r('','','home','Call landlord about heating','Thu 16:00 · 1h')+r('','','study','Read paper on sparse attention','Fri 14:00 · 2h'))}</div>
+      <div class="grp"><h4><span class="op mv">→</span>Move 1</h4>${w(r('','','study','Weekly review','Fri 11:00 → 16:30'))}</div>
+      <div class="grp"><h4><span class="op rmv">−</span>Remove 1</h4>${w(r('','','home','Renew library card','Wed 15:00 · done'))}</div>
+      <details class="adjust" open><summary>${I('down','s')}Adjust this preview</summary>
+        <div class="composer">Keep Friday afternoon light…<div class="hint"><span>About Wed 23 – Fri 25 only</span><span>Questions across the vault: Ask ⌘J</span></div></div>
+      </details>
+    </div>
+    <div class="pf"><div class="note">Nothing is written to your calendar until you accept.</div><div class="acts"><button class="btn ghost">Discard</button><button class="btn pri">Accept 5 changes</button></div></div>
+  </aside></div></div></div>`
+}
+
+/* ---------- Tasks ---------- */
+function tasksScreen(){
+  const B=document.documentElement.dataset.dir==='b'
+  const w=s=>B?`<div class="card">${s}</div>`:s
+  const row=(t,m,cls='',mc='',done=false)=>`<div class="row ${cls}"><span class="cb ${done?'done':''}"></span><span class="t ${done?'done-t':''}">${t}</span><span class="m ${mc}">${m}</span></div>`
+  const grp=(h,n,path,rows,qa)=>`<div class="head"><h2>${h}</h2><span class="n">${n}</span><span class="path">${path}</span></div>${w(`<div class="list">${rows}</div>${qa?`<div class="qa">${I('plus','s')}Add to ${h}</div>`:''}`)}`
+  return `${sidebar('tasks')}<div class="main">
+   <div class="tb"><span class="title">Tasks<small>24 open</small></span><span class="sp"></span>
+    <div class="seg" role="group" aria-label="Layout"><button class="on">List</button><button>Board</button></div>
+    <button class="btn ghost">Group: Heading ${I('down','s')}</button><button class="btn icon" aria-label="Search">${I('search')}</button><button class="btn pri">${I('plus','s')}New task</button></div>
+   <div class="content tasks-c"><div class="tasks" style="margin-right:300px">
+    ${grp('Thesis',5,'daily-todos.md',row('Draft chapter 2 outline','Thu · 2h 30m')+row('Collect figures for section 2.3','<span>~1h</span>','child')+row('Ask supervisor about the related-work order','Due Fri','sel child','warn')+row('Fix bibliography export','~30m')+row('Write abstract draft','Due 8 Jan'),true)}
+    ${grp('Courses',4,'daily-todos.md',row('Problem set 7, questions 3–5','Due Thu','','warn')+row('Problem set 7, questions 1–2','Mon','','',true)+row('Read paper on sparse attention','Today 14:00')+row('Revise lecture notes, weeks 9–10','~2h'),true)}
+    ${grp('Home',3,'daily-todos.md',row('Renew library card','Overdue · Mon','','danger')+row('Call landlord about heating','~30m')+row('Sort winter clothes','3x / week'),false)}
+   </div>
+   <aside class="detail" aria-label="Task details"><h3>Ask supervisor about the related-work order</h3>
+    <dl class="kv"><dt>Heading</dt><dd>Thesis › Draft chapter 2 outline</dd><dt>Area</dt><dd><span class="adot" style="--a:${AREA.thesis};display:inline-block;margin-right:6px"></span>Thesis</dd><dt>Due</dt><dd>Fri 25 Dec (from the parent)</dd><dt>Estimate</dt><dd>15 min</dd><dt>Priority</dt><dd>Medium</dd><dt>Planned</dt><dd>Not yet · <a href="#" style="color:var(--accent)">Schedule…</a></dd></dl>
+    <div class="src">  - [ ] Ask supervisor about the related-work order ~15m</div>
+   </aside></div></div>`
+}
+
+/* ---------- Dialog ---------- */
+function dlgScreen(){
+  return `${sidebar('calendar')}<div class="main">${calToolbar(false,false)}<div class="content"><div class="calwrap" style="height:100%">${calendar({slot:true,H:42})}</div>
+   <div class="scrim"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-t">
+    <div class="seg" role="group" aria-label="Kind"><button class="on">Time block</button><button>Event</button></div>
+    <h3 id="dlg-t">New time block</h3><div class="sub">Sunday 27 December</div>
+    <div class="field"><label>Task</label><div class="inp focus">${I('search','s')}<span>Prob</span><span class="ph">lem set…</span></div>
+      <div class="pick" role="listbox" aria-label="Tasks that fit 1h 30m">
+        <div class="row on" role="option" aria-selected="true"><span class="adot" style="--a:${AREA.study}"></span><span class="t">Problem set 7, questions 3–5</span><span class="m warn">Due Thu · ~1h 30m</span></div>
+        <div class="row" role="option"><span class="adot" style="--a:${AREA.study}"></span><span class="t">Problem set 8, reading</span><span class="m">~45m</span></div>
+        <div class="row" role="option"><span class="adot" style="--a:${AREA.thesis}"></span><span class="t">Draft chapter 2 outline</span><span class="m">2h 30m left</span></div>
+      </div></div>
+    <div class="two"><div class="field"><label>Starts</label><div class="inp">${I('clock','s')}10:00</div></div><div class="field"><label>Ends</label><div class="inp">${I('clock','s')}11:30 <span class="faint" style="margin-left:auto">1h 30m</span></div></div></div>
+    <div class="where">${I('cal','s')}Goes to your Planner calendar as a time block. You can move it later.</div>
+    <div class="acts"><button class="btn ghost">Cancel</button><button class="btn pri">Add block</button></div>
+   </div></div></div></div>`
+}
+
+/* ---------- Copy per direction ---------- */
+const COPY={
+ a:{name:'A · Notebook',
+  why:'A paper notebook, not a workspace. Warm paper surfaces and a serif for titles and dates give the app a personal voice; content sits on the page with ruled lines instead of cards, chips or tinted pills. The sidebar is a plain text list with a green ribbon in the margin for the current place; the toolbar is part of the page, with text tabs instead of a control bar. Status is said in words (“Due Thu”, “Overdue · Mon”), colour only touches what needs a decision.',
+  list:['Type: serif (New York) for titles, dates and group names; system sans for everything you act on; 14 px body.','Surfaces: one warm paper colour; hierarchy by rules and space, no cards or shadows.','Selection: a 3 px green ribbon (sidebar), a soft green wash fading to the right (rows), underline (tabs).','Icons: thin, faint, never coloured except the current place.','Calendar: hairline grid, square-ish blocks, serif day numbers; weekends a shade warmer.']},
+ b:{name:'B · Mac utility',
+  why:'A native Mac utility, like Calendar, Notes or System Settings. A grey source-list sidebar with plain section labels, a unified window toolbar with a segmented control, and content in inset grouped lists on a quiet grey background. It reads as part of macOS rather than a SaaS product: system type at 13 px, compact rows, hairline separators inset after the dot, and the familiar accent-filled selection, here in the brand green. No pills or tints in lists; metadata is plain grey text at the row end.',
+  list:['Type: system font only, 13 px body, bold 15 px window title; sizes follow macOS.','Surfaces: grey window background, white inset groups with a soft edge; toolbar with a hairline.','Selection: the macOS source-list fill in green with white text; selected rows get a light green wash.','Icons: green in the sidebar like Mail or Notes, grey in toolbars, borderless toolbar buttons.','Calendar: white grid, today as a filled green date, blocks with a 3 px edge and a faint lift.']}}
+
+/* ---------- Wiring ---------- */
+function render(){
+  const d=document.documentElement.dataset.dir
+  document.getElementById('dname').textContent=COPY[d].name
+  document.getElementById('dwhy').textContent=COPY[d].why
+  document.getElementById('dlist').innerHTML=COPY[d].list.map(x=>`<li>${x}</li>`).join('')
+  document.getElementById('s-home').innerHTML=home()
+  document.getElementById('s-cal').innerHTML=calScreen(false)
+  document.getElementById('s-cal720').innerHTML=calScreen(true)
+  document.getElementById('s-tasks').innerHTML=tasksScreen()
+  document.getElementById('s-plan').innerHTML=planScreen()
+  document.getElementById('s-dlg').innerHTML=dlgScreen()
+  document.getElementById('legend').innerHTML=[
+   ['var(--block);box-shadow:inset 2px 0 0 '+AREA.thesis,'Work block: neutral, area edge'],
+   [`color-mix(in srgb,${CALC.Courses} 15%,var(--bg));border:1px solid color-mix(in srgb,${CALC.Courses} 28%,transparent)`,'Event: its calendar colour'],
+   ['var(--accent-soft);border:1.5px dashed var(--accent)','Proposal: dashed green edge'],
+   ['var(--block);box-shadow:inset 2px 0 0 '+AREA.study,'Logged: ✓ and its time'],
+   ['transparent;border:1px solid var(--grid)','Open hours: nothing drawn']].map(([s,l])=>`<span><i class="sw" style="background:${s}"></i>${l}</span>`).join('')
+}
+let themePref='system'
+const mq=matchMedia('(prefers-color-scheme: dark)')
+function applyTheme(){document.documentElement.dataset.theme=themePref==='system'?(mq.matches?'dark':'light'):themePref
+  document.querySelectorAll('#themes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===themePref))}
+function setDir(d){document.documentElement.dataset.dir=d;document.querySelectorAll('#dirs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===d));render()}
+function syncHash(){location.replace('#'+document.documentElement.dataset.dir+(themePref==='system'?'':'-'+themePref))}
+document.getElementById('dirs').onclick=e=>{const b=e.target.closest('button');if(b){setDir(b.dataset.d);syncHash()}}
+document.getElementById('themes').onclick=e=>{const b=e.target.closest('button');if(b){themePref=b.dataset.t;applyTheme();syncHash()}}
+mq.addEventListener('change',applyTheme)
+const h=location.hash.slice(1).split('-')
+if(h.includes('dark'))themePref='dark';else if(h.includes('light'))themePref='light'
+applyTheme();setDir(h.includes('b')?'b':'a')
+</script>
+</body>
+</html>
