@@ -16,6 +16,7 @@ import { Tasks } from '@/views/Tasks'
 import { InboxView } from '@/views/Inbox'
 import { Docs } from '@/views/Docs'
 import { Review } from '@/views/Review'
+import { Dashboards } from '@/views/Dashboards'
 import { Settings } from '@/views/Settings'
 import { checklistSteps, useOpenSettings } from '@/components/SetupPanel'
 import { Setup } from '@/components/Setup'
@@ -284,6 +285,7 @@ export function App() {
         {view === 'inbox' && <InboxView />}
         {view === 'docs' && <Docs />}
         {view === 'review' && <Review />}
+        {view === 'dashboards' && <Dashboards />}
         {view === 'settings' && <Settings />}
       </main>
       <AssistantChat key={state.vault.vaultPath} open={chatOpen} close={closeChat} view={view} onBundles={setChatBundles} />

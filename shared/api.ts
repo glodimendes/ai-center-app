@@ -259,6 +259,8 @@ export interface Api {
   /** Removes a date rule (e.g. from a wish) from a week. */
   removeWeekRule(week: string, ruleId: string): Promise<void>
   // docs
+  /** The project dashboard specs in the vault. Read-only. */
+  dashboards(): Promise<import('./dashboard').DashboardList>
   listDocs(): Promise<DocInfo[]>
   readDoc(path: string): Promise<DocContent>
   writeDoc(path: string, content: string, baseHash: string): Promise<DocContent>
@@ -295,7 +297,7 @@ export const API_METHODS: Record<ApiMethod, true> = {
   completeTask: true, skipOccurrence: true, addInbox: true, inboxToTask: true, removeInbox: true, replan: true, planOption: true,
   applyPlanOption: true, pin: true, unpin: true, logBlock: true, unlog: true, timerStart: true, timerStop: true, timerCancel: true, recordTime: true, planWrapUp: true, applyWrapUp: true, openHomeLayout: true, getBrief: true,   setCalendarVisible: true, setCalendarBusy: true, setEventAvailability: true, createEvent: true, acceptBlocks: true, editEvent: true, deleteEvent: true,
   addTaskToBlock: true, removeTaskFromBlock: true, removeBlock: true, postponeBlock: true, restoreBlock: true, releaseHold: true,
-  listDocs: true, readDoc: true, writeDoc: true, savePreferences: true, saveSettings: true, chooseVault: true, revealVault: true,
+  dashboards: true, listDocs: true, readDoc: true, writeDoc: true, savePreferences: true, saveSettings: true, chooseVault: true, revealVault: true,
   connectCalendar: true, disconnectCalendar: true, refreshCalendar: true, viewRange: true, syncPreview: true, syncApply: true, closeCapture: true,
   contextUpdate: true, contextCancel: true, contextKeep: true, contextUndo: true,
   setDayPick: true, setWeekGrid: true, setWeekNotes: true, archiveDone: true, suggestEstimates: true, applyEstimates: true, acknowledgeTasks: true, planWish: true, applyWish: true, removeWeekRule: true

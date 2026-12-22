@@ -24,6 +24,13 @@ export type DashboardRead =
   | { status: 'invalid'; reason: string }
   | { status: 'ok'; spec: DashboardSpec }
 
+/** Every spec file in the vault, with when it was read (ISO, UTC) and when the task list last changed. */
+export interface DashboardList {
+  readAt: string
+  tasksChangedAt?: string
+  projects: { id: string; read: DashboardRead }[]
+}
+
 /** A file name without the extension: no separators, and it can't start with a dot. */
 export const isProjectId = (id: string) => /^[\p{L}\p{N}][\p{L}\p{M}\p{N} _.-]{0,63}$/u.test(id)
 

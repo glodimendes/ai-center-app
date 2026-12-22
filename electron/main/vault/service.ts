@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { watch, type FSWatcher } from 'chokidar'
 import type { ResultItem } from '@shared/feed'
@@ -7,9 +7,10 @@ import type { BriefData, DocContent, DocInfo, LogEntry, Pin, Preferences, TaskPa
 import { withRating, type Rating } from '@shared/ratings'
 import { isoDate, isoWeek, parseDate } from '@shared/time'
 import { readDashboard } from './dashboard'
+import type { DashboardList } from '@shared/dashboard'
 import { parseInbox, parseTasks } from './parser'
 import { addInboxItem, addSubtask, deleteTask, indentTask, insertTask, patchTask, removeInboxItem, reorderTask, stampLastUpdated, takeDone } from './edits'
-import { AGENT_OUTPUT_DIR, CONTEXT_DIR, DECISIONS_DIR, INBOX_FILE, PREFERENCES_FILE, PROJECTS_DIR, PROMPTS_DIR, TASKS_DIR, TODOS_FILE, WEEKLY_DIR, WORKFLOWS_DIR, archiveFile, briefFile, weeklyFile } from '@shared/paths'
+import { AGENT_OUTPUT_DIR, CONTEXT_DIR, DASHBOARDS_DIR, DECISIONS_DIR, INBOX_FILE, PREFERENCES_FILE, PROJECTS_DIR, PROMPTS_DIR, TASKS_DIR, TODOS_FILE, WEEKLY_DIR, WORKFLOWS_DIR, archiveFile, briefFile, weeklyFile } from '@shared/paths'
 import { DEFAULT_PREFERENCES, parsePreferences, serializePreferences } from './preferences'
 import { parseResult, patchResult, serializeResult } from './results'
 import { hasNaiveTimes, parseWeekly, serializeWeekly } from './weekly'
@@ -61,6 +62,17 @@ export class VaultService {
 
   dashboard(project: string) {
     return readDashboard(this.root, project, this.preferences.categories.map((c) => c.key))
+  }
+
+  dashboards(): DashboardList {
+    const dir = this.abs(DASHBOARDS_DIR)
+    const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.yaml') && !f.startsWith('.')).sort() : []
+    const todos = this.abs(TODOS_FILE)
+    return {
+      readAt: new Date().toISOString(),
+      tasksChangedAt: existsSync(todos) ? statSync(todos).mtime.toISOString() : undefined,
+      projects: files.map((f) => f.slice(0, -'.yaml'.length)).map((id) => ({ id, read: this.dashboard(id) }))
+    }
   }
 
   private write(rel: string, text: string, message: string) {

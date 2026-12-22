@@ -1083,6 +1083,10 @@ export class Controller implements Api {
   }
 
   // --- docs ----------------------------------------------------------------
+  async dashboards() {
+    return this.vault.dashboards()
+  }
+
   async listDocs() {
     return this.vault.listDocs()
   }

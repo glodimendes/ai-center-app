@@ -4,7 +4,7 @@ import { setTrips } from '@shared/zones'
 import { api } from '@/lib/api'
 import { MODES, type CalMode } from '@/lib/calendar'
 
-export type View = 'brief' | 'calendar' | 'tasks' | 'alerts' | 'inbox' | 'docs' | 'review' | 'settings'
+export type View = 'brief' | 'calendar' | 'tasks' | 'alerts' | 'inbox' | 'docs' | 'review' | 'dashboards' | 'settings'
 
 const MODE_KEY = 'calendar-mode'
 function savedMode(): CalMode {
