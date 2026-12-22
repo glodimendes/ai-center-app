@@ -8,16 +8,15 @@ import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
 import { areaHues, areaVars } from './areaColor'
 import { calendarColor, categoryOf, plainTitle } from './util'
-import { eventLock } from './eventLock'
+import { eventDrag, eventKey, eventLock } from './eventLock'
 
-export { eventLock }
+export { eventKey, eventLock }
 
 /** Block kinds a task can be dropped into (not breaks, training or plain calendar events). */
 export const ACCEPTS_TASKS = new Set<Block['kind']>(['container', 'proposed', 'topup', 'pinned'])
 /** Kinds the user can remove from the plan (Remove block / Delete key). */
 export const REMOVABLE = new Set<Block['kind']>(['container', 'proposed', 'topup', 'pinned'])
 
-export const eventKey =(e: CalEvent) => `ev:${e.calendarId}:${e.id}`
 
 /** Effective busy/free for the planner: per-event override, else the calendar's own flag or a "free" (ignored) calendar. Mirrors scheduler/plan.ts. */
 export function eventAvailability(state: AppState, e: CalEvent): { value: 'busy' | 'free'; overridden: boolean } {
@@ -63,9 +62,7 @@ export function gridItems(state: AppState, days: string[]): { items: GridItem[];
     }
     if (!inDays(e.start, e.end)) continue
     const free = eventAvailability(state, e).value === 'free'
-    const lock = eventLock(state, e) ?? undefined
-    // Draggable only by hand (TimeGrid onMove → editEvent); nothing else moves the user's events.
-    items.push({ id: eventKey(e), start: e.start, end: e.end, title: e.title, subtitle: free ? `${e.calendarName} · free` : e.calendarName, color, calendarEvent: true, look: free ? 'dashed' : 'outline', dim: free, draggable: !lock, lock })
+    items.push({ id: eventKey(e), start: e.start, end: e.end, title: e.title, subtitle: free ? `${e.calendarName} · free` : e.calendarName, color, calendarEvent: true, look: free ? 'dashed' : 'outline', dim: free, ...eventDrag(state, e) })
   }
 
   for (const b of state.plan.blocks) {

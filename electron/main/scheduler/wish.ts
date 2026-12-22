@@ -102,6 +102,16 @@ export function sanitizeWish(raw: unknown, prefs: Preferences, now: Date, headin
   }
 }
 
+/**
+ * A request about one day changes that day only: other dates are dropped. In auto planning a strategy is too,
+ * since it would re-arrange every day; in manual planning it only shapes the proposed blocks.
+ */
+export function keepToDay(wish: Wish, manual: boolean): Wish {
+  if (!wish.day) return wish
+  const on = <T extends { date: string }>(list: T[]) => list.filter((x) => x.date === wish.day)
+  return { ...wish, limits: on(wish.limits), hours: on(wish.hours), focus: on(wish.focus), strategy: manual ? wish.strategy : undefined }
+}
+
 /** A heading as written in the todo list ("ETH › Thesis"), matched on the whole path or its last part, any case. */
 function matchHeading(name: string, headings: string[]): string | null {
   const n = name.trim().toLowerCase()

@@ -2,11 +2,41 @@ import { describe, expect, it, vi } from 'vitest'
 import type { AppState } from '@shared/api'
 import type { CalEvent, Preferences } from '@shared/types'
 import { clockNow } from '@shared/zones'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Block } from '@shared/types'
+import { addDays, isoDate, localISO } from '@shared/time'
+import { GoogleCalendar } from '../electron/main/calendar/google'
+import { planningDay } from '../electron/main/scheduler/cadence'
 import { serve } from '../electron/main/executor/lanes'
-import { namedDay, sanitizeWish } from '../electron/main/scheduler/wish'
-import { eventLock } from '../src/lib/eventLock'
+import type { GmailAuth } from '../electron/main/mail/gmail-auth'
+import { keepToDay, namedDay, sanitizeWish } from '../electron/main/scheduler/wish'
+import { VaultService } from '../electron/main/vault/service'
+import { createStarterVault } from '../electron/main/vault/starter'
+import { eventDrag, eventKey, eventLock } from '../src/lib/eventLock'
+import { dragItem, refuseDrag } from '../src/lib/gridDrag'
 
 vi.mock('electron', () => ({ app: { getPath: () => '/nonexistent', isPackaged: false, getAppPath: () => '.' }, BrowserWindow: {}, dialog: {}, nativeTheme: {}, shell: {}, Notification: {}, safeStorage: {} }))
+
+/** Google's calendar API, as far as hand edits use it: one writable and one read-only calendar. */
+const remoteGoogle = vi.hoisted(() => {
+  const events: { id: string; calendarId: string; summary?: string; start: any; end: any }[] = []
+  const api = {
+    calendarList: { list: async () => ({ data: { items: [{ id: 'a', summary: 'Home', accessRole: 'owner', selected: true }, { id: 'h', summary: 'Holidays', accessRole: 'reader', selected: true }] } }) },
+    events: {
+      list: async ({ calendarId }: any) => ({ data: { items: events.filter((e) => e.calendarId === calendarId) } }),
+      get: async () => ({ data: {} }),
+      insert: async ({ calendarId, requestBody }: any) => (events.push({ ...requestBody, id: 'made', calendarId }), { data: { id: 'made' } }),
+      patch: async ({ eventId, requestBody }: any) => void Object.assign(events.find((e) => e.id === eventId)!, requestBody)
+    }
+  }
+  return { events, api }
+})
+/** The model's answer to a plan request. */
+const answer = vi.hoisted(() => ({ wish: {} as unknown }))
+vi.mock('../electron/main/context/ask', async (original) => ({ ...(await original<object>()), askJson: async () => answer.wish }))
+vi.mock('googleapis', () => ({ google: { auth: { OAuth2: class { setCredentials() {} } }, calendar: () => remoteGoogle.api } }))
 
 function gate() {
   let open!: () => void
@@ -85,7 +115,7 @@ async function setup() {
   Object.assign(c, {
     settings: { calendarProvider: 'google' }, google, events: [...remote], calendar: { provider: 'google', connected: true, configured: true, calendars },
     vault: { preferences: { protectedCalendars: [], horizonDays: 14 } }, writeQueue: Promise.resolve(), writing: 0, writes: 0, refreshSeq: 0, appliedFull: 0,
-    context: {}, synced: {}, dismissed: [], viewed: null, calendarGeneration: 0, clock: clockNow(), push: () => {}
+    context: {}, synced: {}, dismissed: [], viewed: null, calendarGeneration: 0, clock: clockNow(), push: () => {}, unconfirmed: new Map()
   })
   return { c, writes, ids: () => c.events.map((e: CalEvent) => e.id).sort(), holdReads: (p: Promise<void> | undefined) => (hold = p) }
 }
@@ -125,6 +155,74 @@ describe('hand edits show at once', () => {
   })
 })
 
+describe('overlapping edits of one event', () => {
+  const at = (c: any) => c.events.map((e: CalEvent) => `${e.id} ${e.start.slice(11, 16)}`).sort()
+  const move = (c: any, hour: number) => c.editEvent('a', 'old', { start: `2030-01-01T${hour}:00:00`, end: `2030-01-01T${hour + 1}:00:00` })
+
+  it.each([
+    ['both fail', [false, false], '10:00'],
+    ['the first fails', [false, true], '16:00'],
+    ['the second fails', [true, false], '14:00']
+  ])('leave one copy when %s', async (_name, ok, hour) => {
+    const { c, writes, holdReads } = await setup()
+    // No read comes back to tidy up: the screen has to be right from the edits alone.
+    holdReads(new Promise(() => {}))
+    const moves = [move(c, 14), move(c, 16)].map((m) => m.catch(() => 'failed'))
+    expect(at(c)).toEqual(['old 16:00'])
+    for (const [i, good] of ok.entries()) {
+      await tick()
+      writes[i][good ? 'open' : 'fail']()
+      await moves[i]
+    }
+    expect(at(c)).toEqual([`old ${hour}`])
+  })
+})
+
+describe('a new event under the hand', () => {
+  /** The grid's own gesture handlers, fed by a stand-in for the window. */
+  function pointer() {
+    const on: Record<string, (e: any) => void> = {}
+    const target = { addEventListener: (t: string, fn: (e: any) => void) => void (on[t] = fn), removeEventListener: (t: string) => void delete on[t] }
+    const at = (clientX: number, clientY: number) => ({ button: 0, clientX, clientY })
+    return { target, down: at(100, 100), drag: (dy: number) => (on.pointermove?.(at(100, 100 + dy)), on.pointerup?.(at(100, 100 + dy))) }
+  }
+  const gestures = { resize: false, hourPx: 48, snap: 15, colWidth: 120, preview: () => {}, select: () => {} }
+
+  it('is created, drawn draggable, dragged and updated in a writable Google calendar; a read-only one says why', async () => {
+    const day = isoDate(addDays(new Date(), 1))
+    remoteGoogle.events.length = 0
+    remoteGoogle.events.push({ id: 'holiday', calendarId: 'h', summary: 'Holiday', start: { dateTime: `${day}T08:00:00` }, end: { dateTime: `${day}T09:00:00` } })
+    const { c } = await setup()
+    const google = new GoogleCalendar({ configured: true, connected: true, account: 'x', accessToken: async () => 't' } as unknown as GmailAuth)
+    Object.assign(c, { google, events: [], calendar: { provider: 'google', connected: true, configured: true, calendars: await google.calendars() }, pullRemote: async () => false })
+    await c.refreshCalendar()
+    await c.createEvent({ calendarId: 'a', title: 'Call', start: `${day}T10:00:00`, end: `${day}T11:00:00` })
+    const state = () => ({ vault: { preferences: c.vault.preferences }, calendar: c.calendar }) as unknown as AppState
+    const drawn = (id: string) => {
+      const e: CalEvent = c.events.find((x: CalEvent) => x.id === id)
+      return { e, item: { id: eventKey(e), start: e.start, end: e.end, ...eventDrag(state(), e) } }
+    }
+
+    const made = drawn('made')
+    expect(made.item).toMatchObject({ draggable: true, lock: undefined })
+    const hand = pointer()
+    let written: Promise<unknown> | undefined
+    dragItem(hand.target, hand.down, made.item, { ...gestures, move: (_id, start, end) => (written = c.editEvent(made.e.calendarId, made.e.id, { start, end })) })
+    hand.drag(96)
+    await written
+    expect(remoteGoogle.events.find((e) => e.id === 'made')!.start.dateTime).toContain(`${day}T`)
+    expect(drawn('made').e.start).toBe(localISO(new Date(`${day}T12:00:00`)))
+
+    const locked = drawn('holiday')
+    expect(locked.item.draggable).toBe(false)
+    const said: string[] = []
+    const other = pointer()
+    refuseDrag(other.target, other.down, locked.item.lock!, (reason) => said.push(reason))
+    other.drag(96)
+    expect(said).toEqual(['Holidays is read-only.'])
+  })
+})
+
 describe('event lock', () => {
   it('leaves an event the user just made draggable and names the reason otherwise', () => {
     const state = (protectedCalendars: string[], writable: boolean) => ({ vault: { preferences: { protectedCalendars } }, calendar: { calendars: [{ id: 'a', writable }] } }) as unknown as AppState
@@ -158,5 +256,65 @@ describe('a day named in a plan request', () => {
     const prefs = { categories: [] } as unknown as Preferences
     expect(sanitizeWish({ day: '2026-12-23' }, prefs, now).day).toBe('2026-12-23')
     expect(sanitizeWish({ day: '2027-03-01' }, prefs, now).day).toBeUndefined()
+  })
+})
+
+describe('accepting a request about one day', () => {
+  const day = isoDate(addDays(new Date(), 2))
+  const other = isoDate(addDays(new Date(), 4))
+  const raw = {
+    summary: 'x', day, strategy: 'light',
+    limits: [{ date: day, areas: [], maxMinutes: 60 }, { date: other, areas: [], maxMinutes: 0 }],
+    hours: [{ date: other, area: 'other', hours: 0 }],
+    focus: [{ date: other, from: '09:00', to: '10:00', heading: 'x' }]
+  }
+  const block = (date: string): Block => ({ id: `proposed:${date}`, kind: 'proposed', category: 'work', title: 'Work', start: `${date}T10:00:00`, end: `${date}T11:00:00`, calendarName: 'Home', chunks: [] })
+
+  it('keeps only that day’s changes', () => {
+    const prefs = { categories: [{ key: 'other' }] } as unknown as Preferences
+    const wish = sanitizeWish(raw, prefs, new Date(), ['x'])
+    expect(keepToDay(wish, false)).toMatchObject({ limits: [{ date: day }], hours: [], focus: [], strategy: undefined })
+    expect(keepToDay(wish, true).strategy).toBe('light')
+  })
+
+  it.each(['manual', 'auto'] as const)('leaves other days alone in %s planning', async (planning) => {
+    const { Controller } = await import('../electron/main/controller')
+    const root = mkdtempSync(join(tmpdir(), 'wish-day-'))
+    createStarterVault(join(root, 'vault'))
+    const vault = new VaultService(join(root, 'vault'), () => false, () => {})
+    const c = Object.create(Controller.prototype)
+    const before = [block(day), block(other)]
+    Object.assign(c, {
+      settings: { calendarProvider: 'google', planning }, google: { connected: false }, vault, events: [], unconfirmed: new Map(), writeQueue: Promise.resolve(), writing: 0, writes: 0,
+      variant: { key: 'balanced' }, lastPlan: { blocks: before, warnings: [], taskFinish: {} }, synced: {}, dismissed: [], otherProviderBlocks: new Set(), push: () => {},
+      lastPrefsHash: JSON.stringify(vault.state().preferences), lastFullDay: planningDay(new Date()), clock: clockNow(), lastCacheText: '', planCacheFile: () => join(root, 'plan.json'), planningDay: () => planningDay(new Date())
+    })
+    try {
+      // The preview proposes for the named day and shows every other day as it is.
+      answer.wish = raw
+      const preview = await c.planWish(`plan ${day}`)
+      expect(preview.wish).toMatchObject({ day, limits: [{ date: day }], hours: [], focus: [] })
+      expect(preview.option.plan.blocks.filter((b: Block) => !b.start.startsWith(day))).toEqual([block(other)])
+
+      await c.applyWish(raw, [block(day), block(other)].map((b) => ({ ...b, id: `new:${b.id}`, start: b.start.replace('T10', 'T14'), end: b.end.replace('T11', 'T15') })))
+      const weeks = Object.values(vault.state().weeks)
+      expect(weeks.flatMap((w) => w.overrides?.dayRules ?? []).flatMap((r) => r.dates ?? [])).toEqual([day])
+      expect(weeks.some((w) => w.overrides?.grid)).toBe(false)
+      expect(weeks.flatMap((w) => w.pins.map((p) => p.start.slice(0, 10)))).toEqual(planning === 'manual' ? [day] : [])
+      // Auto: no full re-plan, and only the named day's blocks are placed anew.
+      expect(c.forceFull).toBeFalsy()
+      expect(c.variant.key).toBe('balanced')
+      if (planning === 'auto') {
+        expect(c.lastPlan.blocks).toEqual([block(other)])
+        // Enough open work that no block goes empty: the other day's block is filled where it stands.
+        const now = vault.state()
+        const next = c.computePlan({ ...now, tasks: now.tasks.map((t) => ({ ...t, estimateMin: 6000 })) })
+        expect(next.mode).toBe('incremental')
+        expect(next.blocks.filter((b: Block) => b.start.startsWith(other)).map((b: Block) => `${b.id} ${b.start} ${b.end}`)).toContain(`${block(other).id} ${other}T10:00:00 ${other}T11:00:00`)
+      }
+    } finally {
+      await vault.close()
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 })

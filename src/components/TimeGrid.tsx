@@ -1,12 +1,13 @@
 import type { AreaHue } from '@shared/areaHue'
 import { areaVars, calendarVars } from '@/lib/areaColor'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { addDays, fmtHM, localISO, minutesOfDay, parseDate } from '@shared/time'
+import { fmtHM, localISO, minutesOfDay, parseDate } from '@shared/time'
 import { aheadOf, cityOf, clockIn, currentZone, instantIn, sameZone, zoneColumns, zoneOn } from '@shared/zones'
 import type { Task } from '@shared/types'
 import { useStore } from '@/store/app'
 import { cx } from '@/lib/util'
 import { DueFlag } from './DueFlag'
+import { dragItem, refuseDrag } from '@/lib/gridDrag'
 
 export interface GridItem {
   id: string
@@ -155,51 +156,15 @@ export function TimeGrid({ days, items, allDay = [], flags, startHour = 0, endHo
     if (!item.draggable || !onMove || e.button !== 0) return
     e.preventDefault()
     e.stopPropagation()
-    const length = (new Date(item.end).getTime() - new Date(item.start).getTime()) / 60_000
-    // Resizing keeps at least one snap step.
-    const clampDy = (dy: number) => (resize ? Math.max(SNAP - length, dy) : dy)
-    const startY = e.clientY
-    const startX = e.clientX
-    const colW = cols.current!.getBoundingClientRect().width / days.length
-    let moved = false
-    const onMoveEv = (ev: PointerEvent) => {
-      const dy = clampDy(Math.round(((ev.clientY - startY) / HOUR_PX) * 60 / SNAP) * SNAP)
-      const dDay = resize ? 0 : Math.round((ev.clientX - startX) / colW)
-      if (Math.abs(ev.clientY - startY) > 3 || Math.abs(ev.clientX - startX) > 3) moved = true
-      setDrag({ id: item.id, dy, dDay, resize })
-    }
-    const onUp = (ev: PointerEvent) => {
-      window.removeEventListener('pointermove', onMoveEv)
-      window.removeEventListener('pointerup', onUp)
-      setDrag(null)
-      if (!moved) return onSelect?.(item.id)
-      const dy = clampDy(Math.round(((ev.clientY - startY) / HOUR_PX) * 60 / SNAP) * SNAP)
-      const dDay = resize ? 0 : Math.round((ev.clientX - startX) / colW)
-      if (!dy && !dDay) return
-      if (resize) return onMove(item.id, item.start, localISO(new Date(new Date(item.end).getTime() + dy * 60_000)))
-      const s = new Date(new Date(item.start).getTime() + dy * 60_000)
-      const e2 = new Date(new Date(item.end).getTime() + dy * 60_000)
-      onMove(item.id, localISO(addDaysKeep(s, dDay)), localISO(addDaysKeep(e2, dDay)))
-    }
-    window.addEventListener('pointermove', onMoveEv)
-    window.addEventListener('pointerup', onUp)
-  }
-
-  /** A drag on something locked says why instead of doing nothing. */
-  const refuseDrag = (e: React.PointerEvent, reason: string) => {
-    if (e.button !== 0) return
-    const { clientX, clientY } = e
-    const onMoveEv = (ev: PointerEvent) => {
-      if (Math.abs(ev.clientX - clientX) <= 3 && Math.abs(ev.clientY - clientY) <= 3) return
-      stop()
-      useStore.getState().toast(reason)
-    }
-    const stop = () => {
-      window.removeEventListener('pointermove', onMoveEv)
-      window.removeEventListener('pointerup', stop)
-    }
-    window.addEventListener('pointermove', onMoveEv)
-    window.addEventListener('pointerup', stop)
+    dragItem(window, e, item, {
+      resize,
+      hourPx: HOUR_PX,
+      snap: SNAP,
+      colWidth: cols.current!.getBoundingClientRect().width / days.length,
+      preview: setDrag,
+      select: (id) => onSelect?.(id),
+      move: onMove
+    })
   }
 
   /** Drag on an empty part of a day column: draws a new block (snapped to 15 min). A plain click only deselects. */
@@ -376,7 +341,7 @@ export function TimeGrid({ days, items, allDay = [], flags, startHour = 0, endHo
                           const taskId = e.dataTransfer.getData('application/x-task')
                           if (taskId) onDropTaskOnBlock!(taskId, p.id)
                         }}
-                        onPointerDown={(e) => (p.draggable ? startDrag(e, p) : p.lock && onMove ? refuseDrag(e, p.lock) : undefined)}
+                        onPointerDown={(e) => (p.draggable ? startDrag(e, p) : p.lock && onMove ? refuseDrag(window, e, p.lock, useStore.getState().toast) : undefined)}
                         title={p.lock}
                         onClick={() => !p.draggable && onSelect?.(p.id)}
                         className={cx(
@@ -431,10 +396,4 @@ export function TimeGrid({ days, items, allDay = [], flags, startHour = 0, endHo
       </div>
     </div>
   )
-}
-
-function addDaysKeep(d: Date, n: number) {
-  const x = addDays(d, n)
-  x.setHours(d.getHours(), d.getMinutes())
-  return x
 }

@@ -110,7 +110,8 @@ export function PlanPanel({ scope, day, setScope, onPreview, onClose }: Props) {
           value={only ? 'named' : scope}
           onChange={(e) => {
             setScope(e.target.value as PlanScope)
-            if (proposal?.wish) setProposal({ ...proposal, wish: { ...proposal.wish, day: undefined } })
+            // A proposal for a named day holds that day only: widening it means asking again.
+            if (only) setProposal(null)
           }} className="h-7 rounded-md border border-line bg-bg text-[12px]" title="Which days get new blocks">
           {only && <option value="named">{parseDate(only).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</option>}
           <option value="day">This day</option>
