@@ -50,7 +50,14 @@ function readInside(vault: string, rel: string, max: number): string | Refused {
   }
 }
 
-/** Reads one project's spec and checks it against the user's areas. */
+/** The project's title and the todo headings that are its own: named like its note's file or its `# ` title. */
+function hubOf(vault: string, id: string): { title?: string; headings: string[] } {
+  const hub = readInside(vault, `${PROJECTS_DIR}/${id}.md`, MAX_HUB_BYTES)
+  const title = typeof hub === 'string' ? hub.replace(FRONT_RE, '').match(/^# +(.+?)\s*$/m)?.[1] : undefined
+  return { title, headings: [id, title ?? ''].map(slugOf).filter(Boolean) }
+}
+
+/** Reads one project's spec and checks it against the user's areas and the project's headings. */
 export function readDashboard(vault: string, project: string): DashboardRead {
   if (!isProjectId(project)) return { status: 'out_of_scope' }
   const text = readInside(vault, dashboardFile(project), MAX_DASHBOARD_BYTES)
@@ -66,7 +73,7 @@ export function readDashboard(vault: string, project: string): DashboardRead {
     return { status: 'invalid', reason: "Your areas can't be read from the preferences file." }
   }
   try {
-    return checkDashboard(load(front[1] ?? ''), areas)
+    return checkDashboard(load(front[1] ?? ''), areas, hubOf(vault, project).headings)
   } catch {
     return { status: 'invalid', reason: 'Not valid YAML.' }
   }
@@ -90,15 +97,14 @@ function projectIds(vault: string): string[] {
 /** Every project's dashboard, without its results. */
 export function readProjects(vault: string): Omit<ProjectDashboard, 'results'>[] {
   return projectIds(vault).map((id) => {
-    const hub = readInside(vault, `${PROJECTS_DIR}/${id}.md`, MAX_HUB_BYTES)
-    const title = typeof hub === 'string' ? hub.replace(FRONT_RE, '').match(/^# +(.+?)\s*$/m)?.[1] : undefined
+    const { title, headings } = hubOf(vault, id)
     const read = readDashboard(vault, id)
     const spec = read.status === 'ok' ? read.spec : undefined
     const problem = read.status === 'invalid' ? read.reason : read.status === 'out_of_scope' ? 'The file leads outside the vault. Nothing was read.' : undefined
     return {
       id,
       label: spec?.project ?? title ?? id,
-      headings: (spec?.project ? [spec.project] : [id, title ?? '']).map(slugOf).filter(Boolean),
+      headings: spec?.project ? [slugOf(spec.project)] : headings,
       area: spec?.area,
       widgets: spec?.widgets ?? DEFAULT_WIDGETS,
       ...(problem ? { problem } : {})

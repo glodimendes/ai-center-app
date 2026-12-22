@@ -12,7 +12,7 @@ const KEYS = ['version', 'project', 'area', 'widgets']
 
 export interface DashboardSpec {
   version: 1
-  /** Shown as written, and the todo heading to look under. */
+  /** The note's file name or title: shown as written, and the only one of those headings to look under. */
   project?: string
   /** A key of one of the user's areas. */
   area?: string
@@ -53,15 +53,16 @@ export const isProjectId = (id: string) => /^[^./\\\p{Cc}][^/\\\p{Cc}]{0,99}$/u.
 /** How headings and project names are compared: case, Markdown marks and punctuation don't count. */
 export const slugOf = (text: string) => text.normalize('NFC').toLowerCase().replace(/[*`]/g, '').replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-|-$/g, '')
 
-/** A result belongs to a project when its ref is the project id, or starts with it and ":" or "/", or its source is the id. */
-export function isProjectResult(result: { ref?: string; source: string }, id: string): boolean {
+/** A result belongs to a project when its ref is the project id, or starts with it and ":" or "/". The source doesn't count. */
+export function isProjectResult(result: { ref?: string }, id: string): boolean {
   const ref = result.ref?.toLowerCase()
   const want = id.toLowerCase()
-  return ref === want || !!ref?.startsWith(`${want}:`) || !!ref?.startsWith(`${want}/`) || slugOf(result.source) === slugOf(id)
+  return ref === want || !!ref?.startsWith(`${want}:`) || !!ref?.startsWith(`${want}/`)
 }
 
-/** Checks the parsed frontmatter. Anything unexpected refuses the whole spec rather than using part of it. */
-export function checkDashboard(data: unknown, areas: string[]): DashboardRead {
+/** Checks the parsed frontmatter. Anything unexpected refuses the whole spec rather than using part of it.
+ * `headings` are the project's own (from its note): the spec may pick one of them, never another project's. */
+export function checkDashboard(data: unknown, areas: string[], headings: string[]): DashboardRead {
   const invalid = (reason: string): DashboardRead => ({ status: 'invalid', reason })
   if (!data || typeof data !== 'object' || Array.isArray(data)) return invalid('Expected a list of settings.')
   const unknown = Object.keys(data).find((k) => !KEYS.includes(k))
@@ -69,6 +70,7 @@ export function checkDashboard(data: unknown, areas: string[]): DashboardRead {
   const { version, project, area, widgets } = data as Record<string, unknown>
   if (version !== 1) return invalid('version must be 1.')
   if (project !== undefined && (typeof project !== 'string' || !slugOf(project) || project.length > MAX_LABEL || /[\p{Cc}\u2028\u2029]/u.test(project))) return invalid(`project must be one line of at most ${MAX_LABEL} characters.`)
+  if (typeof project === 'string' && !headings.includes(slugOf(project))) return invalid("project must be the note's file name or its title.")
   if (area !== undefined && (typeof area !== 'string' || !areas.includes(area))) return invalid('area must be the key of one of your areas.')
   if (widgets !== undefined) {
     if (!Array.isArray(widgets) || !widgets.length || widgets.length > DASHBOARD_WIDGETS.length || !widgets.every((w) => DASHBOARD_WIDGETS.includes(w))) return invalid(`widgets must be a list from: ${DASHBOARD_WIDGETS.join(', ')}.`)

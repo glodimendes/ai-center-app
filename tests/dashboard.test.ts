@@ -55,6 +55,16 @@ describe('project dashboard specs', () => {
     expect(read().status).toBe('ok')
   })
 
+  it("keeps a spec inside its project's own headings", () => {
+    put(join(vault, 'projects/garden.md'), '# Sample Garden\n')
+    put(join(vault, 'projects/workshop.md'), '# Workshop\n')
+    put(join(vault, dashboardFile('garden')), '---\nversion: 1\nproject: Workshop\n---\n')
+    const garden = () => new VaultService(vault, () => false, () => {}).dashboards().projects[0]
+    expect(garden()).toMatchObject({ label: 'Sample Garden', headings: ['garden', 'sample-garden'], problem: "project must be the note's file name or its title." })
+    put(join(vault, dashboardFile('garden')), '---\nversion: 1\nproject: sample garden\n---\n')
+    expect(garden()).toMatchObject({ label: 'sample garden', headings: ['sample-garden'] })
+  })
+
   it('is absent without a file', () => {
     expect(read()).toEqual({ status: 'absent' })
   })

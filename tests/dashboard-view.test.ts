@@ -84,7 +84,7 @@ describe('project dashboard view', () => {
     expect(loggedMinutes(weeks as never, tasks, spec)).toBe(75)
   })
 
-  it('lists each project with its latest results, matched by ref or source', () => {
+  it('lists each project with its latest results, matched by ref alone', () => {
     put(`${PROJECTS_DIR}/sample.md`, '# Sample\n')
     const s = service()
     const add = (title: string, ref?: string, source = 'tool', status: 'new' | 'done' | 'dismissed' = 'new') =>
@@ -92,11 +92,12 @@ describe('project dashboard view', () => {
     add('a', 'sample')
     add('bb', 'Sample:note', 'tool', 'done')
     add('ccc', undefined, 'Sample')
+    add('ffffff', 'workshop:report', 'sample')
     add('dddd', 'sample', 'tool', 'dismissed')
     add('eeeee', 'sample-other')
     const list = s.dashboards()
-    expect(list.projects[0].results.map((r) => r.title)).toEqual(['ccc', 'bb', 'a'])
-    expect(isProjectResult({ source: 'tool', ref: 'sample/1' }, 'sample')).toBe(true)
+    expect(list.projects[0].results.map((r) => r.title)).toEqual(['bb', 'a'])
+    expect(isProjectResult({ ref: 'sample/1' }, 'sample')).toBe(true)
     expect(Date.parse(list.readAt)).not.toBeNaN()
     expect(Date.parse(list.tasksChangedAt!)).not.toBeNaN()
   })

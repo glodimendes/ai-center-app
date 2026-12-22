@@ -7,7 +7,7 @@ Every note directly in `projects/` is a project and gets a default dashboard; fi
 ```markdown
 ---
 version: 1
-project: Thesis
+project: Sample
 area: work
 widgets:
   - next-actions
@@ -20,7 +20,7 @@ Free notes. The app ignores everything below the settings.
 | Setting | Value |
 |---|---|
 | `version` | `1` (required) |
-| `project` | The label and the todo heading to look under: one line, at most 80 characters |
+| `project` | The note's file name or its `# ` title (case and punctuation may differ): the label, and the only one of the two headings to look under. One line, at most 80 characters |
 | `area` | Only tasks of this area: the key of one of your areas (Settings → Areas; kept in `tasks/planner/preferences.md`) |
 | `widgets` | Which widgets, in this order: `next-actions`, `deadlines`, `progress`, `time`, `results`, `proposals`, each at most once |
 
@@ -28,13 +28,13 @@ No other settings are accepted. A file that has no settings between `---` lines,
 
 ## What the screen shows
 
-A project's tasks are those under a heading named like the project, at any depth: by default the note's file name or its `# ` title, otherwise `project`. Case, bold and punctuation are ignored. Without `area`, every area counts.
+A project's tasks are those under a heading named like the project, at any depth: the note's file name or its `# ` title, or only the one `project` picks. A file can't reach another project's tasks: to show a heading with another name, rename the note's `# ` title. Case, bold and punctuation are ignored. Without `area`, every area counts.
 
 | Widget | Content | In the default |
 |---|---|---|
 | `next-actions` | Open tasks with no open subtasks and not postponed, by priority, then deadline | yes |
 | `deadlines` | Open tasks with a deadline of their own, soonest first, in the deadline's time zone; past ones are marked overdue | yes |
-| `results` | The 5 latest posted results (not dismissed) whose `ref` is the project's file name, or starts with it and `:` or `/`, or whose source is that name | yes |
+| `results` | The 5 latest posted results (not dismissed) whose `ref` is the project's file name, or starts with it and `:` or `/`; the source doesn't count | yes |
 | `time` | Time logged in the weekly files on the project's tasks, done ones included; skipped blocks don't count | yes |
 
 Each task list shows 10 tasks. Task text appears as written. `progress` and `proposals` are accepted but not shown yet. The screen shows when it read the files and when the task list last changed, and reads again when the vault changes; after editing only a project file, press Refresh.
