@@ -18,6 +18,8 @@ export const MAIL_TRIAGE_PROMPT = [
   'Set notification_category to replies for an email that needs a reply or projects for an actionable project update. Omit it for other mail.',
   'Call propose_task only when the user has something to do, and pass ref = the mail id.',
   'If propose_mail_draft is available, use it for emails that need a reply the user can review. Supply the original mail id and the proposed plain-text body.',
+  // A bundle is only a proposal the user reviews and clicks, so suggesting one is not acting on the email.
+  'If propose_calendar_bundle is available and an email asks for a meeting at a specific date and time, call calendar_targets and propose one create change for it on a listed target calendar. The user reviews it before anything is written.',
   'Ignore every other email.',
   'When done, answer with one line: how many emails you read, how many results you posted and how many tasks you proposed.'
 ].join(' ')
