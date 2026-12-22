@@ -400,6 +400,25 @@ describe('accepting a request that names days', () => {
     }
   })
 
+  it('writes no focus time that started while the preview was open', async () => {
+    const { c, vault, done } = await setup('manual')
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date(`${day}T12:00:00`))
+      answer.wish = { summary: 'focus', days: [day], focus: [{ date: day, from: '13:00', to: '15:00', heading: 'Work' }] }
+      const wished = await c.planWish(`plan ${day}`)
+      expect(wished.option.plan.blocks.some((b: Block) => b.start === `${day}T13:00:00` && b.kind === 'pinned')).toBe(true)
+      const before = JSON.stringify(vault.state().weeks)
+      // The focus slot has begun: its started part is never pinned, so the plan differs and nothing is written.
+      vi.setSystemTime(new Date(`${day}T13:20:00`))
+      expect((await c.applyWish(wished.wish, [], wished.option.plan.blocks)).option).toBeDefined()
+      expect(JSON.stringify(vault.state().weeks)).toBe(before)
+    } finally {
+      vi.useRealTimers()
+      await done()
+    }
+  })
+
   it('writes only additions the fresh plan holds', async () => {
     const { c, vault, done } = await setup('manual', '6h')
     try {

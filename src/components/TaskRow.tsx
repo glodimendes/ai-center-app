@@ -99,10 +99,11 @@ export function TaskRow({
       const { taskId, noteRename } = useStore.getState()
       const next = parseTokens(title.trim(), new Date()).title
       // Only tokens changed: the id stays, so there is nothing to follow.
-      if (taskId === task.id && next !== task.title) noteRename({ id: task.id, file: task.file, line: task.line, title: next })
-      // A rename that failed is not followed.
+      const record = taskId === task.id && next !== task.title ? { id: task.id, file: task.file, line: task.line, title: next } : null
+      if (record) noteRename(record)
+      // A rename that failed is not followed; a later rename's record stays.
       void act(api.patchTask(task.id, { title: title.trim() }).catch((err) => {
-        noteRename(null)
+        if (record && useStore.getState().renamed === record) noteRename(null)
         throw err
       }))
     } else setTitle(task.title)

@@ -558,7 +558,7 @@ export class Controller implements Api {
   /** What accepting a wish would give with these inputs. Saves nothing. */
   private previewWish(asked: Wish, v: VaultState, now: Date) {
     const { days } = asked
-    const pins = focusPins(asked, v.tasks, this.busySpans(v), 'preview')
+    const pins = focusPins(asked, v.tasks, this.busySpans(v), 'preview', now.getTime())
     const unchanged = !asked.limits.length && !asked.hours.length && !pins.length && !asked.strategy
     const weeks = weeksWithWish(v.weeks, asked, v.preferences, 'preview', pins)
     // As Accept would release it: the named days' held time, else all of it.
@@ -586,7 +586,7 @@ export class Controller implements Api {
     const add = this.manual ? blocks.filter((b) => !wish.days || wish.days.includes(b.start.slice(0, 10))) : []
     if (hasStarted(add, now.getTime()) || !fromPlan(add, fresh.option.plan.blocks, this.currentPlan().blocks) || reviewKey(fresh.option.plan.blocks, now.getTime()) !== reviewKey(reviewed, now.getTime())) return fresh
     const stamp = String(Date.now())
-    const pins = focusPins(wish, v.tasks, this.busySpans(v), stamp)
+    const pins = focusPins(wish, v.tasks, this.busySpans(v), stamp, now.getTime())
     const next = weeksWithWish(v.weeks, wish, v.preferences, stamp)
     const label = `wish: ${wish.summary || 'plan change'}`.slice(0, 80)
     this.mutate(() => {

@@ -155,9 +155,10 @@ function matchHeading(name: string, headings: string[]): string | null {
 
 /**
  * Focus time becomes pinned blocks in the free part of the span (around calendar events and existing
- * pins), holding only the heading's open tasks, most urgent first. `busy` is in epoch ms.
+ * pins), holding only the heading's open tasks, most urgent first. `busy` and `now` are in epoch ms. Time before
+ * `now` is never pinned, so a focus slot that starts while the preview is open changes the plan and Accept asks again.
  */
-export function focusPins(wish: Wish, tasks: Task[], busy: { s: number; e: number }[], stamp: string): Pin[] {
+export function focusPins(wish: Wish, tasks: Task[], busy: { s: number; e: number }[], stamp: string, now = -Infinity): Pin[] {
   const out: Pin[] = []
   const openIds = new Set(tasks.filter((t) => !t.done).map((t) => t.id))
   const rank = { urgent: 0, high: 1, medium: 2, low: 3 } as const
@@ -167,7 +168,8 @@ export function focusPins(wish: Wish, tasks: Task[], busy: { s: number; e: numbe
       .sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999') || rank[a.priority] - rank[b.priority])
     if (!under.length) return
     const day = parseDate(f.date)
-    let free = [{ s: atMinutes(day, toHM(f.from)).getTime(), e: atMinutes(day, toHM(f.to)).getTime() }]
+    const from = Math.max(atMinutes(day, toHM(f.from)).getTime(), Math.ceil(now / 300_000) * 300_000)
+    let free = [{ s: from, e: atMinutes(day, toHM(f.to)).getTime() }].filter((x) => x.e > x.s)
     for (const b of busy) free = free.flatMap((x) => (b.e <= x.s || b.s >= x.e ? [x] : [{ s: x.s, e: b.s }, { s: b.e, e: x.e }].filter((y) => y.e - y.s > 0)))
     free
       .filter((x) => x.e - x.s >= 30 * 60_000)
