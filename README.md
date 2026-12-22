@@ -82,10 +82,14 @@ A task line can carry optional details: `~2h` estimate, `due:2026-12-01` or `by 
 
 ## AI and safety
 
-- **The planner is not AI.** The app itself asks a model only when you press a button: "Suggest estimates", planning in your own words, the end-of-day wrap-up and "Update context" (⌘U). It uses the cheapest models of Claude Code or Codex.
+- **The planner is not AI.** The app uses models for the scheduled assistant and for features you start: "Suggest estimates", planning in your own words, the end-of-day wrap-up and "Update context" (⌘U). It uses the cheapest models of Claude Code or Codex.
 - **Nothing is changed behind your back.** Proposals and estimates are shown before anything is written; "Update context" edits are a diff you keep or undo.
 - **Outside tools are limited.** Their results, briefs and logged time appear at once (as files in the vault); a task they propose waits for your click, and no tool of theirs completes a task or writes a calendar.
-- **Calendar safety.** Planning, AI and outside tools only ever change events the app created (tagged), and only after you accept a preview. Your own events change only when you create, edit or delete them by hand. Calendars you mark as protected are never written.
+- **Calendar safety.** Planner sync only changes events the app created (tagged). Assistant chat can propose Google Calendar changes for review, and the executor applies them only after you accept the complete bundle. Calendars you mark as protected are never written.
+
+## Assistant chat
+
+Open chat from Home or press ⌘J on any screen. Ask about your plan, tasks, vault notes or Gmail. Chat loads Gmail only when it needs mail to answer and can still use the other sources if Gmail is unavailable. It can propose tasks, reply drafts and Google Calendar changes. You review each proposal in the app, and it takes effect only when you click the corresponding action.
 
 ## Outside AI tools
 

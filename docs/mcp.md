@@ -78,6 +78,12 @@ The app must be open. Slots that passed while it was closed or more than five mi
 
 The morning brief uses the normal brief file. The evening run drafts a summary from recorded work and the day's plan. Save wrap-up on Home posts the displayed summary to the feed.
 
+## Assistant chat
+
+Open chat from Home or press ⌘J on any screen. Chat can read the plan, calendar context, tasks and the same allowed vault content as the retrieval tools. It requests a read-only Gmail snapshot only when the question calls for mail. If Gmail is disconnected or the request fails, chat can answer from the available sources. Conversation history is kept for the current session.
+
+Chat can propose tasks, Gmail reply drafts and Google Calendar bundles. Task proposals show the title and any due date or priority separately. Review proposals in chat or on Home. A task is added only when you accept it, a reply is sent or saved to Gmail only when you click the corresponding action, and a calendar bundle is applied only when you accept the complete bundle.
+
 ## Gmail for the mail-triage agent
 
 The mail-triage agent can read Gmail through Google's own Gmail MCP server (`https://gmailmcp.googleapis.com/mcp/v1`). It is read-only by construction:

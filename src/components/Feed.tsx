@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { parseTokens } from '../../electron/main/vault/tokens'
 import { defaultSection, type Proposal, type ResultItem } from '@shared/feed'
 import { reportChatDecision } from '@/lib/assistantChat'
 import { api } from '@/lib/api'
@@ -15,8 +16,16 @@ export function ProposedTask({ proposal, result }: { proposal: Proposal; result?
   const openDoc = useStore((st) => st.openDoc)
   const section = defaultSection(sections, heading)
   const meta = [proposal.source, reviewTime(proposal.createdAt), proposal.source === 'Chat' && 'Nothing happens until you click'].filter(Boolean).join(' · ')
+  const { title, due, dueZone, priority } = parseTokens(text, new Date())
+  const chip = 'rounded bg-sunken px-1.5 py-0.5 text-xs font-normal text-muted'
   return (
-    <HomeRow kind="Task" title={inline(proposal.text, proposal.id)} meta={meta}>
+    <HomeRow kind="Task" title={
+      <span className="flex flex-wrap items-baseline gap-1.5">
+        <span>{inline(title || 'Proposed task', proposal.id)}</span>
+        {due && <span className={chip}>Due {due}{dueZone && ` (${dueZone})`}</span>}
+        {priority && <span className={`${chip} capitalize`}>{priority} priority</span>}
+      </span>
+    } meta={meta}>
       {result ? (
         <>
           <button className="text-accent underline" onClick={() => openDoc(result.path)}>{result.title}</button>

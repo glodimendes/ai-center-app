@@ -1,7 +1,7 @@
 import { chmodSync, mkdtempSync, statSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AgentHub } from '../electron/main/agents/hub'
 import { InitFailed, buildClaudeArgs, checkInit, runClaude } from '../electron/main/agents/runner'
 import { SessionStore } from '../electron/main/agents/sessions'
@@ -476,7 +476,12 @@ describe('round 2: the security core', () => {
     expect(h.recent([id]).map((run) => run.id)).toEqual(dailyRuns)
   })
 
-  it('keeps chat read and propose only and stores a repeated task proposal once', async () => {
+  it.each(['connected', 'failed', 'disconnected'] as const)('loads chat mail only on request (%s) and keeps task proposals available', async (mailbox) => {
+    const mailSource = vi.fn(() => {
+      if (mailbox === 'failed') return Promise.reject(new Error('private-token'))
+      if (mailbox === 'disconnected') return null
+      return Promise.resolve({ list: () => [], get: () => { throw new Error('none') } })
+    })
     const root = join(tmp(), 'vault')
     createStarterVault(root)
     const vault = new VaultService(root, () => false, () => {})
@@ -484,11 +489,11 @@ describe('round 2: the security core', () => {
     const dataDir = tmp()
     const feed = new FeedService({ dataDir, vault: () => vault, state: async () => { throw new Error('unused') }, idle: async () => {}, changed: () => {} })
     const h: AgentHub = hubWith({
-      dataDir, feed: feed.call, mailSource: () => null,
+      dataDir, feed: feed.call, mailSource,
       claudeBinary: async () => 'stub',
       launch: (spec) => {
         expect(spec.prompt).toContain('Prior question')
-        expect(spec.role.tools).toEqual(CHAT_ROLE.tools.filter((tool) => !tool.startsWith('mail_') && tool !== 'propose_mail_draft'))
+        expect(spec.role.tools).toEqual(CHAT_ROLE.tools.filter((tool) => tool !== 'propose_mail_draft'))
         const cfg = JSON.parse(readFileSync(spec.args[spec.args.indexOf('--mcp-config') + 1], 'utf8'))
         const token = cfg.mcpServers['ai-center'].args.find((arg: string) => arg.startsWith('AI_CENTER_SESSION=')).split('=')[1]
         spec.onArmed({ ok: true, tools: spec.role.tools.map(mcpToolName), plugins: [] })
@@ -496,6 +501,15 @@ describe('round 2: the security core', () => {
           for (const tool of ['complete_task', 'delegate_task', 'log_work', 'send_email', 'post_result', 'write_brief']) {
             await expect(h.dispatch(tool, {}, now, token)).rejects.toThrow('Not allowed')
           }
+          expect(mailSource).not.toHaveBeenCalled()
+          await expect(h.dispatch('mail_get', { id: 'missing' }, now, token)).rejects.toThrow('Call mail_list first.')
+          expect(mailSource).not.toHaveBeenCalled()
+          for (let i = 0; i < 2; i++) {
+            const list = h.dispatch('mail_list', {}, now, token)
+            if (mailbox === 'connected') await expect(list).resolves.toEqual([])
+            else await expect(list).rejects.toThrow(mailbox === 'failed' ? 'Gmail could not be reached' : 'No mailbox connected')
+          }
+          expect(mailSource).toHaveBeenCalledTimes(1)
           const task = { source: 'spoof', text: 'A task to review' }
           await h.dispatch('propose_task', task, now, token)
           await h.dispatch('propose_task', task, now, token)

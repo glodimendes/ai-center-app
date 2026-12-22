@@ -36,8 +36,7 @@ export interface HubDeps {
   notifyTriage?: (category: 'replies' | 'projects', path: string, now: Date) => void
   /** The outside-tool handler (the feed): post_result and propose_task go through it after URL stripping. */
   feed: Handle
-  /** Null when no mailbox is connected. */
-  /** The mailbox for a role: a made-up one, or a Gmail snapshot fetched at run start (then a promise). Null when none is connected. */
+  /** The mailbox for a role: a made-up one, or a Gmail snapshot (then a promise). Null when none is connected. */
   mailSource: (roleId: string) => MailSource | null | Promise<MailSource>
   /** What is missing before a run on this source may start (connection, the training checkbox), or null. */
   mailGate?: (roleId: string) => string | null
@@ -59,6 +58,7 @@ export class AgentHub {
   private assistantScopes = new Map<string, string>()
   private briefsWritten = new Set<string>()
   private mail = new Map<string, SessionMail>()
+  private chatMail = new Map<string, Promise<SessionMail>>()
   chatRun?: AgentRun
   private runs: AgentRun[] = []
   private active: { runId: string; cancel: () => void } | null = null
@@ -197,7 +197,20 @@ export class AgentHub {
       this.deps.changed()
       return result
     }
-    if (tool === 'mail_list') return this.mail.get(s.runId)!.list()
+    if (tool === 'mail_list') {
+      if (s.roleId === CHAT_ROLE.id) {
+        let pending = this.chatMail.get(s.runId)
+        if (!pending) {
+          pending = this.loadChatMail()
+          this.chatMail.set(s.runId, pending)
+        }
+        const mailbox = await pending
+        if (!this.sessions.alive(token)) throw new Error('This session is not open.')
+        if (scope && scope !== this.deps.assistantScope?.()) throw new Error('The vault changed during the run.')
+        this.mail.set(s.runId, mailbox)
+      }
+      return this.mail.get(s.runId)!.list()
+    }
     if (tool === 'propose_mail_draft') {
       const { id, body } = (args ?? {}) as { id?: unknown; body?: unknown }
       const mailbox = this.mail.get(s.runId)
@@ -214,7 +227,8 @@ export class AgentHub {
     if (tool === 'mail_get') {
       const id = String((args as { id?: unknown } | null)?.id ?? '')
       const call = s.calls.at(-1)
-      const mailbox = this.mail.get(s.runId)!
+      const mailbox = this.mail.get(s.runId)
+      if (!mailbox) throw new Error('Call mail_list first.')
       const mail = mailbox.get(id)
       if (call) call.detail = id.slice(0, 60)
       return mail
@@ -244,34 +258,48 @@ export class AgentHub {
     return result
   }
 
+  private async loadChatMail(): Promise<SessionMail> {
+    const gate = this.deps.mailGate?.(CHAT_ROLE.id)
+    if (gate) throw new Error(gate)
+    let source: MailSource | null
+    try {
+      source = await this.deps.mailSource(CHAT_ROLE.id)
+    } catch {
+      throw new Error(GMAIL_PREFETCH_NOTE)
+    }
+    if (!source) throw new Error('No mailbox connected.')
+    return new SessionMail(source)
+  }
+
   /** Starts a run in the background; the id returns at once and the state changes arrive through `changed`. */
   start(roleId: string, assistant?: { slot: AssistantSlot; scope: string }, chat?: string): string {
     let role = roleId === CHAT_ROLE.id && chat ? { ...CHAT_ROLE, prompt: CHAT_ROLE.prompt + '\n\n' + chat } : assistant ? assistantRole(assistant.slot) : roleId === RED_TEAM_ROLE_ID && this.deps.redTeam ? RED_TEAM_ROLE : getRole(roleId)
     if (!role) throw new Error('Unknown role.')
     if (this.active) throw new Error('A run is already going. Cancel it or wait.')
     if (!(this.deps.signedIn ?? (() => isSignedIn(this.claudeDir)))()) throw new Error('Sign in first: the agents use their own Claude login (Sign in to Claude for agents).')
-    const gate = role.mail ? this.deps.mailGate?.(role.id) : null
+    const eagerMail = role.mail && role.id !== CHAT_ROLE.id
+    const gate = eagerMail ? this.deps.mailGate?.(role.id) : null
     this.takeLock(role.id)
     let source: ReturnType<HubDeps['mailSource']> = null
     let mailNote = gate ?? undefined
     try {
-      source = role.mail && !gate ? this.deps.mailSource(role.id) : null
+      source = eagerMail && !gate ? this.deps.mailSource(role.id) : null
     } catch (err) {
-      if (!assistant && role.id !== CHAT_ROLE.id) {
+      if (!assistant) {
         this.dropLock(role.id)
         throw err
       }
       mailNote = GMAIL_PREFETCH_NOTE
     }
-    if (role.mail && !source) {
+    if (eagerMail && !source) {
       mailNote ??= 'No mailbox connected.'
-      if (!assistant && role.id !== CHAT_ROLE.id) {
+      if (!assistant) {
         this.dropLock(role.id)
         throw new Error(mailNote)
       }
       role = withoutMail(role)
     }
-    if (role.id === CHAT_ROLE.id && (!(source instanceof Promise) || !this.deps.proposeMailDraft)) {
+    if (role.id === CHAT_ROLE.id && !this.deps.proposeMailDraft) {
       role = { ...role, tools: role.tools.filter((tool) => tool !== 'propose_mail_draft') }
     }
     if (role.id !== CHAT_ROLE.id && source instanceof Promise && this.deps.proposeMailDraft) role = { ...role, tools: [...role.tools, 'propose_mail_draft'] }
@@ -325,7 +353,7 @@ export class AgentHub {
           this.mail.set(session.runId, new SessionMail(await pending))
         } catch {
           // Provider errors can contain credentials. Only show app-authored text.
-          if (!assistant && role.id !== CHAT_ROLE.id) throw new Error(GMAIL_PREFETCH_NOTE)
+          if (!assistant) throw new Error(GMAIL_PREFETCH_NOTE)
           run.note = GMAIL_PREFETCH_NOTE
           role = withoutMail(role)
           session.tools = [...role.tools]
@@ -390,6 +418,7 @@ export class AgentHub {
       this.sessions.close(session.token)
       this.dropLock(role.id)
       this.mail.delete(session.runId)
+      this.chatMail.delete(session.runId)
       this.assistantScopes.delete(run.id)
       this.briefsWritten.delete(run.id)
       this.active = null
