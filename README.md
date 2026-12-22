@@ -125,6 +125,7 @@ npm run dev          # hot reload against .dev-vault (never your real vault)
 npm test             # unit tests
 npm run typecheck
 npm run build:helper # compile the macOS Calendar helper
+npm run build:icon   # light Root tile → app icon (one ICNS, no automatic dark variant)
 npm run install-app  # build, package, sign, copy to /Applications
 ```
 
@@ -137,5 +138,3 @@ Issues and ideas are welcome. Before changing anything, read [CONTRIBUTING.md](C
 ## License
 
 [MIT](LICENSE). Contributions are accepted under the same license.
-
-`npm run build:icon` packages the light Root tile. The current single-ICNS build has no automatic dark icon variant.
