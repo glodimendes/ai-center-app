@@ -96,7 +96,7 @@ export function AgentPanel({ now, expanded, onToggle }: { now: Date; expanded: b
             {run.note && <p className="mt-2">Mail skipped: {run.note}</p>}
             {run.summary && <div className="mt-2 min-w-0"><Markdown text={run.summary} /></div>}
             {run.calls.length > 0 && <details className="mt-2">
-              <summary className="cursor-pointer">Tool calls ({run.calls.length})</summary>
+              <summary className="cursor-pointer">Tool calls ({run.calls.filter((call) => call.allowed).length} allowed, {run.calls.filter((call) => !call.allowed).length} refused)</summary>
               <ul className="mt-1 flex flex-col gap-0.5 rounded-md bg-sunken p-3 font-mono text-[11.5px]">
                 {run.calls.map((c, i) => (
                   <li key={i} className="flex items-start gap-1.5">

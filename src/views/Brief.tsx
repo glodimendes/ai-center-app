@@ -1,8 +1,9 @@
-import { dueDay, isOverdue } from '@shared/deadline'
-import { useEffect, useState } from 'react'
+import { homeFocus, homeEvents, homeReviewCount, HEADING, STARTS_POINT } from '@/lib/homeReview'
+import { isOverdue } from '@shared/deadline'
+import { useEffect, useRef, useState } from 'react'
 import { Bot, LayoutList } from 'lucide-react'
 import type { BriefData } from '@shared/types'
-import { addDays, isoDate } from '@shared/time'
+import { isoDate } from '@shared/time'
 import { isAppOnlyLog } from '@shared/record'
 import { sourceKey, briefSuggestions, focusKey } from '@shared/home'
 import { assistantSettings, hhmm } from '@shared/schedule'
@@ -27,7 +28,7 @@ import { useNow } from '@/components/Timer'
 const panel = 'rounded-xl border border-line bg-panel px-4 py-3 shadow-sm text-[13px]'
 const groupTitle = 'text-xs font-semibold text-muted uppercase tracking-wide'
 
-export function Brief() {
+export function Brief({ onReviewCount }: { onReviewCount: (count: number) => void }) {
   const s = useStore((st) => st.state)!
   const { openCalendar, selectBlock, openDoc, go } = useStore()
   const openSettings = useOpenSettings()
@@ -50,33 +51,10 @@ export function Brief() {
   const sections = (brief?.date === today ? brief.codex?.sections : null) ?? []
   const focusConfig = s.home.find((row) => row.kind === 'brief' && /priorit/i.test(row.match))
   const focus = sections.find((section) => section.title.toLowerCase().includes(focusConfig?.kind === 'brief' ? focusConfig.match : 'priorit'))
-  const priorities = (focus?.body.split('\n').filter((line) => line.trim() && STARTS_POINT(line) && !/^\s*-{3,}\s*$/.test(line)) ?? []).slice(0, 3)
-  const doneTitles = new Set(s.vault.tasks.filter((task) => task.done).map((task) => focusKey(task.title)))
-  const completed = priorities.filter((line) => /^\s*(?:\d+[.)]|[-*])?\s*\[[xX]\]/.test(line) || doneTitles.has(focusKey(line)))
-  const visiblePriorities = evening ? priorities.filter((line) => !completed.includes(line)) : priorities
-  const titlesIn = (line: string) => [focusKey(line), ...Array.from(line.matchAll(/["“]([^"”]+)["”]/g), (match) => focusKey(match[1]))]
-  const focusTitles = new Set(priorities.flatMap(titlesIn))
-  const cutoff = isoDate(addDays(now, -s.vault.preferences.staleOverdueDays))
-  const deadlines = s.vault.tasks.filter((task) => !task.done && task.due && !task.dueFromParent &&
-    (dueDay(task) === today || (dueDay(task) >= cutoff && isOverdue(task))))
-  const due = deadlines.filter((task) => !focusTitles.has(focusKey(task.title)))
-  const focusDeadlines = new Map(priorities.flatMap((line) => {
-    const matched = deadlines.filter((task) => titlesIn(line).includes(focusKey(task.title)))
-    return matched.length ? [[focusKey(line), matched.some((task) => isOverdue(task)) ? 'Overdue' : 'Due today'] as const] : []
-  }))
-
+  const { priorities, completed, visiblePriorities, due, focusDeadlines } = homeFocus(s, now, focus?.body)
   const toLog = evening ? s.plan.blocks.filter((block) => block.start.slice(0, 10) === today &&
     block.kind !== 'break' && !isAppOnlyLog(block.id) && new Date(block.end) <= now && !logFor(s, block)) : []
-  const showNow = s.home.some((row) => row.kind === 'now')
-  const { next } = homeSlots(s, now)
-  const backing = new Set(s.plan.blocks.flatMap((block) => block.eventId ? [block.eventId] : []))
-  const hidden = new Set([...(s.settings.hiddenCalendars ?? []), ...s.vault.preferences.ignoreCalendars])
-  const events = s.events.filter((event) => !event.plannerBlockId && !backing.has(event.id) && !hidden.has(event.calendarName) &&
-    (event.start.slice(0, 10) === today || (event.start.slice(0, 10) < today && new Date(event.end) > now)))
-    .sort((a, b) => a.start.localeCompare(b.start))
-  const earlier = events.filter((event) => new Date(event.end) <= now)
-  const upcoming = events.filter((event) => new Date(event.end) > now &&
-    (!showNow || event.id !== next?.eventId || event.start !== next.start)).slice(0, 3)
+  const { showNow, events, earlier, upcoming } = homeEvents(s, now, homeSlots(s, now))
   const calendarReady = s.calendar.connected && !s.calendar.error
 
   const inboxTitles = new Set(s.vault.tasks.filter((task) => task.section.at(-1)?.toUpperCase() === 'TEMPORARY INBOX')
@@ -86,7 +64,32 @@ export function Brief() {
   const linked = new Map(s.feed.results.map((result) => [result.path, result]))
   const related = new Set(s.feed.proposals.flatMap((proposal) => proposal.link && linked.has(proposal.link) ? [proposal.link] : []))
   const followUps = s.feed.results.flatMap((result) => [...new Set(result.tasks)].map((text) => ({ result, text })))
-  const count = s.feed.proposals.length + suggestions.length + wraps.length + followUps.length + mailCount + bundleCount
+  const count = homeReviewCount(s, suggestions.length, mailCount, bundleCount)
+  const review = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target
+      if (!(target instanceof HTMLElement) || event.metaKey || event.ctrlKey || event.altKey ||
+        target.closest('input, textarea, select, button, [contenteditable], [role="dialog"]') ||
+        review.current?.closest('[hidden]')) return
+      const rows = Array.from(review.current?.querySelectorAll<HTMLElement>('details[data-review-row] > summary') ?? [])
+      const index = rows.indexOf(target)
+      if ((event.key === 'j' || event.key === 'k') && rows.length) {
+        event.preventDefault()
+        rows[Math.max(0, Math.min(rows.length - 1, index + (event.key === 'j' ? 1 : -1)))].focus()
+      } else if (event.key === 'x' && index >= 0) {
+        const dismiss = target.parentElement?.querySelector<HTMLButtonElement>('[data-review-dismiss]')
+        if (!dismiss || dismiss.disabled) return
+        event.preventDefault()
+        const neighbor = rows[index + 1] ?? rows[index - 1]
+        neighbor?.focus()
+        dismiss.click()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+  useEffect(() => { onReviewCount(count) }, [count, onReviewCount])
   const displayed = new Set<string>()
   const updates = s.home.flatMap((row, index) => {
     if (row.kind === 'brief') {
@@ -193,7 +196,7 @@ export function Brief() {
               </div>
             </div>
           </section>
-          <section className={panel} id="home-review">
+          <section className={panel} id="home-review" ref={review}>
             <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
               <h2 className="text-sm font-semibold">Needs your review {count > 0 && <span className="text-muted">· {count}</span>}</h2>
               <AgentPanel now={now} expanded={runsOpen} onToggle={setRunsOpen} />
@@ -240,10 +243,6 @@ export function Brief() {
   )
 }
 
-const HEADING = (line: string) => line.match(/^#{3,6}\s+(.+)/) ?? line.match(/^\s*\*\*([^*]+?):?\*\*:?\s*$/)
-/** A line that starts a new point: a numbered item, a top-level bullet or a plain paragraph (not a heading, not a nested bullet). */
-const STARTS_POINT = (line: string) => !HEADING(line) && !/^\s+[-*]\s/.test(line)
-
 /**
  * Brief sections as tidy cards content: numbered items become ranked rows, "**Group**" lines become small headings, bullets and
  * checkboxes keep their nesting. Built as React nodes, so nothing the model writes can inject markup. With `limit`, only the
@@ -270,7 +269,7 @@ function Md({ text, labels, limit, rank }: { text: string; labels?: Map<string, 
         const dueLabel = label && <span className={cx('ml-auto shrink-0 text-xs', label === 'Overdue' ? 'text-danger' : 'text-muted')}>{label}</span>
         const h = HEADING(line)
         if (h) return <div key={k} className="text-[11px] uppercase tracking-wide font-semibold text-faint pt-2 first:pt-0">{inline(h[1], k)}</div>
-        const n = (rank ? `${i + 1}. ${line.replace(/^\s*(?:\d+[.)]|[-*])\s+/, '')}` : line).match(/^\s*(\d+)[.)]\s+(.+)/)
+        const n = (rank && STARTS_POINT(line) ? `${shown.slice(0, i + 1).filter(STARTS_POINT).length}. ${line.replace(/^\s*(?:\d+[.)]|[-*])\s+/, '')}` : line).match(/^\s*(\d+)[.)]\s+(.+)/)
         if (n) {
           // The number is the marker: a checkbox the model adds after it ("1. [ ] …") is dropped, a checked one strikes the item through.
           const cb = n[2].match(/^\[( |x|X)\]\s*(.*)$/)

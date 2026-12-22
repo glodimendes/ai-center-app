@@ -31,7 +31,7 @@ Retrieval recognizes Markdown headings prefixed with `#` and skips hidden entrie
 
 ## The feed
 
-Home starts with **To triage**: proposed tasks (edit, pick a heading, Accept or dismiss), results grouped by source (open, add a suggested follow-up as a task, Done or dismiss) and tasks that appeared in your todo list from outside. `j` / `k` move, `Enter` takes the main action, `x` clears.
+In Home’s **Needs your review**, `j` and `k` move between rows, `Enter` opens the focused row, and `x` dismisses a proposal that offers Dismiss.
 
 ## Home layout
 

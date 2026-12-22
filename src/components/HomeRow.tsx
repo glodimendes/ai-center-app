@@ -9,7 +9,7 @@ export function HomeRow({ kind, title, meta, action = 'Review', initialOpen, chi
   children: ReactNode
 }) {
   return (
-    <details open={initialOpen} className="border-t border-line">
+    <details data-review-row open={initialOpen} className="border-t border-line">
       <summary className="flex cursor-pointer list-none items-center gap-3 py-2.5">
         {kind && <span className="w-16 shrink-0 text-xs text-muted">{kind}</span>}
         <span className="flex-1 min-w-0 break-words">

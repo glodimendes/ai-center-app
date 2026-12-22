@@ -29,7 +29,7 @@ export function ProposedTask({ proposal, result }: { proposal: Proposal; result?
         <input aria-label="Task text" className="flex-1 min-w-40 rounded border border-line bg-panel px-2 py-1" value={text} onChange={(e) => setText(e.target.value)} />
         <SectionSelect sections={sections} value={section} onChange={setHeading} />
         <button className="rounded-md bg-accent-btn px-2.5 py-1 text-white disabled:opacity-40" disabled={!section || !text.trim()}>Accept</button>
-        <Button kind="ghost" onClick={(event) => { event.preventDefault(); void act(api.feedDismiss(proposal.id)) }}>Dismiss</Button>
+        <Button data-review-dismiss kind="ghost" onClick={(event) => { event.preventDefault(); void act(api.feedDismiss(proposal.id)) }}>Dismiss</Button>
       </form>
     </HomeRow>
   )
