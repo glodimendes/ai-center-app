@@ -17,15 +17,9 @@ export function ProposedTask({ proposal, result }: { proposal: Proposal; result?
   const section = defaultSection(sections, heading)
   const meta = [proposal.source, reviewTime(proposal.createdAt), proposal.source === 'Chat' && 'Nothing happens until you click'].filter(Boolean).join(' · ')
   const { title, due, dueZone, priority } = parseTokens(text, new Date())
-  const chip = 'text-xs font-normal text-muted'
+  const trailing = [due && `Due ${due}${dueZone ? ` (${dueZone})` : ''}`, priority && `${priority[0].toUpperCase()}${priority.slice(1)} priority`].filter(Boolean).join(' · ')
   return (
-    <HomeRow kind="Task" title={
-      <span className="flex flex-wrap items-baseline gap-1.5">
-        <span>{inline(title || 'Proposed task', proposal.id)}</span>
-        {due && <span className={chip}>Due {due}{dueZone && ` (${dueZone})`}</span>}
-        {priority && <span className={`${chip} capitalize`}>{priority} priority</span>}
-      </span>
-    } meta={meta}>
+    <HomeRow kind="Task" title={inline(title || 'Proposed task', proposal.id)} meta={meta} trailing={trailing}>
       {result ? (
         <>
           <button className="text-accent underline" onClick={() => openDoc(result.path)}>{result.title}</button>

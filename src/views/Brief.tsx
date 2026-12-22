@@ -278,9 +278,9 @@ function Md({ text, labels, limit, rank }: { text: string; labels?: Map<string, 
           const body = cb ? cb[2] : n[2]
           const done = Boolean(cb && cb[1] !== ' ')
           return (
-            <div key={k} className="flex items-start gap-3 rounded-xl border border-line/60 bg-bg px-3 py-2">
-              <span className="shrink-0 w-5 h-5 rounded-full grid place-items-center text-[11px] font-semibold bg-accent-soft text-accent">{n[1]}</span>
-              <span className={cx('min-w-0 break-words pt-px', done && 'text-muted line-through')}>{inline(body, k)}</span>
+            <div key={k} className="flex items-start gap-2 py-1.5 border-b border-line last:border-b-0">
+              <span className="shrink-0 w-4 text-right text-muted tabular-nums">{n[1]}</span>
+              <span className={cx('min-w-0 break-words', done && 'text-muted line-through')}>{inline(body, k)}</span>
               {dueLabel}
             </div>
           )

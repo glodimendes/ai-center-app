@@ -12,7 +12,7 @@ import { TaskTree } from '@/components/TaskRow'
 import { TaskBoard } from '@/components/TaskBoard'
 import type { GroupBy } from '@/lib/taskGroups'
 import { QuickAdd } from '@/components/QuickAdd'
-import { Button, Dot, Header, Segmented, MoreMenu } from '@/components/ui'
+import { Button, Dot, Header, Segmented, MoreMenu, inset } from '@/components/ui'
 import { EstimateSuggestions } from '@/components/EstimateSuggestions'
 
 export function Tasks() {
@@ -168,8 +168,9 @@ export function Tasks() {
                     <Plus size={13} />
                   </button>
                 </div>
-                {!isCollapsed && (
-                  <div>
+                {!isCollapsed && (roots.length > 0 || adding === key) && (
+                  // rows sit square in the group so the hairlines run straight
+                  <div className={cx(inset, 'overflow-hidden divide-y divide-line *:rounded-none')}>
                     {roots.map((t) => (
                       <TaskTree key={t.id} task={t} showDone={showDone} reorderable={sort === 'file'} />
                     ))}
