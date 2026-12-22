@@ -402,7 +402,7 @@ export interface Settings {
   calendarColors?: Record<string, string>
   /** Per-event "busy"/"free" overrides, keyed by `${calendarId}:${eventId}`. */
   eventAvailability: Record<string, 'busy' | 'free'>
-  /** Google OAuth client for assistant features. Existing calendar sync has its own sign-in. */
+  /** The user's Google OAuth client, for the one sign-in that Gmail and Google Calendar share. */
   gmailClientId?: string
   gmailClientSecret?: string
   /** Which mailbox a mail run reads: the made-up one (dev) or Gmail. */

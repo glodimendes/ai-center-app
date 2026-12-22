@@ -112,7 +112,7 @@ export class GmailAuth {
     }).finally(() => server.close())
     const { tokens } = await client.getToken({ code, codeVerifier })
     if (!tokens.refresh_token || !GMAIL_SCOPES.every((scope) => tokens.scope?.split(' ').includes(scope))) {
-      throw new Error('Google did not grant offline access and all required permissions. Connect Gmail again and grant all permissions.')
+      throw new Error('Google did not grant offline access and all required permissions. Reconnect Google and grant all permissions.')
     }
     client.setCredentials(tokens)
     const { data } = await google.gmail({ version: 'v1', auth: client }).users.getProfile({ userId: 'me' }, { timeout: 20_000 })
@@ -130,9 +130,9 @@ export class GmailAuth {
     try {
       ({ token } = await c.getAccessToken())
     } catch {
-      throw new Error('Gmail sign-in could not be refreshed. Connect Gmail again in Settings → Mail.')
+      throw new Error('Google sign-in could not be refreshed. Reconnect Google in Settings → Mail.')
     }
-    if (!token) throw new Error('Gmail sign-in expired. Connect Gmail again in Settings → Mail.')
+    if (!token) throw new Error('Google sign-in expired. Reconnect Google in Settings → Mail.')
     // A refresh finishing after disconnect or another sign-in must not restore old credentials.
     const current = this.load()
     if (!current || current.refresh_token !== tokens.refresh_token || current.access_token !== tokens.access_token) {

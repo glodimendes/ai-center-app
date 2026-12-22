@@ -19,12 +19,12 @@ import { stripArgs, stripUrls } from './urls'
 
 export const RUN_TIMEOUT_MS = 5 * 60_000
 const KEEP = 8
-const GMAIL_PREFETCH_NOTE = 'Gmail could not be reached or signed in. Try again later, or reconnect Gmail in Settings → Mail.'
+const GMAIL_PREFETCH_NOTE = 'Gmail could not be reached or signed in. Try again later, or reconnect Google in Settings → Mail.'
 
 const gmailNotes = [
   'Reconnect Google in Settings → Mail to grant all required permissions.',
-  'Gmail sign-in could not be refreshed. Connect Gmail again in Settings → Mail.',
-  'Gmail sign-in expired. Connect Gmail again in Settings → Mail.',
+  'Google sign-in could not be refreshed. Reconnect Google in Settings → Mail.',
+  'Google sign-in expired. Reconnect Google in Settings → Mail.',
   'Gmail sign-in changed during triage. Start triage again.',
   'Gmail could not be reached. Try again later.'
 ]
