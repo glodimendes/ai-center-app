@@ -7,6 +7,7 @@ import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
 import { cx } from '@/lib/util'
 import { Button } from '@/components/ui'
+import { Markdown } from '@/lib/markdown'
 
 import { MailDrafts } from './MailDrafts'
 
@@ -57,7 +58,7 @@ export function AgentPanel() {
             <li key={id} className="py-1.5">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span aria-hidden="true" className={cx('size-1.5 shrink-0 rounded-full', status === 'done' ? 'bg-ok' : status === 'failed' ? 'bg-danger' : status === 'running' || status === 'starting' ? 'bg-accent ring-2 ring-focus' : 'bg-line-strong')} />
-                {slot && <span className="text-muted tabular-nums">{new Date(slot.at).toLocaleString()}</span>}
+                {slot && <span className="text-muted tabular-nums">{new Date(slot.at).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</span>}
                 <span className="flex-1">{label}</span>
                 <span className={cx('rounded-full px-2 py-0.5 text-[11px]', tone)}>{status ? LABEL[status] : slot ? slot.note ?? 'Run details expired' : 'No run yet'}</span>
               </div>
@@ -70,7 +71,7 @@ export function AgentPanel() {
       {runs.filter((run) => run.wrapUp).map((run) => (
         <div key={run.id} className="mt-3 border-t border-line pt-3 text-sm">
           <h3 className="font-semibold">Proposed evening wrap-up · {new Date(run.startedAt).toLocaleDateString()}</h3>
-          <p className="my-2 whitespace-pre-wrap">{run.wrapUp?.text}</p>
+          <div className="my-2 min-w-0"><Markdown text={run.wrapUp?.text ?? ''} /></div>
           <Button onClick={() => void act(api.saveAssistantWrapUp(run.id))}>Save wrap-up</Button>
         </div>
       ))}
