@@ -1,7 +1,7 @@
 import { closeSync, constants, fstatSync, openSync, readSync, readdirSync, realpathSync } from 'node:fs'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { load } from 'js-yaml'
-import { DEFAULT_WIDGETS, MAX_DASHBOARD_BYTES, checkDashboard, isProjectId, slugOf, type DashboardRead, type ProjectDashboard } from '@shared/dashboard'
+import { DEFAULT_WIDGETS, MAX_DASHBOARD_BYTES, checkDashboard, headingKey, isProjectId, slugOf, type DashboardRead, type ProjectDashboard } from '@shared/dashboard'
 import { resolveCategory } from '@shared/categories'
 import { ARCHIVE_DIR, PREFERENCES_FILE, PROJECTS_DIR, TODOS_FILE, dashboardFile } from '@shared/paths'
 import type { CategoryPref, Task } from '@shared/types'
@@ -54,14 +54,12 @@ function readInside(vault: string, rel: string, max: number): string | Refused {
   }
 }
 
-/** The project's title and the todo headings that are its own: named like its note's file or its `# ` title. */
-function hubOf(vault: string, id: string): { title?: string; headings: string[] } {
+function titleOf(vault: string, id: string): string | undefined {
   const hub = readInside(vault, `${PROJECTS_DIR}/${id}.md`, MAX_HUB_BYTES)
-  const title = typeof hub === 'string' ? hub.replace(FRONT_RE, '').match(/^# +(.+?)\s*$/m)?.[1] : undefined
-  return { title, headings: [id, title ?? ''].map(slugOf).filter(Boolean) }
+  return typeof hub === 'string' ? hub.replace(FRONT_RE, '').match(/^# +(.+?)\s*$/m)?.[1] : undefined
 }
 
-/** Reads one project's spec and checks it against the user's areas and the project's headings. */
+/** Reads one project's spec and checks it against the user's areas. */
 export function readDashboard(vault: string, project: string): DashboardRead {
   if (!isProjectId(project)) return { status: 'out_of_scope' }
   const text = readInside(vault, dashboardFile(project), MAX_DASHBOARD_BYTES)
@@ -77,7 +75,7 @@ export function readDashboard(vault: string, project: string): DashboardRead {
     return { status: 'invalid', reason: "Your areas can't be read from the preferences file." }
   }
   try {
-    return checkDashboard(load(front[1] ?? ''), areas, hubOf(vault, project).headings)
+    return checkDashboard(load(front[1] ?? ''), areas)
   } catch {
     return { status: 'invalid', reason: 'Not valid YAML.' }
   }
@@ -136,20 +134,49 @@ export function timeIds(tasks: Pick<Task, 'section' | 'title'>[]): string[] {
   })
 }
 
-/** Every project's dashboard, without its results and tasks. */
-export function readProjects(vault: string): Omit<ProjectDashboard, 'results' | 'archived' | 'timeIds'>[] {
-  return projectIds(vault).map((id) => {
-    const { title, headings } = hubOf(vault, id)
+/** A heading of the task list, or of an archived task. */
+interface Heading {
+  path: string[]
+  category: string
+}
+
+/**
+ * Every project's dashboard, without its results and tasks. Each heading goes to at most one project: the one whose
+ * `headings` name it, else the one whose note's name or title matches it. Two claims of the same kind: neither.
+ */
+export function readProjects(vault: string, current: Heading[], archived: Heading[]): Omit<ProjectDashboard, 'results' | 'archived' | 'timeIds'>[] {
+  const projects = projectIds(vault).map((id) => {
+    const title = titleOf(vault, id)
     const read = readDashboard(vault, id)
     const spec = read.status === 'ok' ? read.spec : undefined
     const problem = read.status === 'invalid' ? read.reason : read.status === 'out_of_scope' ? 'The file leads outside the vault. Nothing was read.' : undefined
+    // A name alone matches the last part of a path, a written path all of it.
+    const claims = (spec?.headings ?? [id, title ?? '']).map((text) => ({ text, parts: spec?.headings ? text.split('›').map(slugOf) : [slugOf(text)] }))
+    const matches = (claim: (typeof claims)[number], h: Heading) =>
+      (!spec?.area || h.category === spec.area) && (claim.parts.length > 1 ? headingKey(h.path) === claim.parts.join('›') : slugOf(h.path.at(-1) ?? '') === claim.parts[0])
+    const headingProblems = (spec?.headings ? claims : []).filter((c) => !current.some((h) => matches(c, h))).map((c) => `Heading ${c.text} is not in your task list${spec?.area ? ' in this area' : ''}.`)
     return {
       id,
-      label: spec?.project ?? title ?? id,
-      headings: spec?.project ? [slugOf(spec.project)] : headings,
-      area: spec?.area,
-      widgets: spec?.widgets ?? DEFAULT_WIDGETS,
-      ...(problem ? { problem } : {})
+      explicit: !!spec?.headings,
+      claims: (h: Heading) => claims.some((c) => matches(c, h)),
+      dashboard: { id, label: spec?.project ?? title ?? id, headings: [] as string[], area: spec?.area, widgets: spec?.widgets ?? DEFAULT_WIDGETS, ...(problem ? { problem } : {}) },
+      headingProblems
     }
   })
+  // The task list first, so a warning shows the heading as it is written there now.
+  const seen = new Set<string>()
+  for (const h of [...current, ...archived]) {
+    // Two areas can't share a path: its first part decides the area.
+    const key = headingKey(h.path)
+    if (!h.path.length || seen.has(key)) continue
+    seen.add(key)
+    const all = projects.filter((p) => p.claims(h))
+    const explicit = all.filter((p) => p.explicit)
+    const claimants = explicit.length ? explicit : all
+    if (claimants.length === 1) claimants[0].dashboard.headings.push(key)
+    else {
+      for (const p of claimants) p.headingProblems.push(`Heading ${h.path.join(' › ')} is also claimed by ${claimants.filter((o) => o !== p).map((o) => o.id).join(', ')}.`)
+    }
+  }
+  return projects.map(({ dashboard, headingProblems }) => ({ ...dashboard, ...(headingProblems.length ? { headingProblems: [...new Set(headingProblems)] } : {}) }))
 }

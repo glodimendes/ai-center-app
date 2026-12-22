@@ -10,12 +10,16 @@ export const DEFAULT_WIDGETS: DashboardWidget[] = ['next-actions', 'deadlines', 
 
 export const MAX_DASHBOARD_BYTES = 16 * 1024
 const MAX_LABEL = 80
-const KEYS = ['version', 'project', 'area', 'widgets']
+const MAX_HEADING = 200
+const MAX_HEADINGS = 10
+const KEYS = ['version', 'project', 'headings', 'area', 'widgets']
 
 export interface DashboardSpec {
   version: 1
-  /** The note's file name or title: shown as written, and the only one of those headings to look under. */
+  /** The label shown; it has no effect on what is shown under it. */
   project?: string
+  /** Todo headings, as a name or a full `A › B` path: they replace the match by the note's name and title. */
+  headings?: string[]
   /** A key of one of the user's areas. */
   area?: string
   widgets?: DashboardWidget[]
@@ -32,12 +36,14 @@ export type DashboardRead =
 export interface ProjectDashboard {
   id: string
   label: string
-  /** Slugs of the todo headings that hold the project's tasks. */
+  /** The todo headings that are this project's own, each as its `headingKey`. */
   headings: string[]
   area?: string
   widgets: DashboardWidget[]
   /** Why the project's spec is not used; the default is shown instead. */
   problem?: string
+  /** Headings the project claims but can't show: claimed by another project too, or not in the task list. */
+  headingProblems?: string[]
   /** The latest results posted for the project, newest first. */
   results: { path: string; title: string; source: string; created: string }[]
   /** Its tasks already moved to the archive. Null: the archive couldn't be read. */
@@ -59,33 +65,42 @@ export const isProjectId = (id: string) => /^[^./\\\p{Cc}][^/\\\p{Cc}]{0,99}$/u.
 /** How headings and project names are compared: case, Markdown marks and punctuation don't count. */
 export const slugOf = (text: string) => text.normalize('NFC').toLowerCase().replace(/[*`]/g, '').replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-|-$/g, '')
 
-/** Under one of the project's headings, and in its area when the spec names one. */
-export const inProject = (at: { section: string[]; category: string }, project: { headings: string[]; area?: string }) =>
-  (!project.area || at.category === project.area) && at.section.some((h) => project.headings.includes(slugOf(h)))
+/** A heading path as ownership compares it. */
+export const headingKey = (path: string[]) => path.map(slugOf).join('›')
 
-/** A result belongs to a project when its ref is the project id, or starts with it and ":" or "/", or it was sent under the project's name. */
-export function isProjectResult(result: { ref?: string; source: string }, id: string): boolean {
-  if (slugOf(result.source) === slugOf(id)) return true
-  const ref = result.ref?.toLowerCase()
-  const want = id.toLowerCase()
-  return ref === want || !!ref?.startsWith(`${want}:`) || !!ref?.startsWith(`${want}/`)
+/** Under one of the project's headings, at any depth, and in its area when the spec names one. */
+export const inProject = (at: { section: string[]; category: string }, project: { headings: string[]; area?: string }) =>
+  (!project.area || at.category === project.area) && at.section.some((_, i) => project.headings.includes(headingKey(at.section.slice(0, i + 1))))
+
+/** The one project a result's ref points to: the longest id that is the ref, or that it continues with ":" or "/". */
+export function resultProject(ref: string | undefined, ids: string[]): string | undefined {
+  const got = ref?.toLowerCase()
+  if (!got) return undefined
+  return ids
+    .filter((id) => {
+      const want = id.toLowerCase()
+      return got === want || got.startsWith(`${want}:`) || got.startsWith(`${want}/`)
+    })
+    .sort((a, b) => b.length - a.length)[0]
 }
 
-/** Checks the parsed frontmatter. Anything unexpected refuses the whole spec rather than using part of it.
- * `headings` are the project's own (from its note): the spec may pick one of them, never another project's. */
-export function checkDashboard(data: unknown, areas: string[], headings: string[]): DashboardRead {
+/** Checks the parsed frontmatter. Anything unexpected refuses the whole spec rather than using part of it. */
+export function checkDashboard(data: unknown, areas: string[]): DashboardRead {
   const invalid = (reason: string): DashboardRead => ({ status: 'invalid', reason })
   if (!data || typeof data !== 'object' || Array.isArray(data)) return invalid('Expected a list of settings.')
   const unknown = Object.keys(data).find((k) => !KEYS.includes(k))
   if (unknown !== undefined) return invalid(`Unknown setting: ${unknown.slice(0, 40)}`)
-  const { version, project, area, widgets } = data as Record<string, unknown>
+  const { version, project, headings, area, widgets } = data as Record<string, unknown>
   if (version !== 1) return invalid('version must be 1.')
   if (project !== undefined && (typeof project !== 'string' || !slugOf(project) || project.length > MAX_LABEL || /[\p{Cc}\u2028\u2029]/u.test(project))) return invalid(`project must be one line of at most ${MAX_LABEL} characters.`)
-  if (typeof project === 'string' && !headings.includes(slugOf(project))) return invalid("project must be the note's file name or its title.")
+  if (headings !== undefined) {
+    const heading = (h: unknown) => typeof h === 'string' && h.length <= MAX_HEADING && !/[\p{Cc}\u2028\u2029]/u.test(h) && h.split('›').every((part) => slugOf(part))
+    if (!Array.isArray(headings) || !headings.length || headings.length > MAX_HEADINGS || !headings.every(heading)) return invalid(`headings must be a list of 1 to ${MAX_HEADINGS} todo headings.`)
+  }
   if (area !== undefined && (typeof area !== 'string' || !areas.includes(area))) return invalid('area must be the key of one of your areas.')
   if (widgets !== undefined) {
     if (!Array.isArray(widgets) || !widgets.length || widgets.length > DASHBOARD_WIDGETS.length || !widgets.every((w) => DASHBOARD_WIDGETS.includes(w))) return invalid(`widgets must be a list from: ${DASHBOARD_WIDGETS.join(', ')}.`)
     if (new Set(widgets).size !== widgets.length) return invalid('widgets must not repeat.')
   }
-  return { status: 'ok', spec: { version, ...(project !== undefined ? { project: project as string } : {}), ...(area !== undefined ? { area: area as string } : {}), ...(widgets !== undefined ? { widgets: widgets as DashboardWidget[] } : {}) } }
+  return { status: 'ok', spec: { version, ...(project !== undefined ? { project: project as string } : {}), ...(headings !== undefined ? { headings: headings as string[] } : {}), ...(area !== undefined ? { area: area as string } : {}), ...(widgets !== undefined ? { widgets: widgets as DashboardWidget[] } : {}) } }
 }

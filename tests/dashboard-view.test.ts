@@ -3,13 +3,13 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { AppState } from '@shared/api'
-import { isProjectResult } from '@shared/dashboard'
+import { resultProject } from '@shared/dashboard'
 import { dueText, isOverdue } from '@shared/deadline'
 import { PROJECTS_DIR, TODOS_FILE, archiveFile } from '@shared/paths'
 import { VaultService } from '../electron/main/vault/service'
 import { deadlines, nextActions, progress, projectProposals, projectTasks, weeklyMinutes } from '../src/lib/dashboard'
 
-const spec = { headings: ['sample'], area: 'work' }
+const spec = { headings: ['work›sample'], area: 'work' }
 // Tests run in Europe/Zurich.
 const TODOS = `## Work
 
@@ -61,7 +61,7 @@ describe('project dashboard view', () => {
   })
 
   it('is empty for a project without tasks', () => {
-    const none = { ...spec, headings: ['nothing-here'] }
+    const none = { ...spec, headings: ['work›nothing-here'] }
     expect(nextActions(state(), none)).toEqual([])
     expect(deadlines(state().vault.tasks, none)).toEqual([])
   })
@@ -76,7 +76,7 @@ describe('project dashboard view', () => {
   })
 
   it('takes every area when none is named', () => {
-    expect(titles(projectTasks(state().vault.tasks, { headings: ['sample'] }))).toContain('Wrong area')
+    expect(titles(projectTasks(state().vault.tasks, { headings: ['work›sample', 'personal›sample'] }))).toContain('Wrong area')
   })
 
   it('counts checked tasks of all, archived ones included and canceled ones not', () => {
@@ -138,10 +138,18 @@ describe('project dashboard view', () => {
     const proposals = ['Sample', 'Work › Sample'].map((heading) => ({ id: heading, vault, source: 'tool', text: heading, heading, createdAt: '2026-12-22T10:00:00' }))
     const { sections } = state().vault
     expect(projectProposals(proposals, sections, { ...spec, id: 'sample' }).map((p) => p.text)).toEqual(['Sample', 'Work › Sample'])
-    expect(projectProposals(proposals, sections, { headings: ['sample'], area: 'personal', id: 'sample' })).toEqual([])
+    expect(projectProposals(proposals, sections, { headings: ['work›sample'], area: 'personal', id: 'sample' })).toEqual([])
   })
 
-  it('lists each project with its latest results, matched by ref or source', () => {
+  it('shows a result on the one project with the longest id its ref starts with', () => {
+    put(`${PROJECTS_DIR}/garden.md`, '# Garden\n')
+    put(`${PROJECTS_DIR}/garden:indoor.md`, '# Indoor\n')
+    const s = service()
+    s.addResult('tool', 'report', { source: 'tool', title: 'report', ref: 'garden:indoor:report', status: 'new', created: '2026-12-22T10:00', files: [], tasks: [], summary: 'x' })
+    expect(s.dashboards().projects.map((p) => [p.id, p.results.length])).toEqual([['garden', 0], ['garden:indoor', 1]])
+  })
+
+  it('lists each project with its latest results, matched by ref alone', () => {
     put(`${PROJECTS_DIR}/sample.md`, '# Sample\n')
     const s = service()
     const add = (title: string, ref?: string, source = 'tool', status: 'new' | 'done' | 'dismissed' = 'new') =>
@@ -153,8 +161,8 @@ describe('project dashboard view', () => {
     add('dddd', 'sample', 'tool', 'dismissed')
     add('eeeee', 'sample-other')
     const list = s.dashboards()
-    expect(list.projects[0].results.map((r) => r.title).sort()).toEqual(['a', 'bb', 'ccc', 'ffffff'])
-    expect(isProjectResult({ ref: 'sample/1', source: 'tool' }, 'sample')).toBe(true)
+    expect(list.projects[0].results.map((r) => r.title).sort()).toEqual(['a', 'bb'])
+    expect(resultProject('sample/1', ['sample'])).toBe('sample')
     expect(Date.parse(list.readAt)).not.toBeNaN()
     expect(Date.parse(list.tasksChangedAt!)).not.toBeNaN()
   })

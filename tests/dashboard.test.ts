@@ -2,7 +2,7 @@ import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSyn
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PREFERENCES_FILE, dashboardFile } from '@shared/paths'
+import { PREFERENCES_FILE, TODOS_FILE, dashboardFile } from '@shared/paths'
 import { VaultService } from '../electron/main/vault/service'
 
 // Lets a test change the files between two steps of one read.
@@ -55,14 +55,40 @@ describe('project dashboard specs', () => {
     expect(read().status).toBe('ok')
   })
 
-  it("keeps a spec inside its project's own headings", () => {
-    put(join(vault, 'projects/garden.md'), '# Sample Garden\n')
+  const todos = (...headings: string[]) => put(join(vault, TODOS_FILE), `## Work\n\n${headings.map((h) => `### ${h}\n\n- [ ] In ${h}\n`).join('\n')}`)
+  const list = () => new VaultService(vault, () => false, () => {}).dashboards().projects
+  const claim = (id: string, ...headings: string[]) => put(join(vault, dashboardFile(id)), `---\nversion: 1\nheadings: ${JSON.stringify(headings)}\n---\n`)
+
+  it('shows a heading on none of the projects whose name or title match it, until one names it', () => {
+    put(join(vault, 'projects/garden.md'), '# Workshop\n')
     put(join(vault, 'projects/workshop.md'), '# Workshop\n')
-    put(join(vault, dashboardFile('garden')), '---\nversion: 1\nproject: Workshop\n---\n')
-    const garden = () => new VaultService(vault, () => false, () => {}).dashboards().projects[0]
-    expect(garden()).toMatchObject({ label: 'Sample Garden', headings: ['garden', 'sample-garden'], problem: "project must be the note's file name or its title." })
-    put(join(vault, dashboardFile('garden')), '---\nversion: 1\nproject: sample garden\n---\n')
-    expect(garden()).toMatchObject({ label: 'sample garden', headings: ['sample-garden'] })
+    todos('Workshop')
+    expect(list().map((p) => [p.headings, p.headingProblems])).toEqual([
+      [[], ['Heading Work › Workshop is also claimed by workshop.']],
+      [[], ['Heading Work › Workshop is also claimed by garden.']]
+    ])
+    claim('garden', 'Workshop')
+    expect(list().map((p) => [p.headings, p.headingProblems])).toEqual([[['work›workshop'], undefined], [[], undefined]])
+  })
+
+  it('takes any heading a spec names, as a name or a full path, in place of the note\'s name and title', () => {
+    put(join(vault, 'projects/bachelor-thesis.md'), '# Bachelor Thesis\n')
+    put(join(vault, 'projects/training.md'), '# Training\n')
+    todos('Thesis', '**TRAINING**', 'Bachelor Thesis')
+    claim('bachelor-thesis', 'Work › Thesis', 'training')
+    expect(list().map((p) => [p.headings, p.headingProblems])).toEqual([[['work›thesis', 'work›training'], undefined], [[], undefined]])
+  })
+
+  it('shows a heading two specs name on neither, and says which are missing', () => {
+    for (const id of ['garden', 'workshop', 'shed']) put(join(vault, `projects/${id}.md`), `# ${id}\n`)
+    todos('Shed', 'Tools')
+    claim('garden', 'Shed', 'Nowhere')
+    claim('workshop', 'Work › Shed', 'Tools')
+    const [garden, shed, workshop] = list()
+    expect(garden).toMatchObject({ headings: [], headingProblems: ['Heading Nowhere is not in your task list.', 'Heading Work › Shed is also claimed by workshop.'] })
+    expect(shed).toMatchObject({ headings: [] })
+    expect(shed.headingProblems).toBeUndefined()
+    expect(workshop).toMatchObject({ headings: ['work›tools'], headingProblems: ['Heading Work › Shed is also claimed by garden.'] })
   })
 
   it('is absent without a file', () => {
@@ -81,6 +107,10 @@ describe('project dashboard specs', () => {
     ['no label', SPEC.replace('project: Sample', 'project: " "')],
     ['two-line label', SPEC.replace('project: Sample', 'project: "a\\nb"')],
     ['long label', SPEC.replace('Sample', 'x'.repeat(81))],
+    ['no headings', SPEC.replace('project: Sample', 'headings: []')],
+    ['too many headings', SPEC.replace('project: Sample', `headings: [${Array(11).fill('a').join(', ')}]`)],
+    ['heading not a list', SPEC.replace('project: Sample', 'headings: Sample')],
+    ['empty part of a heading path', SPEC.replace('project: Sample', 'headings: ["Work ›"]')],
     ['unknown area', SPEC.replace('area: work', 'area: none')],
     ['unknown widget', SPEC.replace('deadlines', 'html')],
     ['repeated widget', SPEC.replace('deadlines', 'next-actions')],
@@ -96,16 +126,16 @@ describe('project dashboard specs', () => {
     put(join(vault, 'projects/sample/history.md'), '# The Sample: history\n')
     put(join(vault, 'projects/README.md'), '# Projects\n')
     const list = new VaultService(vault, () => false, () => {}).dashboards().projects
-    expect(list).toEqual([{ id: 'sample', label: 'The Sample', headings: ['sample', 'the-sample'], area: undefined, widgets: ['next-actions', 'deadlines', 'results', 'time'], results: [], archived: [], timeIds: [] }])
+    expect(list).toEqual([{ id: 'sample', label: 'The Sample', headings: [], area: undefined, widgets: ['next-actions', 'deadlines', 'results', 'time'], results: [], archived: [], timeIds: [] }])
   })
 
   it('takes the spec from the sample project, and falls back to the default when it is malformed', () => {
     for (const rel of ['projects/garden.md', dashboardFile('garden')]) put(join(vault, rel), readFileSync(join(__dirname, 'sample', rel), 'utf8'))
     const only = () => new VaultService(vault, () => false, () => {}).dashboards().projects[0]
-    expect(only()).toMatchObject({ label: 'Garden', headings: ['garden'], area: 'work', widgets: ['deadlines', 'next-actions'] })
+    expect(only()).toMatchObject({ label: 'Garden', headings: [], area: 'work', widgets: ['deadlines', 'next-actions'] })
     expect(only().problem).toBeUndefined()
     put(join(vault, dashboardFile('garden')), '---\nversion: 2\n---\n')
-    expect(only()).toMatchObject({ label: 'Sample Garden', headings: ['garden', 'sample-garden'], widgets: ['next-actions', 'deadlines', 'results', 'time'], problem: 'version must be 1.' })
+    expect(only()).toMatchObject({ label: 'Sample Garden', headings: [], widgets: ['next-actions', 'deadlines', 'results', 'time'], problem: 'version must be 1.' })
   })
 
   it('lists no projects from a folder that leaves the vault', () => {

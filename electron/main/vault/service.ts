@@ -7,7 +7,7 @@ import type { BriefData, DocContent, DocInfo, LogEntry, Pin, Preferences, TaskPa
 import { withRating, type Rating } from '@shared/ratings'
 import { isoDate, isoWeek, parseDate } from '@shared/time'
 import { readArchive, readDashboard, readProjects, timeIds } from './dashboard'
-import { inProject, isProjectResult, type DashboardList } from '@shared/dashboard'
+import { inProject, resultProject, type DashboardList } from '@shared/dashboard'
 import { parseInbox, parseTasks } from './parser'
 import { addInboxItem, addSubtask, deleteTask, indentTask, insertTask, patchTask, removeInboxItem, reorderTask, stampLastUpdated, takeDone } from './edits'
 import { AGENT_OUTPUT_DIR, CONTEXT_DIR, DECISIONS_DIR, INBOX_FILE, PREFERENCES_FILE, PROJECTS_DIR, PROMPTS_DIR, TASKS_DIR, TODOS_FILE, WEEKLY_DIR, WORKFLOWS_DIR, archiveFile, briefFile, weeklyFile } from '@shared/paths'
@@ -68,15 +68,18 @@ export class VaultService {
     const todos = this.abs(TODOS_FILE)
     const results = this.results().filter((r) => r.status !== 'dismissed')
     const archive = readArchive(this.root, this.preferences.categories)
-    const open = parseTasks(this.read(TODOS_FILE) ?? '', TODOS_FILE, this.preferences.categories, new Date()).tasks
+    const { tasks: open, sections } = parseTasks(this.read(TODOS_FILE) ?? '', TODOS_FILE, this.preferences.categories, new Date())
+    const projects = readProjects(this.root, sections, (archive ?? []).map((t) => ({ path: t.section, category: t.category })))
+    const ids = projects.map((p) => p.id)
+    const owned = results.map((r) => ({ ...r, project: resultProject(r.ref, ids) }))
     return {
       readAt: new Date().toISOString(),
       tasksChangedAt: existsSync(todos) ? statSync(todos).mtime.toISOString() : undefined,
-      projects: readProjects(this.root).map((p) => {
+      projects: projects.map((p) => {
         const archived = archive && archive.filter((t) => inProject(t, p))
         return {
           ...p,
-          results: results.filter((r) => isProjectResult(r, p.id)).slice(0, 5).map(({ path, title, source, created }) => ({ path, title, source, created })),
+          results: owned.filter((r) => r.project === p.id).slice(0, 5).map(({ path, title, source, created }) => ({ path, title, source, created })),
           archived: archived && archived.map(({ status }) => ({ status })),
           timeIds: timeIds([...open.filter((t) => inProject(t, p)), ...(archived ?? [])])
         }

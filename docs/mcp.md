@@ -14,7 +14,7 @@ Up.computer can run your agents next to AI Center, which stays the planner. Clai
 **Work protocol** for each piece of work (tool details under [Tools](#tools)):
 
 1. `get_context`, passing the project.
-2. `post_result` once at the end. Set `ref` to the project note's file name, `:` and an id of this piece of work, such as `Sample:login-fix`. The result then shows on that project's [dashboard](dashboard.md). The id matters: a source posts each `ref` only once, so a bare project name would block its next result.
+2. `post_result` once at the end. Set `ref: <project>:<work-id>`, the project note's file name, `:` and an id of this piece of work, such as `Sample:login-fix`. The result then shows on that project's [dashboard](dashboard.md). The id matters: a source posts each `ref` only once, so a bare project name would block its next result.
 3. `log_work` for time spent, with a `task_id` from `list_tasks` so it counts on the dashboard.
 4. `propose_task` for follow-ups, with the project's `heading`. It waits for your Accept.
 
@@ -30,6 +30,8 @@ Up.computer can run your agents next to AI Center, which stays the planner. Clai
 ---
 version: 1
 project: Sample
+headings:
+  - Sample launch
 widgets:
   - next-actions
   - results

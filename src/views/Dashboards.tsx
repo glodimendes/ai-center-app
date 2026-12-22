@@ -131,6 +131,9 @@ function Project({ project, asOf }: { project: ProjectDashboard; asOf: string })
           {dashboardFile(project.id)} isn't used, so this is the default. {project.problem}
         </p>
       )}
+      {project.headingProblems?.map((line) => (
+        <p key={line} role="alert" className="rounded-lg bg-warn-soft text-warn px-4 py-3 break-words">{line}</p>
+      ))}
       {project.widgets.map(widget)}
     </section>
   )

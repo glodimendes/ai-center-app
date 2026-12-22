@@ -8,6 +8,9 @@ Every note directly in `projects/` is a project and gets a default dashboard; fi
 ---
 version: 1
 project: Sample
+headings:
+  - Sample
+  - Work › Sample launch
 area: work
 widgets:
   - next-actions
@@ -20,7 +23,8 @@ Free notes. The app ignores everything below the settings.
 | Setting | Value |
 |---|---|
 | `version` | `1` (required) |
-| `project` | The note's file name or its `# ` title (case and punctuation may differ): the label, and the only one of the two headings to look under. One line, at most 80 characters |
+| `project` | The label shown. One line, at most 80 characters |
+| `headings` | 1 to 10 headings of your task list that hold the project's tasks, each a name (`Thesis`) or a full path (`Work › Thesis`). They replace the match by the note's name and title |
 | `area` | Only tasks of this area: the key of one of your areas (Settings → Areas; kept in `tasks/planner/preferences.md`) |
 | `widgets` | Which widgets, in this order: `next-actions`, `deadlines`, `progress`, `time`, `results`, `proposals`, each at most once |
 
@@ -28,15 +32,25 @@ No other settings are accepted. A file that has no settings between `---` lines,
 
 ## What the screen shows
 
-A project's tasks are those under a heading named like the project, at any depth: the note's file name or its `# ` title, or only the one `project` picks. A file can't reach another project's tasks: to show a heading with another name, rename the note's `# ` title. Case, bold and punctuation are ignored. Without `area`, every area counts.
+A project's tasks are those under its headings, at any depth. Without `headings`, these are the headings named like the note's file name or its `# ` title; with `headings`, any headings you name. Case, bold and punctuation are ignored. Without `area`, every area counts; with it, only headings in that area.
+
+Each heading belongs to at most one project:
+
+- Named in one project's `headings`: that project's, also when another note's name or title matches it.
+- Named in the `headings` of two or more, or matched by the name or title of two or more: shown on none of them, and each says who else claims it.
+- A name in `headings` that is not in your task list gets a line saying so.
+
+A heading under another project's heading is also shown there, as part of it.
 
 | Widget | Content | In the default |
 |---|---|---|
 | `next-actions` | Open tasks with no open subtasks and not postponed, by priority, then deadline | yes |
 | `deadlines` | Open tasks with a deadline of their own, soonest first, in the deadline's time zone; past ones are marked overdue | yes |
 | `progress` | Checked tasks of all tasks, subtasks and tasks already in the archive (`tasks/archive/`) included; canceled ones count in neither | no |
-| `results` | The 5 latest posted results (not dismissed) whose `ref` is the project's file name, or starts with it and `:` or `/`, or whose source is the project's name | yes |
+| `results` | The 5 latest posted results (not dismissed) whose `ref` points to the project (below) | yes |
 | `time` | Time logged in the weekly files on the project's tasks, done and archived ones included, for this week and each of the 4 before it; skipped blocks don't count | yes |
 | `proposals` | Proposed tasks still waiting for Accept, suggested for one of the project's headings or sent with the project's name as source; accepting stays on Home | no |
+
+Send a result with `ref: <project>:<work-id>`, where `<project>` is the note's file name. It shows on the one project with the longest file name that the `ref` equals, or starts with followed by `:` or `/`; the source doesn't count.
 
 Each task list shows 10 entries. Task text appears as written. Each widget says when its data was read. The screen shows when it read the files and when the task list last changed, and reads again when the vault changes; after editing only a project file, press Refresh.
