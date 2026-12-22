@@ -6,6 +6,7 @@ import type { ResultItem } from '@shared/feed'
 import type { BriefData, DocContent, DocInfo, LogEntry, Pin, Preferences, TaskPatch, VaultState, WeekData, WeekOverrides, Weekday } from '@shared/types'
 import { withRating, type Rating } from '@shared/ratings'
 import { isoDate, isoWeek, parseDate } from '@shared/time'
+import { readDashboard } from './dashboard'
 import { parseInbox, parseTasks } from './parser'
 import { addInboxItem, addSubtask, deleteTask, indentTask, insertTask, patchTask, removeInboxItem, reorderTask, stampLastUpdated, takeDone } from './edits'
 import { AGENT_OUTPUT_DIR, CONTEXT_DIR, DECISIONS_DIR, INBOX_FILE, PREFERENCES_FILE, PROJECTS_DIR, PROMPTS_DIR, TASKS_DIR, TODOS_FILE, WEEKLY_DIR, WORKFLOWS_DIR, archiveFile, briefFile, weeklyFile } from '@shared/paths'
@@ -56,6 +57,10 @@ export class VaultService {
   read(rel: string): string | null {
     const p = this.abs(rel)
     return existsSync(p) ? readFileSync(p, 'utf8') : null
+  }
+
+  dashboard(project: string) {
+    return readDashboard(this.root, project, this.preferences.categories.map((c) => c.key))
   }
 
   private write(rel: string, text: string, message: string) {
