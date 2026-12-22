@@ -68,7 +68,8 @@ export function namedDays(text: string, now: Date): string[] | null | 'unsupport
   const explicit = (m: RegExpMatchArray, i: number) => (i < 0 ? (unsupported = true) : add(m, i))
   const onDate = (m: RegExpMatchArray, day: number, month: number, year = t.slice(m.index! + m[0].length).match(/^,?\s*(20\d\d)\b/)?.[1]) =>
     explicit(m, dates.findIndex((d) => d.getDate() === day && d.getMonth() === month && (!year || d.getFullYear() % 100 === Number(year) % 100)))
-  for (const m of t.matchAll(/\b(\d{4}-\d\d-\d\d)\b/g)) explicit(m, dates.findIndex((d) => isoDate(d) === m[1]))
+  // ISO dates, also unpadded ("2027-3-1").
+  for (const m of t.matchAll(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/g)) explicit(m, dates.findIndex((d) => d.getFullYear() === Number(m[1]) && d.getMonth() === Number(m[2]) - 1 && d.getDate() === Number(m[3])))
   for (const m of t.matchAll(/(?<![\d.\/])(\d{1,2})[.\/](\d{1,2})([.\/]\d{2,4}|\.)?(?![\d\/]|\.\d|\s*h)/g)) {
     const [day, month, year] = [Number(m[1]), Number(m[2]) - 1, m[3]?.slice(1) || undefined]
     // A bare "2.5" or "1/3" is usually a number: it counts as a date only if it is one of the planned ones or reads like one.
@@ -89,7 +90,8 @@ export function namedDays(text: string, now: Date): string[] | null | 'unsupport
     for (const pattern of patterns) for (const m of t.matchAll(new RegExp(pattern, 'g'))) onDate(m, Number(m[0].match(/\d+/)![0]), month)
   })
   if (unsupported) return 'unsupported'
-  if (/\b(week|weeks|weekend|fortnight|month|\d+ days|next days|coming days|every ?day|daily)\b/.test(t)) return null
+  // A span word widens the request ("plan my week, light Friday"), unless the days are restricted: "only Friday this week" is Friday.
+  if (!(found.length && /\b(only|just)\b/.test(t)) && /\b(week|weeks|weekend|fortnight|month|\d+ days|next days|coming days|every ?day|daily)\b/.test(t)) return null
   found.sort((a, b) => a.at - b.at)
   const days = new Set(found.map((f) => f.i))
   // "move it from Monday to Friday" names two days, not the ones between.

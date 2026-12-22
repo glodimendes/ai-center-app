@@ -239,6 +239,10 @@ describe('days named in a plan request', () => {
   it('narrows to the days it names', () => {
     expect(namedDays('plan tomorrow, thesis in the morning', now)).toEqual(['2026-12-23'])
     expect(namedDays('no calls today', now)).toEqual(['2026-12-22'])
+    expect(namedDays('only Friday this week', now)).toEqual(['2026-12-25'])
+    expect(namedDays('Plan 2027-3-1', now)).toBe('unsupported')
+    expect(namedDays('plan 2026-12-24', now)).toEqual(['2026-12-24'])
+    expect(namedDays('a light week please', now)).toBeNull()
     expect(namedDays('deep work on Tuesday', now)).toEqual(['2026-12-22'])
     expect(namedDays('next Tuesday: admin', now)).toEqual(['2026-12-29'])
     expect(namedDays('only 24 December', now)).toEqual(['2026-12-24'])
