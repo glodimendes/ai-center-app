@@ -1,6 +1,43 @@
 # MCP tools, the feed and the assistant
 
-Claude Code, Codex, AionUI or any other MCP client can read your plan and report back to AI Center. Connect them from **Settings → Connect AI tools**, which shows the command or config for each tool and can write a small `ai-center` skill into a Claude Code profile.
+Claude Code, Codex, AionUI or any other MCP client can read your plan and report back to AI Center. Connect them from **Settings → Connect AI tools**, which shows the command or config for each tool and can write a small `ai-center` skill into a Claude Code profile. To run those tools as agents inside Up.computer, see [Using Up.computer](#using-upcomputer).
+
+## Using Up.computer
+
+Up.computer can run your agents next to AI Center, which stays the planner. Claims about Up.computer were checked on 2026-12-22 against its desktop alpha (CLI `--help` and the text shipped in the app), not clicked through. Menus may change.
+
+**Connect the tools.** Either way, copy what **Settings → Connect AI tools** shows:
+
+- A Claude Code agent loads the MCP servers of its Claude profile, so set up the profile Up.computer uses as for Claude Code. The same is expected for Codex and `~/.codex/config.toml` (unverified).
+- Or add it to Up.computer itself: **Settings → MCP servers → Add server**, named `ai-center`, with the command and arguments from the JSON block. That section shows only where the connected Up.computer server supports it (unverified here).
+
+**Work protocol** for each piece of work (tool details under [Tools](#tools)):
+
+1. `get_context`, passing the project.
+2. `post_result` once at the end. Set `ref` to the project note's file name, `:` and an id of this piece of work, such as `Sample:login-fix`. The result then shows on that project's [dashboard](dashboard.md). The id matters: a source posts each `ref` only once, so a bare project name would block its next result.
+3. `log_work` for time spent, with a `task_id` from `list_tasks` so it counts on the dashboard.
+4. `propose_task` for follow-ups, with the project's `heading`. It waits for your Accept.
+
+**Mail and calendar** actions stay in AI Center: it sends and writes only through [the executor](#the-executor), after your click. This covers AI Center's tools only. An Up.computer agent with its own mail or calendar tools, or with access to your files, is not bound by it.
+
+**Permission mode.** New threads may default to **Full access** (commands and edits without prompts). Choose the mode for each thread: **Supervised** asks before commands and file changes, **Auto-accept edits** asks before other actions.
+
+**Telemetry.** Up.computer shares anonymous usage data. Switch it off in **Settings → About → Share anonymous usage data**, or start it with `UPCOMPUTER_TELEMETRY_ENABLED=false` or `DO_NOT_TRACK=1` set.
+
+**Project dashboards.** A project's own dashboard settings live in `projects/<project>/dashboard.md` in the vault ([format](dashboard.md)). For `projects/Sample.md`, that is `projects/Sample/dashboard.md`:
+
+```markdown
+---
+version: 1
+project: Sample
+widgets:
+  - next-actions
+  - results
+  - proposals
+---
+```
+
+**Fallback.** If Up.computer doesn't work for you, use T3 Code with the same Claude Code or Codex setup (not tested with AI Center).
 
 ## Tools
 

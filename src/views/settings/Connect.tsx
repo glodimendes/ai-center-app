@@ -5,7 +5,16 @@ import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
 import { Button } from '@/components/ui'
 
-/** How to point outside tools (Claude Code, Codex, AionUI) at the app's MCP server. */
+const DASHBOARD_EXAMPLE = `---
+version: 1
+project: Sample
+widgets:
+  - next-actions
+  - results
+  - proposals
+---`
+
+/** How to point outside tools (Claude Code, Codex, AionUI, Up.computer) at the app's MCP server. */
 export function ConnectSettings() {
   const [info, setInfo] = useState<ConnectInfo | null>(null)
   const [showSkill, setShowSkill] = useState(false)
@@ -42,6 +51,25 @@ export function ConnectSettings() {
       </Block>
       <Block title="AionUI and other MCP clients" desc="Import this in the tool's MCP settings.">
         <Snippet text={info.json} />
+      </Block>
+      <Block title="Up.computer" desc="To run your agents there, next to AI Center. More in docs/mcp.md, “Using Up.computer”.">
+        <ul className="list-disc pl-4 space-y-1.5 text-[12px] leading-relaxed">
+          <li>
+            Claude Code agents there use their Claude profile’s setup above (expected for Codex too, not verified). Or add the command and arguments from the JSON under Up.computer’s Settings → MCP servers, where shown.
+          </li>
+          <li>
+            Ask agents to call get_context for the project, then post_result once with a ref such as <code>Sample:login-fix</code> (project note name, then an id of this work), so it shows on the project’s dashboard. log_work records time; propose_task waits for your
+            Accept.
+          </li>
+          <li>Mail and calendar actions stay in AI Center, after your click. That does not limit other mail or calendar tools an agent has there.</li>
+          <li>New threads may default to Full access: choose the permission mode deliberately.</li>
+          <li>Up.computer shares anonymous usage data. Switch it off in its Settings → About.</li>
+          <li>If it doesn’t work for you, T3 Code is the fallback (not tested with AI Center).</li>
+          <li>
+            A project’s own dashboard settings go in <code>projects/&lt;project&gt;/dashboard.md</code> in the vault, for example:
+          </li>
+        </ul>
+        <Snippet text={DASHBOARD_EXAMPLE} />
       </Block>
       <Block title="Scheduled tasks" desc="Optional work to schedule in one of those tools, not in AI Center: copy a prompt into a new scheduled task there.">
         {info.scheduled.map((t) => (
