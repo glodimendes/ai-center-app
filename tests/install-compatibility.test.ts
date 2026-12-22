@@ -107,6 +107,7 @@ it('keeps macOS sync records isolated when switching to Google and back', async 
       syncStateFile: () => file,
       calendarGeneration: 0,
       events: [{ id: 'mac-event', calendarId: calendar.id, plannerBlockId: 'block', start, end }],
+      unconfirmed: new Map(),
       push: vi.fn(),
       refreshCalendar: vi.fn(),
       pullRemote: vi.fn(),

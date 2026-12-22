@@ -5,7 +5,7 @@ import type { EstimateSuggestion } from '@shared/api'
 import { fmtDuration } from '@shared/time'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
-import { askerName, cx, inlineMd } from '@/lib/util'
+import { askerName, inlineMd } from '@/lib/util'
 import { Button, Dot, Modal } from './ui'
 
 /** Claude Haiku (or Codex, in Settings) suggests estimates for tasks without one; the user ticks what to keep. */
@@ -29,7 +29,7 @@ export function EstimateSuggestions({ onClose }: { onClose: () => void }) {
   const set = (id: string, patch: Partial<EstimateSuggestion & { on: boolean }>) => setRows((rs) => rs!.map((r) => (r.taskId === id ? { ...r, ...patch } : r)))
 
   return (
-    <Modal onClose={onClose} width="max-w-2xl">
+    <Modal title="Suggested estimates" onClose={onClose} width="max-w-2xl">
       <div className="p-6 flex flex-col gap-3 text-[12.5px]">
         <div className="flex items-center gap-2">
           <Sparkles size={16} className="text-accent" />
@@ -50,7 +50,7 @@ export function EstimateSuggestions({ onClose }: { onClose: () => void }) {
         {rows && rows.length > 0 && (
           <div className="max-h-[55vh] overflow-y-auto -mx-1 px-1 flex flex-col divide-y divide-line/60">
             {rows.map((r) => (
-              <label key={r.taskId} className={cx('flex items-center gap-2 py-1.5', !r.on && 'opacity-50')}>
+              <label key={r.taskId} className="flex items-center gap-2 py-1.5">
                 <input type="checkbox" checked={r.on} onChange={(e) => set(r.taskId, { on: e.target.checked })} />
                 <Dot color={areaColor(s, r.category)} />
                 <span className="flex-1 min-w-0">

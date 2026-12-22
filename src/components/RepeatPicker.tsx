@@ -39,7 +39,7 @@ export function RepeatPicker({ value, onPick, perWeek, onHabit }: { value?: stri
             </option>
           ))}
         </select>
-        <button onClick={() => onPick(`${n}${unit}`)} className="ml-auto px-2 h-6 rounded bg-accent text-white">
+        <button onClick={() => onPick(`${n}${unit}`)} className="ml-auto px-2 h-7 rounded bg-accent-btn text-white">
           Set
         </button>
       </div>
@@ -49,13 +49,13 @@ export function RepeatPicker({ value, onPick, perWeek, onHabit }: { value?: stri
           <button
             key={d}
             onClick={() => setDays(days.includes(d) ? days.filter((x) => x !== d) : [...days, d])}
-            className={cx('w-5 h-6 rounded border border-line', days.includes(d) && 'bg-accent text-white border-accent')}
+            className={cx('w-7 h-7 rounded border border-line', days.includes(d) && 'bg-accent-btn text-white border-accent')}
             title={DAY_KEYS[d]}
           >
             {label}
           </button>
         ))}
-        <button disabled={!days.length} onClick={() => onPick([...days].sort().map((d) => DAY_KEYS[d]).join(','))} className="ml-auto px-2 h-6 rounded bg-accent text-white disabled:opacity-40">
+        <button disabled={!days.length} onClick={() => onPick([...days].sort().map((d) => DAY_KEYS[d]).join(','))} className="ml-auto px-2 h-7 rounded bg-accent-btn text-white disabled:opacity-40">
           Set
         </button>
       </div>
@@ -71,7 +71,7 @@ export function RepeatPicker({ value, onPick, perWeek, onHabit }: { value?: stri
           <div className="flex items-center gap-1">
             <input type="number" min={1} max={7} value={times} onChange={(e) => setTimes(Math.min(7, Math.max(1, Number(e.target.value) || 1)))} className="w-12 h-6 px-1 rounded border border-line bg-bg" />
             <span>× a week</span>
-            <button onClick={() => onHabit(times)} className="ml-auto px-2 h-6 rounded bg-accent text-white">
+            <button onClick={() => onHabit(times)} className="ml-auto px-2 h-7 rounded bg-accent-btn text-white">
               Set
             </button>
           </div>

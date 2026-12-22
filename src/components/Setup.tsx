@@ -29,7 +29,7 @@ export function Setup() {
 
   const provider = s.settings.calendarProvider
   return (
-    <Modal onClose={() => finish()} width="max-w-xl">
+    <Modal title="Welcome to AI Center" onClose={() => finish()} width="max-w-xl">
       <div className="p-6 space-y-5">
         <div className="flex items-start gap-3">
           <RootLogo size={32} />
@@ -37,7 +37,7 @@ export function Setup() {
             <h2 className="text-[16px] font-semibold">Welcome to AI Center</h2>
             <p className="text-[12.5px] text-muted mt-0.5">A planner over your notes and calendars that your AI tools can report to. Three quick choices; change any of them later in Settings. A checklist on Home walks you through the rest.</p>
           </div>
-          <button onClick={() => finish()} className="text-faint hover:text-ink" title="Skip setup">
+          <button onClick={() => finish()} className="hit text-faint hover:text-ink" title="Skip setup">
             <X size={16} />
           </button>
         </div>
@@ -88,7 +88,7 @@ export function Setup() {
                 ['google', 'Google Calendar']
               ] as const
             ).map(([k, label]) => (
-              <button key={k} onClick={() => act(api.saveSettings({ calendarProvider: k }))} className={cx('px-3 py-1.5 text-[12.5px]', provider === k ? 'bg-accent text-white' : 'bg-panel hover:bg-sunken')}>
+              <button key={k} onClick={() => act(api.saveSettings({ calendarProvider: k }))} className={cx('px-3 py-1.5 text-[12.5px]', provider === k ? 'bg-accent-btn text-white' : 'bg-panel hover:bg-sunken')}>
                 {label}
               </button>
             ))}

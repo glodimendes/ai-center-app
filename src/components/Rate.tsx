@@ -48,7 +48,9 @@ export function RateBar({ kind, refKey }: { kind: RatingKind; refKey: string }) 
 /** "Something was missed": a count for the week and a note on what it was. */
 export function MissedButton() {
   const s = useStore((st) => st.state)!
-  const count = thisWeek(s)?.ratings?.filter((r) => r.missed).length ?? 0
+  const missed = thisWeek(s)?.ratings?.filter((r) => r.missed) ?? []
+  const count = missed.length
+  const showMissed = useStore((st) => st.showMissed)
   const [asking, setAsking] = useState(false)
   const [note, setNote] = useState('')
   const save = () => (void act(api.addRating({ date: isoDate(new Date()), kind: 'missed', missed: true, note })), setAsking(false), setNote(''))
@@ -63,6 +65,15 @@ export function MissedButton() {
           onKeyDown={(e) => (e.key === 'Enter' ? save() : e.key === 'Escape' && setAsking(false))}
           className="w-52 bg-transparent border-b border-line outline-none focus:border-accent text-[12.5px]"
         />
+      )}
+      {!asking && count > 0 && (
+        <button
+          onClick={() => showMissed(isoWeek(new Date()), count - 1)}
+          title="Show this item in Review"
+          className="no-drag max-w-52 @max-3xl:max-w-32 truncate text-[12px] text-accent hover:underline"
+        >
+          Missed: {missed[count - 1].note || 'no note'}
+        </button>
       )}
       <Button kind="ghost" onClick={() => (asking ? save() : setAsking(true))} title="Tell the baseline that something the assistant should have caught was missed">
         <AlertCircle size={13} /> Something was missed{count > 0 ? ` · ${count}` : ''}

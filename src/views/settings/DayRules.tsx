@@ -6,7 +6,7 @@ import { DurationInput, input } from './AreaSettings'
 
 const DAYS: Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
 
-const chip = (on: boolean) => cx('h-6 px-2 rounded-full border text-[11px] capitalize', on ? 'bg-accent text-white border-accent' : 'border-line text-muted hover:text-ink')
+const chip = (on: boolean) => cx('h-7 px-2 rounded-full border text-[11px] capitalize', on ? 'bg-accent-btn text-white border-accent' : 'border-line text-muted hover:text-ink')
 
 /** Rules for some days, so routine changes are a setting, not code: a lighter half-day, no evening work, a cap… */
 export function DayRules({ prefs, setPrefs }: { prefs: Preferences; setPrefs: (p: Preferences) => void }) {

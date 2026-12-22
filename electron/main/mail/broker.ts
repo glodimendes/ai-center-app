@@ -99,6 +99,9 @@ const cap = (v: unknown, n: number) => String(v ?? '').slice(0, n)
 /** Header fields are bounded here, whatever the source returns. */
 const bound = <T extends MailMeta>(m: T): T => ({ ...m, id: cap(m.id, 200), from: cap(m.from, 200), subject: cap(m.subject, 300), date: cap(m.date, 40) })
 
+/** A call the broker won't serve: the run's call log says so. */
+export class MailRefused extends Error {}
+
 /** What one run may see of a mailbox. The batch is a snapshot: what the run sees later is what was in the mailbox at its mail_list. */
 export class SessionMail {
   private batch: MailMeta[] | null = null
@@ -115,7 +118,7 @@ export class SessionMail {
   }
 
   private count() {
-    if (++this.calls > this.limits.calls) throw new Error(`Mail call limit reached (${this.limits.calls} per run).`)
+    if (++this.calls > this.limits.calls) throw new MailRefused(`Mail call limit reached (${this.limits.calls} per run).`)
   }
 
   private snapshot(): MailMeta[] {
@@ -150,7 +153,7 @@ export class SessionMail {
   get(id: string): Mail {
     this.count()
     const mail = this.mails.get(id)
-    if (!this.batch?.some((m) => m.id === id) || !mail) throw new Error("That id isn't in this run's batch. Call mail_list first and use its ids.")
+    if (!this.batch?.some((m) => m.id === id) || !mail) throw new MailRefused("That id isn't in this run's batch. Call mail_list first and use its ids.")
     return mail
   }
 }

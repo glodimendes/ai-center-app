@@ -92,7 +92,7 @@ export function MailDrafts({ refresh, account, onCount, chatOnly }: { refresh: u
       </div>
     ))}
     {!editing && notice && <p role="status" className="mt-2">{notice}</p>}
-    {editing && <Modal onClose={() => { if (!busy) { setApproval(undefined); setEditing(undefined) } }}>
+    {editing && <Modal title={approval ? 'Confirm Gmail action' : 'Edit reply'} onClose={() => { if (!busy) { setApproval(undefined); setEditing(undefined) } }}>
       <div className="space-y-3 p-6">
         <h3 className="font-semibold">{approval ? 'Confirm Gmail action' : 'Edit reply'}</h3>
         {approval && <p>From {approval.account}</p>}

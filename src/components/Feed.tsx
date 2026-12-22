@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { parseTokens } from '@shared/tokens'
+import { parseTokens, taskInWords } from '@shared/tokens'
 import { defaultSection, type Proposal, type ResultItem } from '@shared/feed'
 import { reportChatDecision } from '@/lib/assistantChat'
 import { api } from '@/lib/api'
@@ -12,20 +12,18 @@ import { RateBar } from './Rate'
 export function ProposedTask({ proposal, result }: { proposal: Proposal; result?: ResultItem }) {
   const [text, setText] = useState(proposal.text)
   const [heading, setHeading] = useState(proposal.heading)
+  const [editing, setEditing] = useState(false)
   const sections = useStore((st) => st.state)!.vault.sections.map((x) => x.path)
   const openDoc = useStore((st) => st.openDoc)
   const section = defaultSection(sections, heading)
   const meta = [proposal.source, reviewTime(proposal.createdAt), proposal.source === 'Chat' && 'Nothing happens until you click'].filter(Boolean).join(' · ')
-  const { title, due, dueZone, priority } = parseTokens(text, new Date())
-  const chip = 'rounded bg-sunken px-1.5 py-0.5 text-xs font-normal text-muted'
+  const now = new Date()
+  const { title } = parseTokens(text, now)
+  // Everything after the title; empty for a plain line.
+  const words = taskInWords(text, now)
+  const trailing = words === text ? '' : words.slice(title.length).replace(/^ · /, '')
   return (
-    <HomeRow kind="Task" title={
-      <span className="flex flex-wrap items-baseline gap-1.5">
-        <span>{inline(title || 'Proposed task', proposal.id)}</span>
-        {due && <span className={chip}>Due {due}{dueZone && ` (${dueZone})`}</span>}
-        {priority && <span className={`${chip} capitalize`}>{priority} priority</span>}
-      </span>
-    } meta={meta}>
+    <HomeRow kind="Task" title={inline(title || 'Proposed task', proposal.id)} meta={meta} trailing={trailing} initialOpen={proposal.source === 'Chat'}>
       {result ? (
         <>
           <button className="text-accent underline" onClick={() => openDoc(result.path)}>{result.title}</button>
@@ -37,7 +35,15 @@ export function ProposedTask({ proposal, result }: { proposal: Proposal; result?
         event.preventDefault()
         if (section && text.trim()) void act(api.feedAccept(proposal.id, text, section).then(() => reportChatDecision(proposal.source, text, 'Added to Tasks by your click.')), `Added to ${section.join(' › ')}`)
       }}>
-        <input aria-label="Task text" className="flex-1 min-w-40 rounded border border-line bg-panel px-2 py-1" value={text} onChange={(e) => setText(e.target.value)} />
+        {/* Read as words; the line as it will be saved, tokens and all, only on asking. */}
+        {editing ? (
+          <input autoFocus aria-label="Task text" className="flex-1 min-w-40 rounded border border-line bg-panel px-2 py-1" value={text} onChange={(e) => setText(e.target.value)} />
+        ) : (
+          <>
+            <p className="flex-1 min-w-40 whitespace-pre-wrap break-words">{taskInWords(text, now)}</p>
+            <Button kind="ghost" onClick={() => setEditing(true)}>Edit text</Button>
+          </>
+        )}
         <SectionSelect sections={sections} value={section} onChange={setHeading} />
         <button className="rounded-md bg-accent-btn px-2.5 py-1 text-white disabled:opacity-40" disabled={!section || !text.trim()}>Accept</button>
         <button type="button" data-review-dismiss className="rounded-md px-2.5 py-1 text-muted hover:bg-hover" onClick={() => void act(api.feedDismiss(proposal.id).then(() => reportChatDecision(proposal.source, proposal.text, 'Dismissed.')))}>Dismiss</button>
@@ -76,7 +82,7 @@ export function ResultSuggestion({ result, text }: { result: ResultItem; text: s
   const openDoc = useStore((st) => st.openDoc)
   const section = defaultSection(sections, heading)
   return (
-    <HomeRow kind="Task" title={inline(text, text)} meta={`${result.source} · ${reviewTime(result.created)}`}>
+    <HomeRow kind="Task" title={inline(taskInWords(text, new Date()), text)} meta={`${result.source} · ${reviewTime(result.created)}`}>
       <button className="text-accent underline" onClick={() => openDoc(result.path)}>{result.title}</button>
       <div className="flex flex-wrap items-center gap-2">
         <SectionSelect sections={sections} value={section} onChange={setHeading} />

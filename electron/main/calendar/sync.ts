@@ -1,4 +1,5 @@
 import { BUNDLE_TAG_PREFIX } from '@shared/calendar-bundles'
+import { calendarTarget, protectedCalendar } from '@shared/calendar-targets'
 import type { EventRepeat } from '@shared/api'
 import { isAppOnlyLog } from '@shared/record'
 import type { Block, CalEvent, CalendarInfo, Preferences, SyncOp, Task } from '@shared/types'
@@ -15,34 +16,36 @@ export function blockDescription(block: Block, tasks: Map<string, Task>): string
   return [...lines, '', 'Planned by AI Center'].join('\n').trim()
 }
 
-export const protectedCalendar = (name: string, names: string[]) => names.some((p) => name.toLowerCase().startsWith(p.toLowerCase()))
+export { protectedCalendar }
 
-const RRULES: Record<EventRepeat, string> = { daily: 'FREQ=DAILY', weekdays: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', weekly: 'FREQ=WEEKLY', monthly: 'FREQ=MONTHLY' }
+const RRULES = { daily: 'FREQ=DAILY', weekdays: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', weekly: 'FREQ=WEEKLY', monthly: 'FREQ=MONTHLY' }
 
 /** A repeat as an iCalendar rule (Google); the macOS helper builds the same from the name. */
-export const rrule = (repeat: EventRepeat) => `RRULE:${RRULES[repeat]}`
+export const rrule = (repeat: EventRepeat) => typeof repeat === 'string'
+  ? `RRULE:${RRULES[repeat]}`
+  : `RRULE:FREQ=${repeat.frequency.toUpperCase()};INTERVAL=${repeat.interval}`
 
 /** Why a new event of the user's own can't be created, or null. */
-export function newEventProblem(ev: { calendarId: string; title: string; start: string; end: string; repeat?: string }, calendars: CalendarInfo[], prefs: Preferences): string | null {
+export function newEventProblem(ev: { calendarId: string; title: string; start: string; end: string; repeat?: EventRepeat | string }, calendars: CalendarInfo[], prefs: Preferences): string | null {
   const cal = calendars.find((c) => c.id === ev.calendarId)
   if (!cal) return 'Pick a calendar.'
   if (protectedCalendar(cal.name, prefs.protectedCalendars)) return `"${cal.name}" is protected; the app never changes it.`
   if (!cal.writable) return `"${cal.name}" is read-only.`
   if (!ev.title.trim()) return 'The title can’t be empty.'
   if (!(new Date(ev.end).getTime() > new Date(ev.start).getTime())) return 'The end must be after the start.'
-  if (ev.repeat && !(ev.repeat in RRULES)) return 'Unknown repeat.'
+  if (ev.repeat && (typeof ev.repeat === 'string' ? !Object.hasOwn(RRULES, ev.repeat) : !ev.repeat || !['daily', 'weekly', 'monthly', 'yearly'].includes(ev.repeat.frequency) || !Number.isInteger(ev.repeat.interval) || ev.repeat.interval < 1 || ev.repeat.interval > 999)) return 'Unknown repeat.'
   // The first occurrence is the start date whatever the rule says, so it has to fit the rule.
   if (ev.repeat === 'weekdays' && [0, 6].includes(parseDate(ev.start).getDay())) return 'An event repeating on weekdays starts on a weekday.'
   return null
 }
 
 /** The calendar a block is written to, or why it can't be. */
-function targetCalendar(b: Block, byName: Map<string, CalendarInfo>, prefs: Preferences): { calendar?: CalendarInfo; problem?: string } {
-  const cal = byName.get(b.calendarName)
-  if (!cal) return { problem: `Calendar "${b.calendarName}" not found for "${b.title}". Check the category's calendar name in preferences.` }
-  if (protectedCalendar(cal.name, prefs.protectedCalendars)) return { problem: `"${b.title}" targets the protected calendar "${cal.name}". Pick another calendar for this area in Settings.` }
-  if (!cal.writable) return { problem: `Calendar "${b.calendarName}" is read-only.` }
-  return { calendar: cal }
+function targetCalendar(b: Block, calendars: CalendarInfo[], prefs: Preferences): { calendar?: CalendarInfo; problem?: string } {
+  const { calendar, reason } = calendarTarget(b.calendarName, calendars, prefs.protectedCalendars)
+  if (calendar) return { calendar }
+  if (reason === 'missing') return { problem: `Calendar "${b.calendarName}" not found for "${b.title}". Check the category's calendar name in preferences.` }
+  if (reason === 'protected') return { problem: `"${b.title}" targets the protected calendar "${b.calendarName}". Pick another calendar for this area in Settings.` }
+  return { problem: `Calendar "${b.calendarName}" is read-only.` }
 }
 
 /**
@@ -62,7 +65,7 @@ export function blockOps(
   if (old && protectedCalendar(old.name, prefs.protectedCalendars)) return { ops: [], problem: `"${old.name}" is protected; the app never changes it.` }
   const removal = (): SyncOp => ({ op: 'delete', blockId, title: block?.title ?? '', start: block?.start ?? '', end: block?.end ?? '', calendarName: old?.name ?? '', calendarId: existing!.calendarId, eventId: existing!.eventId })
   if (!block || !SYNCED_KINDS.has(block.kind)) return { ops: existing ? [removal()] : [] }
-  const { calendar, problem } = targetCalendar(block, new Map(calendars.map((c) => [c.name, c])), prefs)
+  const { calendar, problem } = targetCalendar(block, calendars, prefs)
   if (!calendar) return { ops: [], problem }
   const base = { blockId, title: block.title, start: block.start, end: block.end, calendarName: calendar.name, calendarId: calendar.id, description: blockDescription(block, new Map(tasks.map((t) => [t.id, t]))) }
   if (!existing) return { ops: [{ op: 'create', ...base }] }
@@ -93,7 +96,6 @@ export function buildSyncDiff(
     const t = new Date(s).getTime()
     return t >= from && t < to
   }
-  const byName = new Map(calendars.map((c) => [c.name, c]))
   const taskMap = new Map(tasks.map((t) => [t.id, t]))
   const problems: string[] = []
   const ops: SyncOp[] = []
@@ -102,7 +104,7 @@ export function buildSyncDiff(
   const existing = new Map(events.filter((e) => e.plannerBlockId && !e.plannerBlockId.startsWith(BUNDLE_TAG_PREFIX) && inWindow(e.start)).map((e) => [e.plannerBlockId!, e]))
 
   for (const b of desired) {
-    const { calendar: cal, problem } = targetCalendar(b, byName, prefs)
+    const { calendar: cal, problem } = targetCalendar(b, calendars, prefs)
     if (!cal) {
       problems.push(problem!)
       continue

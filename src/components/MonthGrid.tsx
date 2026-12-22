@@ -50,7 +50,7 @@ export function MonthGrid({ days, month, items, allDay, flags, selectedId, onSel
               <div className="flex justify-center pt-1">
                 <button
                   onClick={(e) => (e.stopPropagation(), onOpenDay(d))}
-                  className={cx('min-w-6 h-6 px-1 rounded-full text-[12px]', d === today ? 'bg-accent text-white font-semibold' : 'hover:bg-hover', date.getMonth() !== current && d !== today && 'text-faint')}
+                  className={cx('min-w-6 h-6 px-1 rounded-full text-[12px]', d === today ? 'bg-accent-btn text-white font-semibold' : 'hover:bg-hover', date.getMonth() !== current && d !== today && 'text-faint')}
                   title="Open this day"
                 >
                   {date.getDate()}

@@ -1,5 +1,5 @@
 import type { Priority, Timing } from './types'
-import { parseRepeat } from './repeat'
+import { describeRepeat, parseRepeat } from './repeat'
 import { isZone } from './deadline'
 
 // Inline task metadata. Everything is optional so plain checklist lines keep working.
@@ -231,4 +231,79 @@ export function editTokens(body: string, edit: TokenEdit, today: Date): string {
     else if (token) out = `${out.trimEnd()} ${token}`
   }
   return out.replace(/[ \t]{2,}/g, ' ').trimEnd()
+}
+
+// Metadata as words, for display only: the line in the vault keeps its tokens.
+
+/** "Dec 21", with the year when it isn't this one. */
+export function dayWords(iso: string, today: Date): string {
+  const [y, m, d] = iso.split('-').map(Number)
+  return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(y === today.getFullYear() ? {} : { year: 'numeric' }) })
+}
+
+/** A day with its weekday: "Mon, Dec 21", with the year when it isn't this one. */
+export const weekdayWords = (iso: string, today: Date): string => {
+  const [y, m, d] = iso.split('-').map(Number)
+  return new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', ...(y === today.getFullYear() ? {} : { year: 'numeric' }) })
+}
+
+/** A span of days: "Dec 21 – 27", "Nov 30 – Dec 6"; both years when either isn't this one. */
+export function rangeWords(from: string, to: string, today: Date): string {
+  const [a, b] = [from, to].map((iso) => {
+    const [y, m, d] = iso.split('-').map(Number)
+    return new Date(y, m - 1, d)
+  })
+  const year = a.getFullYear() !== today.getFullYear() || b.getFullYear() !== today.getFullYear()
+  // Intl puts thin spaces round the dash.
+  return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', ...(year ? { year: 'numeric' } : {}) }).formatRange(a, b).replace(/\s+/g, ' ')
+}
+
+/** The short day of lists: "Today", "Tomorrow", "Fri" within the week, else "Dec 21". */
+export function shortDay(iso: string, today: Date): string {
+  const [y, m, d] = iso.split('-').map(Number)
+  const day = new Date(y, m - 1, d)
+  const diff = Math.round((day.getTime() - new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()) / 86_400_000)
+  if (diff === 0) return 'Today'
+  if (diff === 1) return 'Tomorrow'
+  if (diff === -1) return 'Yesterday'
+  return diff > 1 && diff < 7 ? day.toLocaleDateString('en-US', { weekday: 'short' }) : dayWords(iso, today)
+}
+
+export const priorityWords = (p: Priority) => (p === 'urgent' ? 'Urgent' : `${p[0].toUpperCase()}${p.slice(1)} priority`)
+export const timingWords = (t: Timing) => (t === 'spread' ? 'Spread until due' : 'As soon as possible')
+
+/** A task line as its title followed by its metadata in words; a line without tokens is returned as written. */
+export function taskInWords(text: string, today: Date): string {
+  const p = parseTokens(text, today)
+  const words = [
+    p.due && `Due ${dayWords(p.due, today)}${p.dueZone ? ` (${p.dueZone})` : ''}`,
+    p.estimateMin && `~${formatDuration(p.estimateMin)}`,
+    p.priority && priorityWords(p.priority),
+    p.timing && timingWords(p.timing),
+    p.repeat && describeRepeat(p.repeat),
+    p.postponed && `Not before ${dayWords(p.postponed, today)}`,
+    p.perWeek && `${p.perWeek}× a week`
+  ].filter((w): w is string => Boolean(w))
+  return words.length ? [p.title, ...words].filter(Boolean).join(' · ') : text
+}
+
+const PROSE_RE = /(^|[\s(])(?:(due|postpone):(\d{4}-\d{2}-\d{2})|!(urgent|high|medium|low)|@(spread|asap)|repeat:([a-z0-9,:]*[a-z0-9])|tz:([A-Za-z][\w+-]*(?:\/[\w+-]+)*)|([1-7])x\/(?:week|w))(?=$|[\s,.;:)])/gi
+
+/** Tokens quoted inside free text, replaced where they stand. "by 31/10" is left alone: in prose it is ordinary English. */
+export function proseInWords(text: string, today: Date): string {
+  return text.replace(PROSE_RE, (match, lead: string, key?: string, date?: string, pri?: string, timing?: string, repeat?: string, zone?: string, perWeek?: string) => {
+    if (date) return `${lead}${key!.toLowerCase() === 'due' ? 'Due' : 'Not before'} ${dayWords(date, today)}`
+    if (pri) return lead + priorityWords(pri.toLowerCase() as Priority)
+    if (timing) return lead + timingWords(timing.toLowerCase() as Timing)
+    if (repeat) return parseRepeat(repeat) ? lead + describeRepeat(repeat) : match
+    if (perWeek) return `${lead}${perWeek}× a week`
+    return zone && isZone(zone) ? `${lead}(${zone})` : match
+  })
+}
+
+/** ISO dates and the planner's "at 12-04 10:00" in generated messages, as short days. */
+export function readableDates(text: string, today: Date): string {
+  return text
+    .replace(/\b\d{4}-\d{2}-\d{2}\b/g, (iso) => shortDay(iso, today))
+    .replace(/\bat (\d{2}-\d{2}) (?=\d{2}:\d{2})/g, (_m, md: string) => `at ${shortDay(`${today.getFullYear()}-${md}`, today)} `)
 }

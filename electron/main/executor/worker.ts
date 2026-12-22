@@ -8,6 +8,7 @@ import { GmailMcpClient, prefetchGmail } from '../mail/gmail-mcp'
 import { MailDrafts } from '../mail/drafts'
 import { CalendarExecutor } from './calendar'
 import { MailExecutor } from './mail'
+import { serve } from './lanes'
 import type { WorkerRequest } from './client'
 
 export type BundleContext = { scope?: string; protectedNames: string[] }
@@ -53,6 +54,8 @@ function handlers() {
     async mailSnapshot(query?: string) {
       const account = auth.account
       const source = await prefetchGmail(new GmailMcpClient(() => auth.accessToken()), { query })
+      // Reads don't wait for a sign-in: never label one account's mail with another.
+      if (account !== auth.account) throw new Error('The Google account changed.')
       const list = source.list()
       return { account, list, messages: list.map(({ id }) => source.get(id)) }
     },
@@ -103,21 +106,7 @@ export async function runWorker() {
   app.dock?.hide()
   process.on('disconnect', () => app.exit(0))
   await app.whenReady()
-  const operations = handlers()
-  let queue = Promise.resolve()
-  process.on('message', (request: WorkerRequest) => {
-    queue = queue.then(async () => {
-      const { id, method, args } = request
-      if (!Object.hasOwn(operations, method)) return
-      try {
-        const call = operations[method] as (...args: unknown[]) => unknown
-        process.send?.({ id, result: await call(...args) })
-      } catch (error) {
-        // Google client errors can carry request configuration and credentials.
-        const message = error instanceof Error ? error.message : 'Google operation failed.'
-        process.send?.({ id, error: message })
-      }
-    })
-  })
+  const answer = serve(handlers(), (reply) => process.send?.(reply))
+  process.on('message', (request: WorkerRequest) => void answer(request))
   process.send({ ready: true })
 }

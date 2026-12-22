@@ -1,6 +1,7 @@
 import { mathText } from './math'
 import { NO_AREA, noAreaCategory } from '@shared/categories'
 import type { AppState } from '@shared/api'
+import { proseInWords } from '@shared/tokens'
 import type { CategoryPref, ContextEngine, Task } from '@shared/types'
 
 /** A path as the user would say it: `~` for the home folder. */
@@ -25,8 +26,10 @@ export function inlineMd(s: string): string {
 }
 
 function formatInlineMd(s: string): string {
+  // Tokens quoted in the text read as words; code stays as written.
+  const words = s.split(/(`[^`]*`)/).map((part, i) => (i % 2 ? part : proseInWords(part, new Date()))).join('')
   // Quotes too: a link's address goes into an attribute, and the text may come from outside tools.
-  const esc = s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+  const esc = words.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
   return esc
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/`([^`]+)`/g, '<code class="px-1 rounded bg-sunken text-[12px]">$1</code>')

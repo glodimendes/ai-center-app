@@ -86,6 +86,21 @@ it('exposes proposal only in agent sessions, writes only the reviewed bundle and
   ])
 })
 
+it('approves only selected original changes and consumes the proposal once', async () => {
+  const { executor, apply } = fixture()
+  await executor.propose([create, { ...create, title: 'Second' }, { ...create, title: 'Third' }])
+  const bundle = executor.list()[0]
+  const selected = { ...bundle, changes: [bundle.changes[1]] }
+  expect(() => executor.approve({ ...selected, changes: [] })).toThrow('changed')
+  expect(() => executor.approve({ ...selected, changes: [{ ...bundle.changes[1], calendar: 'Altered' }] })).toThrow('changed')
+  const ticket = executor.approve(selected)
+  await expect(executor.execute(bundle, ticket)).rejects.toThrow('changed')
+  await expect(executor.execute(selected, ticket)).resolves.toEqual({ applied: 1 })
+  expect(apply).toHaveBeenCalledTimes(1)
+  expect(apply).toHaveBeenCalledWith(bundle.changes[1], expect.any(String))
+  await expect(executor.execute(selected, ticket)).rejects.toThrow('no longer available')
+})
+
 const ipc = vi.hoisted(() => ({ exposeInMainWorld: vi.fn(), invoke: vi.fn() }))
 vi.mock('electron', () => ({ contextBridge: ipc, ipcRenderer: ipc }))
 

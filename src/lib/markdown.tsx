@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { proseInWords } from '@shared/tokens'
 import { renderMath } from './math'
 import { MATH_INLINE_SOURCE, parseSegments, type Block, type Item } from './mdparse'
 
@@ -14,6 +15,7 @@ export function inline(text: string, key = '', opts: MdOptions = {}): ReactNode[
   let last = 0
   let m: RegExpExecArray | null
   let i = 0
+  const today = new Date()
   const doc = (label: string, path: string, k: string) =>
     opts.onOpenDoc ? (
       <button key={k} onClick={() => opts.onOpenDoc!(path)} className="text-accent underline underline-offset-2 decoration-dotted hover:decoration-solid">
@@ -23,7 +25,7 @@ export function inline(text: string, key = '', opts: MdOptions = {}): ReactNode[
       <span key={k} className="text-accent">{label}</span>
     )
   while ((m = re.exec(text))) {
-    if (m.index > last) out.push(text.slice(last, m.index))
+    if (m.index > last) out.push(proseInWords(text.slice(last, m.index), today))
     const t = m[0]
     const k = `${key}${i++}`
     if (t === '\\$') out.push('$')
@@ -41,7 +43,7 @@ export function inline(text: string, key = '', opts: MdOptions = {}): ReactNode[
     } else out.push(<em key={k}>{inline(t.slice(1, -1), k, opts)}</em>)
     last = m.index + t.length
   }
-  if (last < text.length) out.push(text.slice(last))
+  if (last < text.length) out.push(proseInWords(text.slice(last), today))
   return out
 }
 
@@ -55,7 +57,7 @@ function CodeBlock({ code }: { code: string }) {
           setDone(true)
           setTimeout(() => setDone(false), 1200)
         }}
-        className="absolute top-2 right-2 text-[11px] px-2 py-0.5 rounded-md bg-panel border border-line text-muted opacity-0 group-hover/code:opacity-100"
+        className="absolute top-2 right-2 text-[11px] px-2 py-0.5 rounded-md bg-panel border border-line text-muted opacity-0 group-hover/code:opacity-100 focus-visible:opacity-100"
       >
         {done ? 'Copied' : 'Copy'}
       </button>
@@ -70,7 +72,7 @@ function Items({ items, ordered, k, opts }: { items: Item[]; ordered: boolean; k
     <L {...(ordered ? { start: items[0].num ?? 1 } : {})} className={ordered ? 'list-decimal pl-6 space-y-1' : 'pl-1 space-y-1'}>
       {items.map((it, j) => (
         <li key={j} className={it.check !== undefined || !ordered ? 'flex gap-2.5 list-none' : undefined}>
-          {it.check !== undefined && <span className={`shrink-0 mt-[5px] w-4 h-4 rounded border grid place-items-center text-[10px] ${it.check ? 'bg-accent border-accent text-white' : 'border-faint'}`}>{it.check ? '✓' : ''}</span>}
+          {it.check !== undefined && <span className={`shrink-0 mt-[5px] w-4 h-4 rounded border grid place-items-center text-[10px] ${it.check ? 'bg-accent-btn border-accent-btn text-white' : 'border-faint'}`}>{it.check ? '✓' : ''}</span>}
           {it.check === undefined && !ordered && <span className="shrink-0 mt-[calc(0.5lh-2px)] w-1 h-1 rounded-full bg-faint" />}
           <div className="min-w-0 flex-1">
             <span className={it.check ? 'text-muted line-through' : undefined}>{inline(it.text, `${k}${j}`, opts)}</span>

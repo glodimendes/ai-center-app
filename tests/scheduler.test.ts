@@ -729,6 +729,11 @@ describe('plan with a wish', () => {
       ['11:00', '12:30', 'SIDE PROJECT (LAUNCH)']
     ])
     expect(pins[0].taskIds).toEqual([t1.id, t2.id])
+    // Time already past is never pinned: what is left starts at the next 5 minutes, or nothing under 30 minutes.
+    const clip = (h: number, m: number) => focusPins(w, [other, t2, t1], busy, 's', new Date(2026, 10, 10, h, m).getTime()).map((p) => [p.start.slice(11, 16), p.end.slice(11, 16)])
+    expect(clip(8, 47)).toEqual([['08:50', '10:00'], ['11:00', '12:30']])
+    expect(clip(11, 40)).toEqual([['11:40', '12:30']])
+    expect(clip(12, 10)).toEqual([])
     const p = plan({ tasks: [other, t1, t2], events: [], prefs, weeks: weeksWithWish({}, w, prefs, 's', pins), now: at })
     const morning = p.blocks.filter((b) => b.start.startsWith('2026-11-10T08') || b.start.startsWith('2026-11-10T11'))
     expect(morning.flatMap((b) => b.chunks.map((c) => c.taskId)).every((id) => id === t1.id || id === t2.id)).toBe(true)

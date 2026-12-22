@@ -1,101 +1,124 @@
 import { useState } from 'react'
-import { Trash2 } from 'lucide-react'
+import { differenceInCalendarDays } from 'date-fns'
+import { CalendarDays, Trash2, X } from 'lucide-react'
 import type { CalEvent } from '@shared/types'
 import { addDays, fmtHM, isoDate, localISO, minutesOfDay, parseDate } from '@shared/time'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
 import { eventAvailability, eventLock } from '@/lib/plan'
 import { cx } from '@/lib/util'
-import { Button } from '../ui'
+import { Button, Dot, Modal } from '../ui'
+import { EventDescription, EventField, EventRow, EventWhen, eventInput, eventSave, eventTitleInput } from '../EventFields'
 
 const hhmm = (iso: string) => fmtHM(minutesOfDay(new Date(iso)))
 const dayOf = (iso: string) => localISO(new Date(iso)).slice(0, 10)
 
 /** Hand edits of the user's own event (this occurrence only). Saved only on Save / Delete; nothing else changes events. */
-export function EventEditor({ ev }: { ev: CalEvent }) {
+export function EventEditor({ ev, onClose }: { ev: CalEvent; onClose: () => void }) {
   const state = useStore((s) => s.state)!
   const selectBlock = useStore((s) => s.selectBlock)
   const lock = eventLock(state, ev)
+  const calendar = state.calendar.calendars.find((c) => c.id === ev.calendarId)
+  const firstDay = dayOf(ev.start)
+  // All-day events end at the midnight after their last day.
+  const finalDay = ev.allDay ? isoDate(addDays(parseDate(ev.end), -1)) : dayOf(ev.end)
   const [title, setTitle] = useState(ev.title)
-  const [day, setDay] = useState(dayOf(ev.start))
+  const [day, setDay] = useState(firstDay)
+  const [lastDay, setLastDay] = useState(finalDay)
   const [from, setFrom] = useState(hhmm(ev.start))
   const [to, setTo] = useState(hhmm(ev.end))
-  // All-day events end at the midnight after their last day.
-  const [lastDay, setLastDay] = useState(ev.allDay ? isoDate(addDays(parseDate(ev.end), -1)) : '')
   const [description, setDescription] = useState(ev.description ?? '')
   const [confirmDelete, setConfirmDelete] = useState(false)
-  if (lock) return <p className="mt-4 text-[11.5px] text-faint">{lock}</p>
+  const [pending, setPending] = useState(false)
+  const close = () => { if (!pending) onClose() }
 
-  const at = (d: string, t: string) => (/^\d{1,2}:\d{2}$/.test(t) ? `${d}T${t.padStart(5, '0')}:00` : null)
-  const start = ev.allDay ? null : at(day, from)
-  // An end before the start means it runs past midnight.
-  const endSameDay = ev.allDay ? null : at(day, to)
-  const end = start && endSameDay && endSameDay <= start ? localISO(new Date(new Date(endSameDay).getTime() + 86_400_000)) : endSameDay
-  const timeChanged = !ev.allDay && start !== null && end !== null && (new Date(start).getTime() !== new Date(ev.start).getTime() || new Date(end).getTime() !== new Date(ev.end).getTime())
-  const daysChanged = ev.allDay && Boolean(day && lastDay) && (day !== dayOf(ev.start) || lastDay !== isoDate(addDays(parseDate(ev.end), -1)))
+  // Keep the original timestamp when its fields are untouched, including repeated DST hours.
+  const start = day === firstDay && (ev.allDay || from === hhmm(ev.start)) ? ev.start : `${day}T${ev.allDay ? '00:00' : from}:00`
+  const end = lastDay === finalDay && (ev.allDay || to === hhmm(ev.end)) ? ev.end : ev.allDay
+    ? `${isoDate(addDays(parseDate(lastDay), 1))}T00:00:00`
+    : `${lastDay}T${to}:00`
   const titleChanged = title.trim() !== ev.title
   const descriptionChanged = description !== (ev.description ?? '')
-  const dirty = titleChanged || timeChanged || daysChanged || descriptionChanged
+  const dirty = titleChanged || descriptionChanged || start !== ev.start || end !== ev.end
+  const problem = lock ?? (!title.trim() ? 'Add a title.' : !day || !lastDay || (!ev.allDay && (!from || !to))
+    ? 'Set a start and end.' : !(new Date(end).getTime() > new Date(start).getTime()) ? 'The end must be after the start.' : null)
 
   const save = async () => {
-    if (!ev.allDay && (!start || !end)) return useStore.getState().toast('Times look like 09:30.', 'error')
-    const change = {
+    if (!dirty || problem || pending || confirmDelete) return
+    setPending(true)
+    const id = await act(api.editEvent(ev.calendarId, ev.id, {
       ...(titleChanged ? { title: title.trim() } : {}),
       ...(descriptionChanged ? { description } : {}),
-      ...(timeChanged ? { start: start!, end: end! } : {}),
-      ...(daysChanged ? { start: `${day}T00:00:00`, end: `${isoDate(addDays(parseDate(lastDay), 1))}T00:00:00` } : {})
+      ...(start !== ev.start ? { start } : {}),
+      ...(end !== ev.end ? { end } : {})
+    }), `Saved in ${ev.calendarName}`)
+    setPending(false)
+    if (typeof id === 'string') {
+      onClose()
+      selectBlock(`ev:${ev.calendarId}:${id}`)
     }
-    const id = await act(api.editEvent(ev.calendarId, ev.id, change), `Saved in ${ev.calendarName}`)
-    if (typeof id === 'string') selectBlock(`ev:${ev.calendarId}:${id}`)
   }
   const remove = async () => {
+    if (!confirmDelete || lock || pending) return
+    setPending(true)
     const ok = await act(api.deleteEvent(ev.calendarId, ev.id).then(() => true), `Deleted from ${ev.calendarName}`)
-    if (ok) selectBlock(null)
+    setPending(false)
+    if (ok) {
+      onClose()
+      selectBlock(null)
+    }
   }
 
-  const field = 'h-7 px-2 rounded-md border border-line bg-bg text-[12.5px]'
   return (
-    <div className="mt-4">
-      <div className="text-[12px] font-medium text-faint mb-1.5">Edit event</div>
-      <input value={title} onChange={(e) => setTitle(e.target.value)} className={cx(field, 'w-full')} />
-      <div className="flex items-center gap-1.5 mt-1.5">
-        <input type="date" value={day} onChange={(e) => setDay(e.target.value)} className={cx(field, 'flex-1 min-w-0')} />
-        {ev.allDay ? (
-          <>
-            <span className="text-faint">–</span>
-            <input type="date" value={lastDay} min={day} onChange={(e) => setLastDay(e.target.value)} className={cx(field, 'flex-1 min-w-0')} />
-          </>
-        ) : (
-          <>
-            <input value={from} onChange={(e) => setFrom(e.target.value)} className={cx(field, 'w-14 text-center')} />
-            <span className="text-faint">–</span>
-            <input value={to} onChange={(e) => setTo(e.target.value)} className={cx(field, 'w-14 text-center')} />
-          </>
-        )}
-      </div>
-      <textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Description" rows={2} className="mt-1.5 w-full px-2 py-1.5 rounded-md border border-line bg-bg text-[12.5px] resize-none" />
-      <div className="flex items-center gap-2 mt-2">
-        <Button kind="primary" onClick={save} disabled={!dirty}>
-          Save
-        </Button>
-        {!confirmDelete ? (
-          <Button kind="ghost" onClick={() => setConfirmDelete(true)} className="text-danger">
-            <Trash2 size={13} /> Delete
-          </Button>
-        ) : (
-          <span className="flex items-center gap-1.5 text-[11.5px]">
-            Delete it?
-            <Button kind="danger" onClick={remove}>
-              Yes, delete
-            </Button>
-            <Button kind="ghost" onClick={() => setConfirmDelete(false)}>
-              Cancel
-            </Button>
-          </span>
-        )}
-      </div>
-      <p className="mt-1.5 text-[11px] text-faint">Changes go to {ev.calendarName} (this occurrence only). You can also drag the event, or its bottom edge, on the grid.</p>
-    </div>
+    <Modal title="Edit event" onClose={close} width="max-w-[520px]">
+      <form className="flex flex-col gap-3 p-5 text-[12.5px]" onSubmit={(e) => { e.preventDefault(); void save() }}>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-[14px] font-semibold">Edit event</h2>
+          <Button kind="ghost" title="Close" onClick={close} disabled={pending}><X size={16} /></Button>
+        </div>
+        <input autoFocus aria-label="Title" value={title} onChange={(e) => setTitle(e.target.value)} className={eventTitleInput} />
+        <EventWhen options={ev.allDay && <span className="text-muted">All day</span>}>
+          <div className={ev.allDay ? 'contents' : 'flex basis-full flex-wrap gap-2'}>
+            <EventField label={ev.allDay ? 'First day' : 'Start date'}>
+              <input type="date" value={day} onChange={(e) => {
+                const next = e.target.value
+                if (next && day && lastDay) {
+                  const days = differenceInCalendarDays(parseDate(next), parseDate(day))
+                  setLastDay(isoDate(addDays(parseDate(lastDay), days)))
+                }
+                setDay(next)
+              }} className={eventInput} />
+            </EventField>
+            {!ev.allDay && <EventField label="Starts"><input type="time" value={from} onChange={(e) => setFrom(e.target.value)} className={eventInput} /></EventField>}
+          </div>
+          <div className={ev.allDay ? 'contents' : 'flex basis-full flex-wrap gap-2'}>
+            <EventField label={ev.allDay ? 'Last day' : 'End date'}>
+              <input type="date" value={lastDay} onChange={(e) => setLastDay(e.target.value)} className={eventInput} />
+            </EventField>
+            {!ev.allDay && <EventField label="Ends"><input type="time" value={to} onChange={(e) => setTo(e.target.value)} className={eventInput} /></EventField>}
+          </div>
+        </EventWhen>
+        <EventRow icon={CalendarDays}>
+          <div className="flex min-h-9 items-center gap-2"><Dot color={calendar?.color ?? 'var(--color-accent)'} /> {ev.calendarName}</div>
+        </EventRow>
+        <EventDescription value={description} onChange={setDescription} />
+        <p className="text-muted">Changes apply to this occurrence only.</p>
+        {problem && <p role="status" className="text-warn">{problem}</p>}
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line pt-3">
+          {confirmDelete ? (
+            <div className="mr-auto flex flex-wrap items-center gap-1.5">
+              <span>Delete this occurrence?</span>
+              <Button kind="danger" onClick={remove} disabled={Boolean(lock) || pending}>Yes, delete</Button>
+              <Button kind="ghost" onClick={() => setConfirmDelete(false)} disabled={pending}>Keep event</Button>
+            </div>
+          ) : (
+            <Button kind="danger" onClick={() => setConfirmDelete(true)} disabled={Boolean(lock) || pending} className="mr-auto"><Trash2 size={14} /> Delete</Button>
+          )}
+          <Button kind="ghost" onClick={close} disabled={pending}>Cancel</Button>
+          <button type="submit" className={eventSave} disabled={!dirty || Boolean(problem) || pending || confirmDelete}>Save</button>
+        </div>
+      </form>
+    </Modal>
   )
 }
 
@@ -119,7 +142,7 @@ export function EventAvailability({ ev }: { ev: CalEvent }) {
           <button
             key={o.label}
             onClick={() => act(api.setEventAvailability(key, o.value))}
-            className={cx('flex-1 px-2 h-7 border-r border-line last:border-r-0 transition-colors', selected === o.value ? 'bg-accent text-white' : 'hover:bg-sunken text-muted')}
+            className={cx('flex-1 px-2 h-7 border-r border-line last:border-r-0 transition-colors', selected === o.value ? 'bg-accent-btn text-white' : 'hover:bg-sunken text-muted')}
           >
             {o.label}
           </button>

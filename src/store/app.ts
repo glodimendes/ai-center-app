@@ -3,6 +3,7 @@ import type { AppState } from '@shared/api'
 import { setTrips } from '@shared/zones'
 import { api } from '@/lib/api'
 import { MODES, type CalMode } from '@/lib/calendar'
+import { selection, type Renamed } from '@/lib/taskMeta'
 
 export type View = 'brief' | 'calendar' | 'tasks' | 'alerts' | 'inbox' | 'docs' | 'review' | 'dashboards' | 'settings'
 
@@ -35,6 +36,17 @@ interface Store {
   planOpen: boolean
   setPlanOpen: (open: boolean) => void
   selectedBlockId: string | null
+  /** The task whose details the Tasks view shows. */
+  taskId: string | null
+  /** `line`: of the row clicked. */
+  selectTask: (id: string | null, line?: number) => void
+  openTask: (id: string) => void
+  /** A rename of the shown task: ids carry the title, so the pane follows it to the new one. */
+  renamed: Renamed | null
+  noteRename: (r: Renamed | null) => void
+  /** The missed item Home linked to, marked in Review. */
+  missedFocus: { week: string; index: number } | null
+  showMissed: (week: string, index: number) => void
   docPath: string | null
   toasts: Toast[]
   setState: (s: AppState) => void
@@ -72,6 +84,13 @@ export const useStore = create<Store>((set, get) => ({
   planOpen: false,
   setPlanOpen: (planOpen) => set({ planOpen, ...(planOpen ? { selectedBlockId: null } : {}) }),
   selectedBlockId: null,
+  taskId: null,
+  selectTask: (taskId, line) => set(selection(taskId, get().renamed, line)),
+  openTask: (taskId) => set({ taskId, renamed: null, view: 'tasks' }),
+  renamed: null,
+  noteRename: (renamed) => set({ renamed }),
+  missedFocus: null,
+  showMissed: (week, index) => set({ view: 'review', day: todayISO(), selectedBlockId: null, missedFocus: { week, index } }),
   docPath: null,
   toasts: [],
   setState: (state) => {
@@ -79,7 +98,7 @@ export const useStore = create<Store>((set, get) => ({
     setTrips(state.settings.trips)
     set({ state })
   },
-  go: (view) => set({ view }),
+  go: (view) => set({ view, missedFocus: null }),
   setDay: (day) => set({ day, selectedBlockId: null }),
   selectBlock: (selectedBlockId) => set({ selectedBlockId }),
   openDoc: (docPath) => set({ docPath, view: 'docs' }),

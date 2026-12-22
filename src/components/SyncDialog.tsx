@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react'
 import { ArrowRight, Loader2 } from 'lucide-react'
 import type { SyncOp } from '@shared/types'
-import { fmtHM, minutesOfDay, parseDate } from '@shared/time'
+import { fmtHM, minutesOfDay, isoDate } from '@shared/time'
+import { weekdayWords } from '@shared/tokens'
 import { api } from '@/lib/api'
 import { useStore } from '@/store/app'
 import { cx } from '@/lib/util'
 import { Button, Modal } from './ui'
 
-const dayLabel = (d: string) => parseDate(d).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })
+const dayLabel = (d: string) => weekdayWords(d, new Date())
 
 const when = (s: string, e: string) =>
-  `${new Date(s).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} ${fmtHM(minutesOfDay(new Date(s)))}–${fmtHM(minutesOfDay(new Date(e)))}`
+  `${weekdayWords(isoDate(new Date(s)), new Date())} ${fmtHM(minutesOfDay(new Date(s)))}–${fmtHM(minutesOfDay(new Date(e)))}`
 
 /**
  * Shows exactly what will change in the calendar; nothing is sent until confirmed.
@@ -55,7 +56,7 @@ export function SyncDialog({ onClose, day }: { onClose: () => void; day?: string
   ops?.forEach((o, i) => byCal.set(o.calendarName, [...(byCal.get(o.calendarName) ?? []), i]))
 
   return (
-    <Modal onClose={onClose} width="max-w-2xl">
+    <Modal title={day ? `Sync ${dayLabel(day)}` : 'Sync to calendar'} onClose={onClose} width="max-w-2xl">
       <div className="p-6 border-b border-line">
         <h2 className="text-[15px] font-semibold">{day ? `Sync ${dayLabel(day)}` : 'Sync to calendar'}</h2>
         <p className="text-[12px] text-muted mt-0.5">

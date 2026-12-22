@@ -40,14 +40,14 @@ export function CommandPalette({ onClose, onUpdateContext }: { onClose: () => vo
     out.push({ id: 'refresh', label: 'Refresh calendar', run: () => void act(api.refreshCalendar(), 'Calendar refreshed') })
     for (const d of docs) out.push({ id: 'doc:' + d.path, label: d.title, hint: d.group, run: () => openDoc(d.path) })
     for (const t of state?.vault.tasks.filter((t) => !t.done) ?? [])
-      out.push({ id: 'task:' + t.id, label: plainTitle(t), hint: t.section.join(' › '), run: () => go('tasks') })
+      out.push({ id: 'task:' + t.id, label: plainTitle(t), hint: t.section.join(' › '), run: () => useStore.getState().openTask(t.id) })
     return out
   }, [q, docs, state, go, openDoc, onUpdateContext])
 
   const shown = cmds.filter((c) => c.id === 'capture' || !q || c.label.toLowerCase().includes(q.toLowerCase()) || c.hint?.toLowerCase().includes(q.toLowerCase())).slice(0, 12)
 
   return (
-    <Modal onClose={onClose}>
+    <Modal onClose={onClose} title="Search and commands">
       <input
         autoFocus
         value={q}
@@ -60,6 +60,7 @@ export function CommandPalette({ onClose, onUpdateContext }: { onClose: () => vo
             onClose()
           }
         }}
+        aria-label="Search views, docs and tasks"
         placeholder="Search views, docs, tasks, or type to capture…"
         className="w-full h-12 px-4 bg-transparent outline-none text-[14px] border-b border-line"
       />

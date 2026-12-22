@@ -16,6 +16,8 @@ export function BudgetBars({ week, wide }: { week: string; wide?: boolean }) {
     })
     .filter((r) => r.actual || r.planned || r.c.budget)
 
+  if (wide && !rows.length) return <p className="text-[12.5px] text-faint">No budgets or planned time for this week.</p>
+
   return (
     <div className={wide ? 'grid grid-cols-2 @max-2xl:grid-cols-1 gap-x-8 gap-y-3' : 'max-w-full flex flex-wrap @max-3xl:flex-nowrap @max-3xl:overflow-x-auto @max-3xl:pb-1 gap-x-6 gap-y-2'}>
       {rows.map(({ c, actual, planned }) => {

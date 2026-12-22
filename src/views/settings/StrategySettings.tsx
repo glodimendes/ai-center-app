@@ -52,7 +52,7 @@ export function StrategySettings({ prefs, setPrefs }: { prefs: Preferences; setP
                   <button
                     key={t}
                     onClick={() => setCat(c.key, { timing: t })}
-                    className={cx('px-2.5 h-6 text-[11px]', (c.timing ?? 'asap') === t ? 'bg-accent text-white' : 'text-muted hover:bg-sunken')}
+                    className={cx('px-2.5 h-6 text-[11px]', (c.timing ?? 'asap') === t ? 'bg-accent-btn text-white' : 'text-muted hover:bg-sunken')}
                     title={t === 'asap' ? 'As soon as possible' : 'Spread evenly until the deadline'}
                   >
                     {t === 'asap' ? 'ASAP' : 'Spread'}
@@ -95,11 +95,11 @@ export function StrategySettings({ prefs, setPrefs }: { prefs: Preferences; setP
                   const h = hours(c.key, d)
                   return (
                     <div key={d} className="flex items-center justify-center gap-0.5">
-                      <button onClick={() => setHours(c.key, d, h - 0.5)} className="w-5 h-6 rounded text-muted hover:bg-sunken">−</button>
+                      <button aria-label={`Less ${c.label} time on ${d}`} onClick={() => setHours(c.key, d, h - 0.5)} className="hit w-5 h-6 rounded text-muted hover:bg-sunken">−</button>
                       <span className="w-9 h-6 grid place-items-center rounded text-[11.5px] font-medium" style={{ background: h ? areaVars(hues.get(c.key))['--a-soft'] : undefined, color: h ? undefined : 'var(--color-faint)' }}>
                         {h ? fmt(h) : '–'}
                       </span>
-                      <button onClick={() => setHours(c.key, d, h + 0.5)} className="w-5 h-6 rounded text-muted hover:bg-sunken">+</button>
+                      <button aria-label={`More ${c.label} time on ${d}`} onClick={() => setHours(c.key, d, h + 0.5)} className="hit w-5 h-6 rounded text-muted hover:bg-sunken">+</button>
                     </div>
                   )
                 })}

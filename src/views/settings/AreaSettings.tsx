@@ -45,7 +45,7 @@ function WindowList({ windows, onChange, fallback }: { windows: [string, string]
           {windows.length > 1 && <span className="text-faint text-[11px] w-3">{i + 1}.</span>}
           <input type="time" className={input} value={w[0]} onChange={(e) => set(i, [e.target.value, w[1]])} />–
           <input type="time" className={input} value={w[1]} onChange={(e) => set(i, [w[0], e.target.value])} />
-          <button onClick={() => onChange(windows.filter((_, j) => j !== i))} className="text-faint hover:text-danger" title="Remove window">
+          <button onClick={() => onChange(windows.filter((_, j) => j !== i))} className="hit text-faint hover:text-danger" title="Remove window">
             <X size={13} />
           </button>
         </span>

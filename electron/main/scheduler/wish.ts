@@ -41,6 +41,73 @@ export function wishPrompt(text: string, prefs: Preferences, now: Date, headings
   ].join('\n')
 }
 
+const DAY_NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
+const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
+
+const RANGE = /^\s*(?:(?:morning|afternoon|evening)\s+)?(?:-|–|to|until|till|through|thru)\s*(?:the\s+)?$/
+
+/**
+ * The days a request names ("tomorrow and Friday", "24 December", "24.12.", "Monday to Friday"), so only
+ * those days are changed. Empty when it names none; null when it speaks of a longer span; 'unsupported' when
+ * it gives a date outside the planned ones (or no date at all, like 31.02.).
+ */
+export function namedDays(text: string, now: Date): string[] | null | 'unsupported' {
+  const t = text.toLowerCase()
+  const dates = wishDates(now)
+  const found: { at: number; end: number; i: number }[] = []
+  const add = (m: RegExpMatchArray, i: number) => i >= 0 && found.push({ at: m.index!, end: m.index! + m[0].length, i })
+  for (const m of t.matchAll(/\b(?:today|tonight)\b/g)) add(m, 0)
+  for (const m of t.matchAll(/\b(day after )?tomorrow\b/g)) add(m, m[1] ? 2 : 1)
+  DAY_NAMES.forEach((name, weekday) => {
+    for (const m of t.matchAll(new RegExp(`\\b(next )?(?:${name}|${name.slice(0, 3)}(?=\\s+(?:morning|afternoon|evening)))\\b`, 'g'))) {
+      // "next Friday" said on a Friday is in a week; a bare weekday is the coming one, today included.
+      add(m, dates.findIndex((d, i) => d.getDay() === weekday && (i > 0 || !m[1])))
+    }
+  })
+  let unsupported = false
+  const explicit = (m: RegExpMatchArray, i: number) => (i < 0 ? (unsupported = true) : add(m, i))
+  const onDate = (m: RegExpMatchArray, day: number, month: number, year = t.slice(m.index! + m[0].length).match(/^,?\s*(20\d\d)\b/)?.[1]) =>
+    explicit(m, dates.findIndex((d) => d.getDate() === day && d.getMonth() === month && (!year || d.getFullYear() % 100 === Number(year) % 100)))
+  // ISO dates, also unpadded ("2027-3-1").
+  for (const m of t.matchAll(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/g)) explicit(m, dates.findIndex((d) => d.getFullYear() === Number(m[1]) && d.getMonth() === Number(m[2]) - 1 && d.getDate() === Number(m[3])))
+  for (const m of t.matchAll(/(?<![\d.\/])(\d{1,2})[.\/](\d{1,2})([.\/]\d{2,4}|\.)?(?![\d\/]|\.\d|\s*h)/g)) {
+    const [day, month, year] = [Number(m[1]), Number(m[2]) - 1, m[3]?.slice(1) || undefined]
+    // A bare "2.5" or "1/3" is usually a number: it counts as a date only if it is one of the planned ones or reads like one.
+    const reads = m[3] || /(?:^|\b(?:on|for|plan|only|until|till|from|to|and)\s+)$/.test(t.slice(0, m.index))
+    if (reads || dates.some((d) => d.getDate() === day && d.getMonth() === month)) onDate(m, day, month, year)
+  }
+  MONTHS.forEach((name, month) => {
+    const word = `(?:${name}|${name.slice(0, 3)})`
+    const nth = '\\d{1,2}(?:st|nd|rd|th)?'
+    const dash = '\\s*(?:-|–|to|until|through)\\s*'
+    const patterns = [
+      `\\b${nth}\\s+(?:of\\s+)?${word}\\b`,
+      `\\b${word}\\s+${nth}\\b`,
+      // The other end of "24–28 December" and "December 24–28".
+      `\\b${nth}(?=${dash}${nth}\\s+(?:of\\s+)?${word}\\b)`,
+      `(?<=\\b${word}\\s+${nth}${dash})${nth}\\b`
+    ]
+    for (const pattern of patterns) for (const m of t.matchAll(new RegExp(pattern, 'g'))) onDate(m, Number(m[0].match(/\d+/)![0]), month)
+  })
+  if (unsupported) return 'unsupported'
+  // A span word widens the request ("plan my week, light Friday"), unless the days are restricted: "only Friday this week" is Friday.
+  if (!(found.length && /\b(only|just)\b/.test(t)) && /\b(week|weeks|weekend|fortnight|month|\d+ days|next days|coming days|every ?day|daily)\b/.test(t)) return null
+  found.sort((a, b) => a.at - b.at)
+  const days = new Set(found.map((f) => f.i))
+  // "move it from Monday to Friday" names two days, not the ones between.
+  if (!/\b(move|shift|push|postpone|reschedule|swap)\b/.test(t)) {
+    found.slice(1).forEach((b, k) => {
+      const a = found[k]
+      const gap = t.slice(a.end, b.at)
+      if (!RANGE.test(gap) && !(/^\s*and\s*$/.test(gap) && /\bbetween\s+(?:the\s+)?$/.test(t.slice(0, a.at)))) return
+      let to = b.i
+      while (to < a.i) to += 7
+      for (let i = a.i; i <= to && i < dates.length; i++) days.add(i)
+    })
+  }
+  return [...days].sort((a, b) => a - b).map((i) => isoDate(dates[i]))
+}
+
 /** Keeps only what makes sense: known dates, areas, times and numbers. */
 export function sanitizeWish(raw: unknown, prefs: Preferences, now: Date, headings: string[] = []): Wish {
   const r = (raw ?? {}) as Record<string, unknown>
@@ -49,6 +116,7 @@ export function sanitizeWish(raw: unknown, prefs: Preferences, now: Date, headin
   const list = (x: unknown) => (Array.isArray(x) ? x : []) as Record<string, unknown>[]
   return {
     summary: String(r.summary ?? '').slice(0, 200),
+    ...(Array.isArray(r.days) && r.days.some((d) => dates.has(String(d))) ? { days: r.days.map(String).filter((d) => dates.has(d)) } : {}),
     strategy: VARIANTS.includes(r.strategy as PlanVariant) ? (r.strategy as PlanVariant) : undefined,
     limits: list(r.limits)
       .filter((l) => dates.has(String(l.date)))
@@ -68,6 +136,16 @@ export function sanitizeWish(raw: unknown, prefs: Preferences, now: Date, headin
   }
 }
 
+/**
+ * A request that names days changes those days only: other dates are dropped. In auto planning a strategy is
+ * too, since it would re-arrange every day; in manual planning it only shapes the proposed blocks.
+ */
+export function keepToDays(wish: Wish, manual: boolean): Wish {
+  if (!wish.days) return wish
+  const on = <T extends { date: string }>(list: T[]) => list.filter((x) => wish.days!.includes(x.date))
+  return { ...wish, limits: on(wish.limits), hours: on(wish.hours), focus: on(wish.focus), strategy: manual ? wish.strategy : undefined }
+}
+
 /** A heading as written in the todo list ("ETH › Thesis"), matched on the whole path or its last part, any case. */
 function matchHeading(name: string, headings: string[]): string | null {
   const n = name.trim().toLowerCase()
@@ -77,9 +155,10 @@ function matchHeading(name: string, headings: string[]): string | null {
 
 /**
  * Focus time becomes pinned blocks in the free part of the span (around calendar events and existing
- * pins), holding only the heading's open tasks, most urgent first. `busy` is in epoch ms.
+ * pins), holding only the heading's open tasks, most urgent first. `busy` and `now` are in epoch ms. Time before
+ * `now` is never pinned, so a focus slot that starts while the preview is open changes the plan and Accept asks again.
  */
-export function focusPins(wish: Wish, tasks: Task[], busy: { s: number; e: number }[], stamp: string): Pin[] {
+export function focusPins(wish: Wish, tasks: Task[], busy: { s: number; e: number }[], stamp: string, now = -Infinity): Pin[] {
   const out: Pin[] = []
   const openIds = new Set(tasks.filter((t) => !t.done).map((t) => t.id))
   const rank = { urgent: 0, high: 1, medium: 2, low: 3 } as const
@@ -89,7 +168,8 @@ export function focusPins(wish: Wish, tasks: Task[], busy: { s: number; e: numbe
       .sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999') || rank[a.priority] - rank[b.priority])
     if (!under.length) return
     const day = parseDate(f.date)
-    let free = [{ s: atMinutes(day, toHM(f.from)).getTime(), e: atMinutes(day, toHM(f.to)).getTime() }]
+    const from = Math.max(atMinutes(day, toHM(f.from)).getTime(), Math.ceil(now / 300_000) * 300_000)
+    let free = [{ s: from, e: atMinutes(day, toHM(f.to)).getTime() }].filter((x) => x.e > x.s)
     for (const b of busy) free = free.flatMap((x) => (b.e <= x.s || b.s >= x.e ? [x] : [{ s: x.s, e: b.s }, { s: b.e, e: x.e }].filter((y) => y.e - y.s > 0)))
     free
       .filter((x) => x.e - x.s >= 30 * 60_000)

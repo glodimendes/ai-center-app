@@ -1,16 +1,17 @@
 import { areaColor } from '@/lib/areaColor'
 import { useEffect, useMemo, useState } from 'react'
-import { Check, Minus, Pin, PinOff, Plus, Trash2, X } from 'lucide-react'
-import type { Block, LogStatus, Task } from '@shared/types'
+import { AlignLeft, CalendarDays, Check, Clock3, Minus, Pencil, Pin, PinOff, Plus, Trash2, X } from 'lucide-react'
+import type { Block, CalEvent, LogStatus, Task } from '@shared/types'
 import { isAppOnlyLog } from '@shared/record'
-import { fmtDuration, fmtHM, minutesOfDay } from '@shared/time'
+import { addDays, fmtDuration, fmtHM, isoDate, minutesOfDay, parseDate } from '@shared/time'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
-import { ACCEPTS_TASKS, REMOVABLE, blockMinutes, blockTitle, eventKey, heldSlots, holdKey, isSynced, logFor, pinFromBlock } from '@/lib/plan'
+import { ACCEPTS_TASKS, REMOVABLE, blockMinutes, blockTitle, eventKey, eventLock, heldSlots, holdKey, isSynced, logFor, pinFromBlock } from '@/lib/plan'
 import { categoryOf, cx, inlineMd, parseMinutes } from '@/lib/util'
 import { Button, Dot } from './ui'
 import { TimerControl } from './Timer'
 import { EventEditor, EventAvailability } from './block-panel/EventPanel'
+import { EventRow } from './EventFields'
 import { PostponeBlock, Duration, AddTask } from './block-panel/BlockTools'
 
 const timeRange = (s: string, e: string) => `${fmtHM(minutesOfDay(new Date(s)))}–${fmtHM(minutesOfDay(new Date(e)))}`
@@ -51,20 +52,54 @@ export function BlockPanel() {
     )
   const ev = state.events.find((e) => eventKey(e) === selectedBlockId)
   if (!ev) return null
+  return <EventDetails key={eventKey(ev)} ev={ev} onClose={() => selectBlock(null)} />
+}
+
+function EventDetails({ ev, onClose }: { ev: CalEvent; onClose: () => void }) {
+  const state = useStore((s) => s.state)!
+  const [editing, setEditing] = useState(false)
+  const lock = eventLock(state, ev)
+  const calendar = state.calendar.calendars.find((c) => c.id === ev.calendarId)
+  const dateLabel = (date: Date) => date.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
+  const timeLabel = (date: Date) => fmtHM(minutesOfDay(date))
+  const start = ev.allDay ? parseDate(ev.start) : new Date(ev.start)
+  const end = ev.allDay ? addDays(parseDate(ev.end), -1) : new Date(ev.end)
+  const sameDay = isoDate(start) === isoDate(end)
+  const dates = sameDay ? dateLabel(start) : `${dateLabel(start)} – ${dateLabel(end)}`
+  const description = ev.description && eventDescriptionText(ev.description)
+
   return (
-    <Shell onClose={() => selectBlock(null)}>
-      <div className="text-[15px] font-semibold">{ev.title}</div>
-      <div className="text-muted text-[12px] mt-1">
-        {new Date(ev.start).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })} · {timeRange(ev.start, ev.end)}
+    <Shell onClose={onClose}>
+      <h2 className="pr-6 text-[21px] font-semibold leading-tight [overflow-wrap:anywhere]">{ev.title}</h2>
+      <div className="mt-3 text-[13px]">
+        <EventRow icon={Clock3}>
+          <div className="py-2">
+            <div>{dates}</div>
+            <div className="text-muted">{ev.allDay ? 'All day' : `${timeLabel(start)} – ${timeLabel(end)}`}</div>
+          </div>
+        </EventRow>
+        <EventRow icon={CalendarDays}>
+          <div className="flex items-center gap-2 py-2">
+            <Dot color={calendar?.color ?? 'var(--color-accent)'} /> <span className="min-w-0 break-words">{ev.calendarName}</span>
+          </div>
+        </EventRow>
+        {description && <EventRow icon={AlignLeft}><p className="whitespace-pre-wrap py-2 [overflow-wrap:anywhere]">{description}</p></EventRow>}
       </div>
-      <div className="text-muted text-[12px]">{ev.calendarName}</div>
-      {ev.description && (
-        <div className="mt-3 text-[12px] whitespace-pre-wrap text-muted" dangerouslySetInnerHTML={{ __html: ev.description.replace(/<(?!\/?(b|i|br|p|ul|li|strong|em)\b)[^>]*>/g, '') }} />
+      {lock ? <p className="mt-3 text-[11.5px] text-muted">{lock}</p> : (
+        <Button className="mt-3" onClick={() => setEditing(true)}><Pencil size={14} /> Edit event</Button>
       )}
-      <EventEditor key={eventKey(ev)} ev={ev} />
-      <EventAvailability ev={ev} />
+      <div className="mt-4 border-t border-line"><EventAvailability ev={ev} /></div>
+      {editing && <EventEditor ev={ev} onClose={() => setEditing(false)} />}
     </Shell>
   )
+}
+
+function eventDescriptionText(description: string): string {
+  // Google descriptions can contain HTML. Read their text from an inert template.
+  if (!/<\/?[a-z][^>]*>/i.test(description)) return description
+  const template = document.createElement('template')
+  template.innerHTML = description.replace(/<br\b[^>]*>|<\/(?:div|p|li)>/gi, '\n')
+  return template.content.textContent?.trim() ?? ''
 }
 
 function Shell({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
@@ -245,7 +280,9 @@ function BlockDetail({ block, onClose }: { block: Block; onClose: () => void }) 
                 <div key={task.id} className="flex items-start gap-2">
                   <button
                     onClick={() => void toggleTask(task)}
-                    className={cx('mt-0.5 w-4 h-4 rounded border grid place-items-center shrink-0', st.done ? 'bg-accent border-accent text-white' : 'border-faint')}
+                    title={st.done ? 'Mark not done' : 'Mark done'}
+                    aria-label={`${st.done ? 'Mark not done' : 'Mark done'}: ${task.title.replace(/\*\*|`/g, '')}`}
+                    className={cx('hit mt-0.5 w-4 h-4 rounded border grid place-items-center shrink-0', st.done ? 'bg-accent-btn border-accent-btn text-white' : 'border-faint')}
                   >
                     {st.done && <Check size={11} strokeWidth={3} />}
                   </button>
@@ -265,7 +302,7 @@ function BlockDetail({ block, onClose }: { block: Block; onClose: () => void }) 
                     )}
                   </div>
                   {ACCEPTS_TASKS.has(block.kind) && !existing && (
-                    <button onClick={() => removeTask(task.id)} title="Take out of this block (planned elsewhere)" className="mt-0.5 text-faint hover:text-danger shrink-0">
+                    <button onClick={() => removeTask(task.id)} title="Take out of this block (planned elsewhere)" className="hit mt-0.5 text-faint hover:text-danger shrink-0">
                       <X size={13} />
                     </button>
                   )}
@@ -301,7 +338,7 @@ function BlockDetail({ block, onClose }: { block: Block; onClose: () => void }) 
             <button
               key={s}
               onClick={() => setStatus(s)}
-              className={cx('flex-1 h-7 rounded-md border text-[12px] capitalize', status === s ? 'bg-accent text-white border-accent' : 'border-line hover:bg-hover')}
+              className={cx('flex-1 h-7 rounded-md border text-[12px] capitalize', status === s ? 'bg-accent-btn text-white border-accent' : 'border-line hover:bg-hover')}
             >
               {s}
             </button>

@@ -184,7 +184,7 @@ export function DocEditor({ path, compact }: { path: string; compact?: boolean }
         <div ref={host} />
       </div>
       {review && (
-        <Modal onClose={() => setReview(null)} width="max-w-3xl">
+        <Modal title="Review changes before saving" onClose={() => setReview(null)} width="max-w-3xl">
           <div className="p-5 border-b border-line">
             <h2 className="text-[15px] font-semibold">Review changes before saving</h2>
             <p className="text-[12px] text-muted mt-0.5">

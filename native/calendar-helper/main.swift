@@ -180,6 +180,18 @@ case "user-create":
   ev.endDate = parseDate(o["end"] as? String ?? "")
   if !notes.isEmpty { ev.notes = notes }
   let repeats = o["repeat"] as? String ?? ""
+  if let custom = o["repeat"] as? [String: Any] {
+    guard let frequency = custom["frequency"] as? String, let interval = custom["interval"] as? Int, (1...999).contains(interval) else { fail("Invalid repeat") }
+    let unit: EKRecurrenceFrequency
+    switch frequency {
+    case "daily": unit = .daily
+    case "weekly": unit = .weekly
+    case "monthly": unit = .monthly
+    case "yearly": unit = .yearly
+    default: fail("Unknown repeat")
+    }
+    ev.addRecurrenceRule(EKRecurrenceRule(recurrenceWith: unit, interval: interval, end: nil))
+  }
   switch repeats {
   case "": break
   case "daily": ev.addRecurrenceRule(EKRecurrenceRule(recurrenceWith: .daily, interval: 1, end: nil))
@@ -190,7 +202,7 @@ case "user-create":
     ev.addRecurrenceRule(EKRecurrenceRule(recurrenceWith: .weekly, interval: 1, daysOfTheWeek: days, daysOfTheMonth: nil, monthsOfTheYear: nil, weeksOfTheYear: nil, daysOfTheYear: nil, setPositions: nil, end: nil))
   default: fail("Unknown repeat: \(repeats)")
   }
-  do { try store.save(ev, span: repeats.isEmpty ? .thisEvent : .futureEvents, commit: true) } catch { fail("Save failed: \(error.localizedDescription)") }
+  do { try store.save(ev, span: repeats.isEmpty && o["repeat"] as? [String: Any] == nil ? .thisEvent : .futureEvents, commit: true) } catch { fail("Save failed: \(error.localizedDescription)") }
   out(["id": "\(ev.eventIdentifier ?? "")|\(Int(ev.startDate.timeIntervalSince1970))"])
 
 case "user-update":

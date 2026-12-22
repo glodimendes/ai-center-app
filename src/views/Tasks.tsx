@@ -1,5 +1,5 @@
 import { areaColor } from '@/lib/areaColor'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Check, ChevronDown, ChevronRight, Plus, Sparkles } from 'lucide-react'
 import type { Task } from '@shared/types'
 import { fmtDuration } from '@shared/time'
@@ -8,11 +8,13 @@ import { askerName, categoryOf, cx, relDay } from '@/lib/util'
 import { projection } from '@/lib/plan'
 import { useSaved } from '@/lib/useSaved'
 import { TASK_VIEW_SORTS } from '@/lib/taskSort'
+import { followSelection } from '@/lib/taskMeta'
 import { TaskTree } from '@/components/TaskRow'
 import { TaskBoard } from '@/components/TaskBoard'
+import { TaskDetail } from '@/components/TaskDetail'
 import type { GroupBy } from '@/lib/taskGroups'
 import { QuickAdd } from '@/components/QuickAdd'
-import { Button, Dot, Header, MoreMenu } from '@/components/ui'
+import { Button, Dot, Header, Segmented, MoreMenu, inset } from '@/components/ui'
 import { EstimateSuggestions } from '@/components/EstimateSuggestions'
 
 export function Tasks() {
@@ -58,6 +60,12 @@ export function Tasks() {
     }
   }
   const byId = useMemo(() => new Map(s.vault.tasks.map((t) => [t.id, t])), [s.vault.tasks])
+  const { taskId, selectTask, renamed } = useStore()
+  const selected = followSelection(s.vault.tasks, taskId, renamed)
+  // An id that is gone for any other reason clears the selection: never move it to whatever sits on that line now.
+  useEffect(() => {
+    if ((selected?.id ?? null) !== taskId) selectTask(selected?.id ?? null)
+  }, [selected, taskId, selectTask])
 
   const matches = (t: Task): boolean => {
     if (!showDone && t.done) return false
@@ -89,7 +97,7 @@ export function Tasks() {
         <MoreMenu items={[{ label: showDone ? 'Hide done tasks' : 'Show done tasks', icon: <Check size={14} />, onClick: () => setShowDone(!showDone) }]} />
       </Header>
       <div className="px-7 @max-3xl:px-4 py-2.5 border-b border-line/50 flex gap-1.5 flex-wrap">
-        <button onClick={() => setCat(null)} className={cx('px-3 h-7 rounded-full text-[12px]', !cat ? 'bg-accent text-white' : 'bg-sunken text-muted hover:text-ink')}>
+        <button onClick={() => setCat(null)} className={cx('px-3 h-7 rounded-full text-[12px]', !cat ? 'bg-accent-btn text-white' : 'bg-sunken text-muted hover:text-ink')}>
           All
         </button>
         {s.vault.preferences.categories.map((c) => {
@@ -105,13 +113,8 @@ export function Tasks() {
             </button>
           )
         })}
-        <div className="ml-auto flex rounded-lg bg-sunken p-0.5 text-[12px]">
-          {(['list', 'board'] as const).map((k) => (
-            <button key={k} onClick={() => pickLayout(k === 'list' ? 'list' : layout === 'list' ? 'status' : layout)} className={cx('px-2.5 h-6 rounded-md capitalize', (layout === 'list') === (k === 'list') ? 'bg-panel shadow-sm font-medium' : 'text-muted')}>
-              {k}
-            </button>
-          ))}
-        </div>
+        <Segmented label="Layout" className="ml-auto" value={layout === 'list' ? 'list' : 'board'} onChange={(k) => pickLayout(k === 'list' ? 'list' : layout === 'list' ? 'status' : layout)}
+          options={[{ key: 'list', label: 'List' }, { key: 'board', label: 'Board' }]} />
         {layout === 'list' ? (
           <label className="flex items-center gap-1.5 text-[12px] text-faint" title="Orders the tasks inside each heading. Headings and the file stay as they are.">
             Sort
@@ -135,10 +138,11 @@ export function Tasks() {
           </label>
         )}
       </div>
+      <div className="flex-1 min-h-0 flex relative">
       {layout !== 'list' ? (
         <TaskBoard by={layout} showDone={showDone} tasks={s.vault.tasks.filter((t) => (!cat || t.category === cat) && (!query || t.title.toLowerCase().includes(query.toLowerCase())))} />
       ) : (
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 min-w-0 overflow-y-auto">
         <div className="max-w-4xl mx-auto px-5 @max-3xl:px-2 py-4">
           <QuickAdd />
           {s.vault.sections.map((sec) => {
@@ -169,12 +173,13 @@ export function Tasks() {
                   <Dot color={areaColor(s, c.key)} className="ml-1" />
                   <span className="text-[11px] text-faint">{roots.filter((t) => !t.done).length || ''}</span>
                   <Eta tasks={s.vault.tasks.filter((t) => t.section.join('>') === key || t.section.join('>').startsWith(key + '>'))} />
-                  <button onClick={() => setAdding(key)} className="ml-1 text-faint hover:text-ink opacity-0 group-hover:opacity-100" title="Add task here">
+                  <button onClick={() => setAdding(key)} className="hit ml-1 text-faint hover:text-ink opacity-0 group-hover:opacity-100 focus-visible:opacity-100" title="Add task here">
                     <Plus size={13} />
                   </button>
                 </div>
-                {!isCollapsed && (
-                  <div>
+                {!isCollapsed && (roots.length > 0 || adding === key) && (
+                  // rows sit square in the group so the hairlines run straight
+                  <div className={cx(inset, 'overflow-hidden divide-y divide-line *:rounded-none')}>
                     {roots.map((t) => (
                       <TaskTree key={t.id} task={t} showDone={showDone} reorderable={sort === 'file'} />
                     ))}
@@ -187,6 +192,8 @@ export function Tasks() {
         </div>
       </div>
       )}
+      {selected && <TaskDetail key={selected.id} task={selected} />}
+      </div>
       {suggesting && <EstimateSuggestions onClose={() => setSuggesting(false)} />}
     </div>
   )

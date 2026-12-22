@@ -10,7 +10,7 @@ import { CHAT_ROLE, RED_TEAM_ROLE, RED_TEAM_ROLE_ID, assistantRole, getRole, typ
 import { CONTEXT_MODELS } from '../ai/engines/models'
 import { resolveBinary } from '../ai/engines/process'
 import type { Handle } from '../mcp/bridge'
-import { SessionMail, type MailSource } from '../mail/broker'
+import { MailRefused, SessionMail, type MailSource } from '../mail/broker'
 import { lockHeld, type Lock, type AssistantSlot } from '@shared/schedule'
 import { agentClaudeDir, agentEnv, ensureAgentClaudeDir, isSignedIn } from './login'
 import { InitFailed, buildClaudeArgs, runClaude as launchClaude } from './runner'
@@ -31,6 +31,22 @@ const gmailNotes = [
 
 function gmailNote(error: unknown) {
   return gmailNotes.find((note) => error instanceof Error && error.message === note) ?? GMAIL_PREFETCH_NOTE
+}
+
+const STATUSES = ['starting', 'running', 'done', 'failed', 'cancelled', 'skipped']
+const optStr = (v: unknown) => v === undefined || typeof v === 'string'
+const strList = (v: unknown) => v === undefined || (Array.isArray(v) && v.every((s) => typeof s === 'string'))
+
+/** A saved run record is read back only if every field the renderer shows has the right type (a damaged file must not crash Home). */
+export function validRun(r: unknown): r is AgentRun {
+  if (!r || typeof r !== 'object') return false
+  const x = r as Record<string, unknown>
+  const wrap = x.wrapUp as Record<string, unknown> | undefined
+  return typeof x.id === 'string' && typeof x.role === 'string' && optStr(x.label) && STATUSES.includes(x.status as string) && typeof x.startedAt === 'string'
+    && optStr(x.endedAt) && optStr(x.reason) && optStr(x.summary) && optStr(x.note) && strList(x.tools) && strList(x.plugins) && strList(x.limits)
+    && (wrap === undefined || (!!wrap && typeof wrap === 'object' && typeof wrap.text === 'string' && typeof wrap.scope === 'string'))
+    && Array.isArray(x.calls) && x.calls.every((c) => !!c && typeof c === 'object' && typeof (c as Record<string, unknown>).tool === 'string' && typeof (c as Record<string, unknown>).allowed === 'boolean'
+      && typeof (c as Record<string, unknown>).at === 'string' && optStr((c as Record<string, unknown>).reason) && optStr((c as Record<string, unknown>).detail))
 }
 
 function keepRuns(runs: AgentRun[]) {
@@ -166,7 +182,7 @@ export class AgentHub {
   private loadRun(file: string): AgentRun[] {
     try {
       const r = JSON.parse(readFileSync(join(this.dir, file), 'utf8')) as AgentRun
-      if (typeof r?.startedAt !== 'string' || !Array.isArray(r.calls) || !r.calls.every((call) => call && typeof call === 'object')) return []
+      if (!validRun(r)) return []
       // A run that was going when the app quit did not finish.
       return [r.status === 'starting' || r.status === 'running' ? { ...r, status: 'failed' as const, reason: 'The app closed during the run.' } : r]
     } catch {
@@ -200,6 +216,19 @@ export class AgentHub {
     this.deps.changed()
     if (!auth.ok) throw new Error(`Not allowed: ${auth.reason}`)
     const s = auth.session
+    // This request's entry in the call log, taken before anything else can add one.
+    const logged = s.calls.at(-1)
+    const brokered = <T>(read: () => T): T => {
+      try {
+        return read()
+      } catch (err) {
+        if (logged && err instanceof MailRefused) {
+          Object.assign(logged, { allowed: false, reason: err.message })
+          this.deps.changed()
+        }
+        throw err
+      }
+    }
     const scope = this.assistantScopes.get(s.runId)
     if (scope && scope !== this.deps.assistantScope?.()) throw new Error('The vault changed during the run.')
     if (['assistant', 'chat'].includes(s.roleId) && tool === 'calendar_targets') return this.deps.calendarTargets?.()
@@ -220,14 +249,14 @@ export class AgentHub {
         if (scope && scope !== this.deps.assistantScope?.()) throw new Error('The vault changed during the run.')
         this.mail.set(s.runId, mailbox)
       }
-      return this.mail.get(s.runId)!.list()
+      return brokered(() => this.mail.get(s.runId)!.list())
     }
     if (tool === 'propose_mail_draft') {
       const { id, body } = (args ?? {}) as { id?: unknown; body?: unknown }
       const mailbox = this.mail.get(s.runId)
       if (!mailbox?.account || !this.deps.proposeMailDraft) throw new Error('No Gmail mailbox for this draft.')
       if (typeof id !== 'string' || typeof body !== 'string' || !body.trim() || body.length > 20_000) throw new Error('Provide a message id and reply body.')
-      const mail = mailbox.get(id)
+      const mail = brokered(() => mailbox.get(id))
       const to = (mail.from.trim().match(/<([^<>]+)>$/)?.[1] ?? mail.from).trim()
       const subject = /^re:/i.test(mail.subject) ? mail.subject : `Re: ${mail.subject}`
       // Tell the model the truth, so it never claims a draft the user won't see.
@@ -237,11 +266,12 @@ export class AgentHub {
     }
     if (tool === 'mail_get') {
       const id = String((args as { id?: unknown } | null)?.id ?? '')
-      const call = s.calls.at(-1)
       const mailbox = this.mail.get(s.runId)
-      if (!mailbox) throw new Error('Call mail_list first.')
-      const mail = mailbox.get(id)
-      if (call) call.detail = mail.id
+      const mail = brokered(() => {
+        if (!mailbox) throw new MailRefused('Call mail_list first.')
+        return mailbox.get(id)
+      })
+      if (logged) logged.detail = mail.id
       return mail
     }
     if (s.roleId === 'assistant' && tool === 'get_today') return this.deps.assistantContext?.(now)

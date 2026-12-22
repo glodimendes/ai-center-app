@@ -1,4 +1,5 @@
-import { homeFocus, homeEvents, homeReviewCount, homeRuns, HEADING, STARTS_POINT } from '@/lib/homeReview'
+import { inset } from '@/components/ui'
+import { homeFocus, homeEvents, homeReviewCount, HEADING, STARTS_POINT } from '@/lib/homeReview'
 import { isOverdue } from '@shared/deadline'
 import { useEffect, useRef, useState } from 'react'
 import { Bot, LayoutList } from 'lucide-react'
@@ -7,6 +8,7 @@ import { isoDate } from '@shared/time'
 import { isAppOnlyLog } from '@shared/record'
 import { sourceKey, briefSuggestions, focusKey } from '@shared/home'
 import { assistantSettings, hhmm } from '@shared/schedule'
+import { taskInWords } from '@shared/tokens'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
 import { blockMinutes, logFor, pinFromBlock } from '@/lib/plan'
@@ -24,14 +26,13 @@ import { HomeRow, reviewTime } from '@/components/HomeRow'
 import { CalendarBundles } from '@/components/CalendarBundles'
 import { MailDrafts } from '@/components/MailDrafts'
 import { useNow } from '@/components/Timer'
-import { HomeRuns, WaitingRuns } from '@/components/HomeRuns'
 
-const panel = 'rounded-xl border border-line bg-panel px-4 py-3 shadow-sm text-[13px]'
+const panel = `${inset} px-4 py-3 text-[13px]`
 const groupTitle = 'text-xs font-semibold text-muted uppercase tracking-wide'
 
 export function Brief({ onReviewCount, onOpenChat }: { onReviewCount: (count: number) => void; onOpenChat: () => void }) {
   const s = useStore((st) => st.state)!
-  const { openCalendar, selectBlock, openDoc, go } = useStore()
+  const { openCalendar, selectBlock, openDoc, openTask, go } = useStore()
   const openSettings = useOpenSettings()
   const now = useNow()
   const today = isoDate(now)
@@ -66,7 +67,6 @@ export function Brief({ onReviewCount, onOpenChat }: { onReviewCount: (count: nu
   const related = new Set(s.feed.proposals.flatMap((proposal) => proposal.link && linked.has(proposal.link) ? [proposal.link] : []))
   const followUps = s.feed.results.flatMap((result) => [...new Set(result.tasks)].map((text) => ({ result, text })))
   const count = homeReviewCount(s, suggestions.length, mailCount, bundleCount)
-  const runs = homeRuns(s, now)
   const review = useRef<HTMLElement>(null)
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -180,7 +180,7 @@ export function Brief({ onReviewCount, onOpenChat }: { onReviewCount: (count: nu
               {due.length > 0 && <div>
                 <h3 className={groupTitle}>Due</h3>
                 {due.map((task) => <div key={task.id} className="flex items-center gap-2 py-1">
-                  <button onClick={() => go('tasks')} className="flex-1 min-w-0 break-words text-left hover:underline">{inline(task.title, task.id)}</button>
+                  <button onClick={() => openTask(task.id)} className="flex-1 min-w-0 break-words text-left hover:underline">{inline(task.title, task.id)}</button>
                   <span className={isOverdue(task) ? 'text-danger' : 'text-muted'}>{isOverdue(task) ? 'Overdue' : 'Today'}</span>
                   <Button kind="ghost" onClick={() => act(api.completeTask(task.id))}>Done</Button>
                 </div>)}
@@ -210,9 +210,8 @@ export function Brief({ onReviewCount, onOpenChat }: { onReviewCount: (count: nu
               <Button onClick={() => void act(api.saveAssistantWrapUp(run.id))}>Save wrap-up</Button>
               <Button onClick={() => void act(api.dismissAssistantWrapUp(run.id))}>Dismiss wrap-up</Button>
             </HomeRow>)}
-            {runs && <WaitingRuns runs={runs} />}
             {s.feed.proposals.map((proposal) => <ProposedTask key={proposal.id} proposal={proposal} result={linked.get(proposal.link ?? '')} />)}
-            {suggestions.map((text) => <HomeRow key={`${today}:${text}`} kind="Inbox" title={inline(text, text)} meta={`Daily brief · ${today}`} action="Review">
+            {suggestions.map((text) => <HomeRow key={`${today}:${text}`} kind="Inbox" title={inline(taskInWords(text, now), text)} meta={`Daily brief · ${today}`} action="Review">
               <p className="text-muted">Add to TEMPORARY INBOX</p>
               <Button disabled={adding} onClick={async () => {
                 setAdding(true)
@@ -225,7 +224,6 @@ export function Brief({ onReviewCount, onOpenChat }: { onReviewCount: (count: nu
             <MailDrafts refresh={s.agents} account={s.gmail.account} onCount={setMailCount} />
             <CalendarBundles refresh={s.agents} onCount={setBundleCount} />
           </section>
-          {runs && <HomeRuns runs={runs} className={panel} />}
           {updates.length > 0 && <details className={panel}>
             <summary className="cursor-pointer font-semibold">Updates <span className="font-normal text-muted">· {updates.length}</span></summary>
             <div className="mt-2">{updates}</div>
@@ -242,7 +240,7 @@ export function Brief({ onReviewCount, onOpenChat }: { onReviewCount: (count: nu
         </div>
       </div>
       <div className="border-t border-line bg-panel px-4 py-2">
-        <button aria-haspopup="dialog" onClick={onOpenChat} className="mx-auto block w-full max-w-[728px] rounded-md bg-sunken px-3 py-2 text-left text-sm text-muted">Ask assistant</button>
+        <button aria-haspopup="dialog" onClick={onOpenChat} className="mx-auto block w-full max-w-[728px] rounded-md bg-sunken px-3 py-2 text-left text-sm text-muted">Ask about your plan or vault…</button>
       </div>
     </div>
   )
@@ -281,9 +279,9 @@ function Md({ text, labels, limit, rank }: { text: string; labels?: Map<string, 
           const body = cb ? cb[2] : n[2]
           const done = Boolean(cb && cb[1] !== ' ')
           return (
-            <div key={k} className="flex items-start gap-3 rounded-xl border border-line/60 bg-bg px-3 py-2">
-              <span className="shrink-0 w-5 h-5 rounded-full grid place-items-center text-[11px] font-semibold bg-accent-soft text-accent">{n[1]}</span>
-              <span className={cx('min-w-0 break-words pt-px', done && 'text-muted line-through')}>{inline(body, k)}</span>
+            <div key={k} className="flex items-start gap-2 py-1.5 border-b border-line last:border-b-0">
+              <span className="shrink-0 w-4 text-right text-muted tabular-nums">{n[1]}</span>
+              <span className={cx('min-w-0 break-words', done && 'text-muted line-through')}>{inline(body, k)}</span>
               {dueLabel}
             </div>
           )
@@ -295,7 +293,7 @@ function Md({ text, labels, limit, rank }: { text: string; labels?: Map<string, 
           return (
             <div key={k} className="flex items-start gap-2" style={{ paddingLeft: depth * 16 }}>
               {b[2] ? (
-                <span className={cx('shrink-0 mt-[3px] w-3.5 h-3.5 rounded border grid place-items-center text-[9px]', done ? 'bg-accent border-accent text-white' : 'border-faint')}>{done ? '✓' : ''}</span>
+                <span className={cx('shrink-0 mt-[3px] w-3.5 h-3.5 rounded border grid place-items-center text-[9px]', done ? 'bg-accent-btn border-accent-btn text-white' : 'border-faint')}>{done ? '✓' : ''}</span>
               ) : (
                 <span className="shrink-0 mt-[7px] w-1 h-1 rounded-full bg-faint" />
               )}

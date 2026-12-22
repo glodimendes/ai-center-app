@@ -1,3 +1,4 @@
+import { weekdayWords } from '@shared/tokens'
 import { areaColor } from '@/lib/areaColor'
 import { useState } from 'react'
 import { Check, ChevronDown, ChevronRight } from 'lucide-react'
@@ -9,7 +10,7 @@ import { act, useStore } from '@/store/app'
 import { cx, inlineMd } from '@/lib/util'
 import { Dot } from '@/components/ui'
 
-const fmtDay = (iso: string) => parseDate(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
+const fmtDay = (iso: string) => weekdayWords(iso, new Date())
 const daysLate = (iso: string, today: string) => Math.round((parseDate(today).getTime() - parseDate(iso).getTime()) / 86_400_000)
 const lateLabel = (n: number) => (n === 1 ? 'yesterday' : n < 14 ? `${n} days late` : n < 60 ? `${Math.round(n / 7)} weeks late` : `${Math.round(n / 30)} months late`)
 
@@ -56,7 +57,7 @@ function Group({ title, sub, count, tone, children }: { title: string; sub?: str
         {sub && <span className="text-[11.5px] text-faint">{sub}</span>}
         <span className="text-[11.5px] text-faint">{count}</span>
       </div>
-      <div className="rounded-xl border border-line/60 bg-panel divide-y divide-line/40 overflow-hidden">{children}</div>
+      <div className="rounded-lg bg-panel shadow-sm divide-y divide-line overflow-hidden">{children}</div>
     </section>
   )
 }
@@ -71,7 +72,7 @@ function Row({ task, today }: { task: Task; today: string }) {
       <button
         onClick={() => void act(api.completeTask(task.id), 'Marked done')}
         title="Mark done"
-        className="shrink-0 w-[18px] h-[18px] rounded-full border-[1.5px] border-faint grid place-items-center text-transparent hover:border-accent hover:text-accent"
+        className="hit shrink-0 w-[18px] h-[18px] rounded-full border-[1.5px] border-faint grid place-items-center text-transparent hover:border-accent hover:text-accent"
       >
         <Check size={11} strokeWidth={3} />
       </button>
@@ -83,13 +84,13 @@ function Row({ task, today }: { task: Task; today: string }) {
         </div>
       </div>
       <div className="shrink-0 flex items-center gap-1.5">
-        <span className="hidden group-hover:flex items-center gap-1">
+        <span className="hidden group-hover:flex group-focus-within:flex items-center gap-1">
           {task.due !== tomorrow && (
             <button onClick={() => void act(api.patchTask(task.id, { due: tomorrow }), 'Moved to tomorrow')} className="h-6 px-2 rounded-md text-[11.5px] text-muted hover:bg-sunken hover:text-ink">
               Tomorrow
             </button>
           )}
-          <label className="relative h-6 px-2 rounded-md text-[11.5px] text-muted hover:bg-sunken hover:text-ink grid place-items-center cursor-pointer" title="Pick a new deadline">
+          <label className="relative h-6 px-2 rounded-md text-[11.5px] text-muted hover:bg-sunken hover:text-ink grid place-items-center cursor-pointer focus-within:outline-2 focus-within:outline-accent" title="Pick a new deadline">
             Pick date
             <input
               type="date"
@@ -99,7 +100,7 @@ function Row({ task, today }: { task: Task; today: string }) {
             />
           </label>
         </span>
-        <span className={cx('text-[11.5px] whitespace-nowrap px-2 h-5 rounded-full grid place-items-center', late ? 'bg-danger/10 text-danger' : 'text-faint')} title={`Due ${dueText(task)}`}>
+        <span className={cx('text-[11.5px] whitespace-nowrap', late ? 'text-danger' : 'text-faint')} title={`Due ${dueText(task)}`}>
           {!late ? endClock(task) : n ? `${lateLabel(n)} · ${fmtDay(dueDay(task))}` : `ended ${endClock(task)}`}
         </span>
       </div>

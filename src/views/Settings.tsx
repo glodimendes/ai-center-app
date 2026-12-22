@@ -9,7 +9,7 @@ import type { Preferences, Weekday } from '@shared/types'
 import { PREFERENCES_FILE, TODOS_FILE } from '@shared/paths'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
-import { Button, Header } from '@/components/ui'
+import { Button, Header, Segmented } from '@/components/ui'
 import { HeadingMap } from './settings/HeadingMap'
 import { AreaSettings, DurationInput, input } from './settings/AreaSettings'
 import { StrategySettings } from './settings/StrategySettings'
@@ -82,11 +82,22 @@ export function Settings() {
         )}
       </Header>
       <div className="flex-1 min-h-0 flex @max-3xl:flex-col">
-        <nav className="w-52 shrink-0 border-r border-line/50 p-3 flex flex-col gap-0.5 @max-3xl:w-auto @max-3xl:flex-row @max-3xl:overflow-x-auto @max-3xl:border-r-0 @max-3xl:border-b @max-3xl:py-2">
+        <label className="hidden @max-3xl:flex items-center gap-2 px-4 py-2 border-b border-line/50 text-[12.5px]">
+          <span className="text-muted">Category</span>
+          <select className={cx(input, 'flex-1 min-w-0 max-w-xs h-7')} value={page} onChange={(e) => setPage(e.target.value as PageKey)}>
+            {PAGES.map((p) => (
+              <option key={p.key} value={p.key}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <nav aria-label="Settings categories" className="w-52 shrink-0 border-r border-line/50 p-3 flex flex-col gap-0.5 @max-3xl:hidden">
           {PAGES.map((p) => (
             <button
               key={p.key}
               onClick={() => setPage(p.key)}
+              aria-current={page === p.key ? 'page' : undefined}
               className={cx('flex items-center gap-2.5 px-2.5 h-8 rounded-lg text-[13px] text-left whitespace-nowrap', page === p.key ? 'bg-accent-soft text-accent font-medium' : 'text-muted hover:bg-sunken hover:text-ink')}
             >
               <p.icon size={14} /> {p.label}
@@ -95,6 +106,8 @@ export function Settings() {
         </nav>
         <div className="flex-1 min-w-0 overflow-y-auto">
         <div className="max-w-3xl mx-auto px-6 @max-3xl:px-4 py-8 flex flex-col gap-10">
+          {(page === 'general' || page === 'calendar' || page === 'ai') && <SaveNote>Changes here are saved at once.</SaveNote>}
+          {page === 'areas' && <SaveNote>Changes here are kept only after “Save preferences” (top right).</SaveNote>}
           {page === 'notifications' && (
             <Card title="Proactive notifications" desc="AI Center shows short labels and reasons on this Mac.">
               <NotificationSettings saved={s.settings.notifications} />
@@ -103,18 +116,8 @@ export function Settings() {
           {page === 'general' && (
             <>
             <Card title="Appearance">
-              <div role="group" aria-label="Appearance" className="inline-flex rounded-md border border-line bg-sunken p-0.5">
-                {APPEARANCES.map((appearance) => {
-                  const active = appearanceOf(s.settings.appearance) === appearance
-                  return (
-                    <button key={appearance} type="button" aria-pressed={active}
-                      className={`rounded-md px-3 py-1 text-[12px] capitalize ${active ? 'bg-panel text-ink shadow-xs' : 'text-muted hover:bg-hover'}`}
-                      onClick={() => act(api.saveSettings({ appearance }))}>
-                      {appearance}
-                    </button>
-                  )
-                })}
-              </div>
+              <Segmented label="Appearance" value={appearanceOf(s.settings.appearance)} onChange={(appearance) => act(api.saveSettings({ appearance }))}
+                options={APPEARANCES.map((a) => ({ key: a, label: a[0].toUpperCase() + a.slice(1) }))} />
             </Card>
             <Card title="Vault" desc="Where tasks, docs and logs are read from and written to.">
               <div className="flex items-center gap-2">
@@ -194,7 +197,7 @@ export function Settings() {
                   <button
                     key={k}
                     onClick={() => act(api.saveSettings({ calendarProvider: k }))}
-                    className={`px-3 h-7 text-[12px] ${s.calendar.provider === k ? 'bg-accent text-white' : 'text-muted hover:bg-sunken'}`}
+                    className={`px-3 h-7 text-[12px] ${s.calendar.provider === k ? 'bg-accent-btn text-white' : 'text-muted hover:bg-sunken'}`}
                   >
                     {label}
                   </button>
@@ -300,6 +303,7 @@ export function Settings() {
           )}
           {page === 'schedule' && (
             <>
+            <SaveNote>Saved at once</SaveNote>
             <Card title="Who plans" desc="The rules below shape a plan either way.">
               {(
                 [
@@ -316,6 +320,7 @@ export function Settings() {
                 </label>
               ))}
             </Card>
+            <SaveNote>Kept only after “Save preferences” (top right)</SaveNote>
             <Card title="Working hours & rules" desc="The scheduler only places work inside these hours (training uses its own windows).">
               <div className="grid grid-cols-7 @max-5xl:grid-cols-4 @max-2xl:grid-cols-2 gap-2">
                 {DAYS.map((d) => {
@@ -332,8 +337,8 @@ export function Settings() {
                       </label>
                       {wh && (
                         <div className="flex flex-col gap-1 mt-1.5">
-                          <input type="time" className={input} value={wh[0]} onChange={(e) => setPrefs({ ...prefs, workingHours: { ...prefs.workingHours, [d]: [e.target.value, wh[1]] } })} />
-                          <input type="time" className={input} value={wh[1]} onChange={(e) => setPrefs({ ...prefs, workingHours: { ...prefs.workingHours, [d]: [wh[0], e.target.value] } })} />
+                          <input type="time" aria-label={`${d} start`} className={input} value={wh[0]} onChange={(e) => setPrefs({ ...prefs, workingHours: { ...prefs.workingHours, [d]: [e.target.value, wh[1]] } })} />
+                          <input type="time" aria-label={`${d} end`} className={input} value={wh[1]} onChange={(e) => setPrefs({ ...prefs, workingHours: { ...prefs.workingHours, [d]: [wh[0], e.target.value] } })} />
                         </div>
                       )}
                     </div>
@@ -370,9 +375,9 @@ export function Settings() {
                   const setBreak = (patch: Partial<typeof b>) => setPrefs({ ...prefs, breaks: prefs.breaks.map((x, j) => (j === i ? { ...x, ...patch } : x)) })
                   return (
                     <div key={i} className="flex flex-wrap items-center gap-2 mb-1.5">
-                      <input className={`${input} w-28`} value={b.label} onChange={(e) => setBreak({ label: e.target.value })} />
-                      <input type="time" className={input} value={b.window[0]} onChange={(e) => setBreak({ window: [e.target.value, b.window[1]] })} />–
-                      <input type="time" className={input} value={b.window[1]} onChange={(e) => setBreak({ window: [b.window[0], e.target.value] })} />
+                      <input aria-label="Break name" className={`${input} w-28`} value={b.label} onChange={(e) => setBreak({ label: e.target.value })} />
+                      <input type="time" aria-label="Window start" className={input} value={b.window[0]} onChange={(e) => setBreak({ window: [e.target.value, b.window[1]] })} />–
+                      <input type="time" aria-label="Window end" className={input} value={b.window[1]} onChange={(e) => setBreak({ window: [b.window[0], e.target.value] })} />
                       <DurationInput value={b.minutes} onChange={(v) => setBreak({ minutes: v || 30 })} />
                       <span className="text-faint">hh:mm</span>
                       <Button kind="danger" onClick={() => setPrefs({ ...prefs, breaks: prefs.breaks.filter((_, j) => j !== i) })}>Remove</Button>
@@ -394,11 +399,16 @@ export function Settings() {
 function Card({ title, desc, children }: { title: string; desc?: string; children: ReactNode }) {
   return (
     <section>
-      <h2 className="text-[17px] font-semibold">{title}</h2>
-      {desc && <p className="text-[13px] text-muted mt-1 mb-4 leading-relaxed">{desc}</p>}
-      <div className="rounded-xl border border-line bg-panel shadow-sm px-[18px] py-4 @max-3xl:p-3 min-w-0">{children}</div>
+      <h2 className="px-3 text-[13px] font-semibold text-muted">{title}</h2>
+      {desc && <p className="px-3 text-[12px] text-muted mt-0.5 leading-relaxed">{desc}</p>}
+      <div className="mt-2 rounded-lg bg-panel shadow-sm px-[18px] py-4 @max-3xl:p-3 min-w-0">{children}</div>
     </section>
   )
+}
+
+/** Says which of the settings below it are written as they change. */
+function SaveNote({ children }: { children: ReactNode }) {
+  return <p className="px-3 -mb-6 text-[12px] font-semibold text-ink">{children}</p>
 }
 
 /** Minutes shown and typed as hh:mm. */

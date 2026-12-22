@@ -22,6 +22,7 @@ export function CalendarBundles({ refresh, onCount, chatOnly, onPending }: { ref
   const [pending, setPending] = useState<CalendarBundle[]>([])
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
+  const [selection, setSelection] = useState<Record<string, number[]>>({})
   const reload = () => window.calendarBundles.list().then(setPending).catch((error: Error) => setNotice(error.message))
   useEffect(() => {
     const refreshProposals = () => { void reload() }
@@ -65,11 +66,19 @@ export function CalendarBundles({ refresh, onCount, chatOnly, onPending }: { ref
     <>
       {pending.filter((item) => !chatOnly || item.source === 'Chat').map((bundle) => (
         <HomeRow key={bundle.id} kind="Calendar" title={bundle.changes.map(({ change, before }) => change.action === 'create' ? change.title : before?.title).filter(Boolean).join(' · ')}
-          meta={[bundle.source ?? 'Assistant', `${bundle.changes.length} ${bundle.changes.length === 1 ? 'change' : 'changes'}`, bundle.createdAt && reviewTime(bundle.createdAt)].filter(Boolean).join(' · ')} action="Review changes">
+          meta={[bundle.source ?? 'Assistant', `${bundle.changes.length} ${bundle.changes.length === 1 ? 'change' : 'changes'}`, bundle.createdAt && reviewTime(bundle.createdAt)].filter(Boolean).join(' · ')} action="Review changes" initialOpen={chatOnly}>
           {chatOnly && <p className="text-muted">Nothing happens until you click</p>}
           <ol className="list-decimal pl-5 space-y-2">
             {bundle.changes.map(({ change, calendar, before }, index) => (
               <li key={index}>
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={(selection[bundle.id] ?? bundle.changes.map((_, i) => i)).includes(index)} disabled={busy}
+                    onChange={(event) => setSelection((current) => {
+                      const selected = current[bundle.id] ?? bundle.changes.map((_, i) => i)
+                      return { ...current, [bundle.id]: event.target.checked ? [...selected, index].sort((a, b) => a - b) : selected.filter((i) => i !== index) }
+                    })} />
+                  <span>Include this change</span>
+                </label>
                 <div className="capitalize">{change.action} · {change.action === 'create' ? change.title : before?.title}</div>
                 <div className="text-muted">{calendar}</div>
                 {before && <div title={`${before.start} → ${before.end}`}>Current · {when(before.start)} → {when(before.end)}</div>}
@@ -78,7 +87,9 @@ export function CalendarBundles({ refresh, onCount, chatOnly, onPending }: { ref
             ))}
           </ol>
           <div className="flex gap-2">
-            <Button kind="primary" disabled={busy} onClick={() => void decide(bundle, true)}>Accept all</Button>
+            <Button kind="primary" disabled={busy || (selection[bundle.id]?.length === 0)} onClick={() => void decide({ ...bundle, changes: bundle.changes.filter((_, index) => (selection[bundle.id] ?? bundle.changes.map((_, i) => i)).includes(index)) }, true)}>
+              {selection[bundle.id] && selection[bundle.id].length < bundle.changes.length ? 'Accept selected and reject the rest' : 'Accept all'}
+            </Button>
             <Button disabled={busy} onClick={() => void decide(bundle, false)}>Reject all</Button>
           </div>
         </HomeRow>

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { createPortal } from 'react-dom'
 import { MoreHorizontal } from 'lucide-react'
 import { cx } from '@/lib/util'
+import { belongsTo, returnTarget, trapIndex } from '@/lib/focusTrap'
 
 export function Button({
   children,
@@ -23,14 +24,17 @@ export function Button({
 }) {
   return (
     <button
+      // Not a submit button: in a form, Enter must reach Save, not the Cancel beside it.
+      type="button"
       onClick={onClick}
       disabled={disabled}
       title={title ?? label}
       aria-label={label ?? title}
+      data-kind={kind}
       className={cx(
         'inline-flex shrink-0 items-center gap-1.5 px-2.5 h-7 rounded-md whitespace-nowrap text-[12.5px] font-medium transition-colors disabled:opacity-40',
         kind === 'primary' && 'bg-accent-btn text-white shadow-accent hover:brightness-106',
-        kind === 'default' && 'bg-panel border border-line shadow-xs hover:bg-hover',
+        kind === 'default' && 'bg-panel shadow-xs hover:bg-hover in-[.toolbar]:bg-transparent in-[.toolbar]:shadow-none in-[.toolbar]:text-muted in-[.toolbar]:hover:bg-hover in-[.toolbar]:hover:text-ink',
         kind === 'ghost' && 'text-muted hover:text-ink hover:bg-hover',
         kind === 'danger' && 'text-danger hover:bg-danger-soft',
         className
@@ -42,17 +46,47 @@ export function Button({
   )
 }
 
-export function Header({ title, children, sub }: { title: ReactNode; sub?: ReactNode; children?: ReactNode }) {
+/** The window toolbar: one per view. Buttons in it are borderless grey (see Button). */
+export function Header({ title, children, sub, nav }: { title: ReactNode; sub?: ReactNode; children?: ReactNode; /** Controls that belong to the title (date navigation): they follow it, and the title is never cut off. */ nav?: ReactNode }) {
   return (
-    <header className="drag-region h-14 shrink-0 flex items-center gap-3 px-7 @max-3xl:px-4 border-b border-line/50">
-      <div className="min-w-0 flex-1">
-        <h1 className="text-[20px] font-[650] tracking-tight leading-tight truncate">{title}</h1>
-        {sub && <div className="text-[12.5px] text-muted leading-tight truncate @max-2xl:hidden">{sub}</div>}
+    <header className="drag-region h-[52px] shrink-0 flex items-center gap-3 pl-[18px] pr-3.5 border-b border-line bg-window">
+      <div className={cx('flex items-baseline gap-2', nav ? 'shrink-0' : 'min-w-0 flex-1')}>
+        <h1 className="min-w-0 truncate text-[15px] font-bold leading-tight">{title}</h1>
+        {sub && <div className={cx('min-w-0 shrink-[9999] truncate text-[12px] text-faint', nav ? '@max-5xl:hidden' : '@max-2xl:hidden')}>{sub}</div>}
       </div>
-      <div className="no-drag flex shrink-0 items-center gap-2 @max-3xl:gap-1">{children}</div>
+      {nav && (
+        <>
+          <div className="toolbar no-drag flex shrink-0 items-center gap-1">{nav}</div>
+          <div className="flex-1" />
+        </>
+      )}
+      <div className="toolbar no-drag flex shrink-0 items-center gap-2 @max-3xl:gap-1">{children}</div>
     </header>
   )
 }
+
+/** A segmented control for switching between views of the same thing. */
+export function Segmented<T extends string>({ options, value, onChange, label, className }: {
+  options: { key: T; label: ReactNode; title?: string }[]
+  value: T
+  onChange: (key: T) => void
+  label: string
+  className?: string
+}) {
+  return (
+    <div role="group" aria-label={label} className={cx('inline-flex shrink-0 rounded-[7px] bg-sunken p-0.5', className)}>
+      {options.map((o) => (
+        <button key={o.key} type="button" aria-pressed={value === o.key} title={o.title} onClick={() => onChange(o.key)}
+          className={cx('h-[22px] rounded-[5px] px-2.5 text-[12px] whitespace-nowrap text-ink', value === o.key ? 'bg-seg shadow-xs' : 'hover:bg-hover')}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** A white inset group on the grey window; rows inside are split by hairlines (add `divide-y divide-line`). */
+export const inset = 'rounded-lg bg-panel shadow-sm'
 
 const escapeStack: { current: () => void }[] = []
 let escapeListening = false
@@ -79,11 +113,73 @@ export function useEscape(onEscape: () => void, active = true) {
   }, [active])
 }
 
-export function Modal({ children, onClose, width = 'max-w-[560px]' }: { children: ReactNode; onClose: () => void; width?: string }) {
+const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), summary, a[href], [contenteditable="true"], [tabindex]:not([tabindex="-1"])'
+const modalStack: HTMLElement[] = []
+// The last thing focused outside any popover: where focus returns when a dialog was opened from a menu that is gone by then.
+let lastOutside: HTMLElement | null = null
+// Where focus last was in the dialog on top, to put it back if something moves it elsewhere.
+let lastInside: HTMLElement | null = null
+let focusListening = false
+// A popover is portalled to the body; its anchor says which dialog it was opened from.
+const popoverAnchors = new WeakMap<Element, Element>()
+const inDialog = (el: Element, dialog: Element) => belongsTo<Element>(el, (node) => dialog.contains(node), (popover) => popoverAnchors.get(popover))
+
+function listenForFocus() {
+  if (focusListening) return
+  focusListening = true
+  window.addEventListener('focusin', (e) => {
+    const t = e.target as HTMLElement
+    if (!t.closest('[data-popover], [data-modal]')) lastOutside = t
+    // Later: a popover or dialog that opens with an autofocused field is not registered yet.
+    queueMicrotask(() => {
+      const dialog = modalStack[modalStack.length - 1]
+      const now = document.activeElement as HTMLElement | null
+      if (!dialog || !now || now === document.body) return
+      if (inDialog(now, dialog)) lastInside = now
+      else (lastInside?.isConnected && inDialog(lastInside, dialog) ? lastInside : dialog).focus()
+    })
+  })
+  window.addEventListener('keydown', (e) => {
+    const dialog = modalStack[modalStack.length - 1]
+    if (e.key !== 'Tab' || !dialog) return
+    const active = document.activeElement as HTMLElement | null
+    // A popover opened from the dialog is portalled outside it and holds its own focus.
+    const scope = (active && inDialog(active, dialog) && active.closest<HTMLElement>('[data-popover]')) || dialog
+    const items = Array.from(scope.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.getClientRects().length)
+    const next = trapIndex(items.length, active ? items.indexOf(active) : -1, e.shiftKey)
+    if (next === null) return
+    e.preventDefault()
+    ;(items[next] ?? dialog).focus()
+  })
+}
+listenForFocus()
+
+/** A modal dialog: named by `title`, holds focus while open, and gives it back to whatever opened it. */
+export function Modal({ children, onClose, title, width = 'max-w-[560px]' }: { children: ReactNode; onClose: () => void; title: string; width?: string }) {
   useEscape(onClose)
+  const ref = useRef<HTMLDivElement>(null)
+  // Read while rendering: an autoFocus field inside has taken focus before any effect runs.
+  const [opener] = useState(() => document.activeElement as HTMLElement | null)
+  // A layout effect, so the dialog is on the stack before the focus check above runs.
+  useLayoutEffect(() => {
+    const dialog = ref.current!
+    modalStack.push(dialog)
+    // The dialog itself, not its first button, so that a stray Enter approves nothing.
+    if (!dialog.contains(document.activeElement)) dialog.focus()
+    return () => {
+      modalStack.splice(modalStack.lastIndexOf(dialog), 1)
+      const fallback = lastOutside
+      // Later, so that a dialog that is still there (strict mode) or a new one keeps the focus.
+      queueMicrotask(() => {
+        if (dialog.isConnected || (document.activeElement && document.activeElement !== document.body)) return
+        returnTarget([opener, fallback])?.focus()
+      })
+    }
+  }, [opener])
   return (
-    <div data-modal className="fixed inset-0 z-40 bg-black/30 dark:bg-black/55 backdrop-blur-[2px] flex items-start justify-center p-4 pt-[min(12vh,6rem)]" onMouseDown={onClose}>
-      <div className={cx('w-full max-h-full overflow-y-auto bg-raised rounded-xl shadow-pop surface-enter border border-line', width)} onMouseDown={(e) => e.stopPropagation()}>
+    <div data-modal className="fixed inset-0 z-40 bg-black/25 dark:bg-black/55 flex items-start justify-center p-4 pt-[min(12vh,6rem)]" onMouseDown={onClose}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}
+        className={cx('w-full max-h-full overflow-y-auto bg-raised rounded-xl shadow-pop surface-enter outline-none!', width)} onMouseDown={(e) => e.stopPropagation()}>
         {children}
       </div>
     </div>
@@ -103,6 +199,7 @@ export function Popover({ children, onClose, className, align = 'left' }: { chil
       const host = anchor.current?.parentElement
       const el = ref.current
       if (!host || !el) return
+      popoverAnchors.set(el, anchor.current!)
       const r = host.getBoundingClientRect()
       const m = 8
       const w = el.offsetWidth
@@ -137,7 +234,7 @@ export function Popover({ children, onClose, className, align = 'left' }: { chil
     <>
       <span ref={anchor} hidden />
       {createPortal(
-        <div ref={ref} data-popover style={pos} className={cx('fixed z-50 overflow-y-auto bg-raised border border-line rounded-lg shadow-pop surface-enter p-2 max-w-[calc(100vw-16px)]', className)}>
+        <div ref={ref} data-popover style={pos} className={cx('fixed z-50 overflow-y-auto bg-raised rounded-lg shadow-pop surface-enter p-2 max-w-[calc(100vw-16px)]', className)}>
           {children}
         </div>,
         document.body

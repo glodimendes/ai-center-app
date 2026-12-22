@@ -135,10 +135,11 @@ export class GmailAuth {
     if (!token) throw new Error('Google sign-in expired. Reconnect Google in Settings → Mail.')
     // A refresh finishing after disconnect or another sign-in must not restore old credentials.
     const current = this.load()
-    if (!current || current.refresh_token !== tokens.refresh_token || current.access_token !== tokens.access_token) {
+    if (!current || current.refresh_token !== tokens.refresh_token) {
       throw new Error('Gmail sign-in changed during triage. Start triage again.')
     }
-    if (token !== tokens.access_token) this.save({ ...tokens, ...c.credentials })
+    // Reads run side by side, so another refresh of the same sign-in may have saved first.
+    if (token !== tokens.access_token && current.access_token === tokens.access_token) this.save({ ...tokens, ...c.credentials })
     return token
   }
 

@@ -43,6 +43,8 @@ export interface PlanInput {
    * is at risk when the free working time before it can't hold what is still unblocked.
    */
   placeTasks?: boolean
+  /** New time goes to these days only; on every other day what `previous` has ahead stays as it was, tasks included. */
+  onlyDays?: string[]
 }
 
 const MIN = 60_000
@@ -127,6 +129,15 @@ export function plan(input: PlanInput): Plan {
     if (b.e > nowMs) busy.push({ s: b.s, e: b.e, pad: b.kind === 'break' ? 0 : padFor(b.category) })
   }
 
+  // --- days this plan leaves alone ------------------------------------------
+  const only = input.onlyDays && new Set(input.onlyDays)
+  const planned = only ? days.filter((d) => only.has(isoDate(d))) : days
+  const held = new Map(
+    (only && previous ? previous.blocks : [])
+      .filter((b) => !only!.has(b.start.slice(0, 10)) && !excluded.has(b.id) && new Date(b.end).getTime() > nowMs && (b.kind === 'container' || b.kind === 'pinned' || new Date(b.start).getTime() >= nowMs))
+      .map((b) => [b.id, b])
+  )
+
   // --- calendar events and containers ---------------------------------------
   const ignored = new Set(prefs.ignoreCalendars)
   // Free events (per-event override first, else the calendar's own flag or an ignored calendar) never block time.
@@ -147,7 +158,7 @@ export function plan(input: PlanInput): Plan {
     const isSport = c?.key === tc.key || e.calendarName === tc.calendar
     const span = { s, e: en, pad: isSport ? prefs.trainingBufferMinutes * MIN : buf }
     eventSpans.push(span)
-    if (!c || s >= horizonEnd) {
+    if (!c || s >= horizonEnd || held.has(`evt:${e.id}`)) {
       busy.push(span)
       continue
     }
@@ -208,13 +219,25 @@ export function plan(input: PlanInput): Plan {
   const postponedTo = new Map(tasks.filter((t) => t.postponed).map((t) => [t.id, t.postponed!]))
   const postponedPast = (taskId: string, ms: number) => (postponedTo.get(taskId) ?? '') > dayKey(ms)
 
+  // Blocks of the days left alone go first, so their tasks' time isn't handed out again.
+  for (const b of held.values()) {
+    const block: Working = { ...b, chunks: [], s: new Date(b.start).getTime(), e: new Date(b.end).getTime(), free: 0, frozen: true }
+    addBlock(block)
+    for (const c of b.chunks) {
+      const id = resolve(c.taskId, block.s)
+      if (c.minutes > 0 && remaining.has(id)) assign(block, id, c.minutes)
+      else block.chunks.push({ taskId: id, minutes: c.minutes })
+    }
+    block.free = 0
+  }
+
   // --- pins -----------------------------------------------------------------
   for (const p of Object.values(weeks).flatMap((w) => w.pins)) {
     const s = new Date(p.start).getTime()
     const e = new Date(p.end).getTime()
     // Pins before today or past the horizon are kept too: the calendar shows any date.
     // A pin deleted in the calendar is excluded (moved first, then deleted); its tasks go back to the pool.
-    if (excluded.has(p.blockId)) continue
+    if (excluded.has(p.blockId) || held.has(p.blockId)) continue
     const block: Working = { id: p.blockId, kind: 'pinned', category: p.category, title: p.title, start: p.start, end: p.end, calendarName: p.calendar ?? catOf(p.category).calendar, chunks: [], pinned: true, s, e, free: 0 }
     let cap = (e - Math.max(s, nowMs)) / MIN
     for (const pid of p.taskIds) {
@@ -451,7 +474,7 @@ export function plan(input: PlanInput): Plan {
 
   // --- breaks (placed after training, before other tasks) --------------------------
   const placeBreaks = () => {
-    for (const day of days) {
+    for (const day of planned) {
       if (!dayWindow(day)) continue
       for (const br of prefs.breaks) {
         if (blocks.some((b) => b.kind === 'break' && b.title === br.label && dayKey(b.s) === isoDate(day))) continue
@@ -544,7 +567,7 @@ export function plan(input: PlanInput): Plan {
     }
     const minChunk = () => (whole ? remaining.get(t.id)! : Math.min(prefs.minChunkMinutes, remaining.get(t.id)!))
     const earliest = earliestOf(t)
-    for (const day of days) {
+    for (const day of planned) {
       const dk = isoDate(day)
       if (earliest && dk < earliest) continue
       if (habit && habitDays.get(habit)?.has(dk)) continue
@@ -591,8 +614,9 @@ export function plan(input: PlanInput): Plan {
     const c = catOf(t.category)
     const rem = remaining.get(t.id)!
     if (placing && rem > 0) {
-      const detail = `Doesn't fit in the next ${prefs.horizonDays} days: ${rem} min left unplanned.`
-      warnings.push({ kind: 'unscheduled', taskId: t.id, category: c.key, detail, message: `“${t.title}” doesn't fit in the next ${prefs.horizonDays} days (${rem} min left).` })
+      const why = only ? `Not planned, because only the named days were changed` : `Doesn't fit in the next ${prefs.horizonDays} days`
+      const message = only ? `“${t.title}” isn't planned: only the named days were changed (${rem} min left).` : `“${t.title}” doesn't fit in the next ${prefs.horizonDays} days (${rem} min left).`
+      warnings.push({ kind: 'unscheduled', taskId: t.id, category: c.key, detail: `${why}: ${rem} min left unplanned.`, message })
     }
     if (isStale(t)) {
       const last = placing ? ', so it\'s planned last' : ''
@@ -635,7 +659,7 @@ export function plan(input: PlanInput): Plan {
     for (const c of prefs.categories) {
       if (!c.reserveQuota) continue
       const minBlock = c.minBlockMinutes ?? prefs.minChunkMinutes
-      for (const day of days) {
+      for (const day of planned) {
         const q = quota(c, day)
         if (q === null) continue
         let need = q - areaMinutes(c, day)
@@ -674,7 +698,7 @@ export function plan(input: PlanInput): Plan {
       const weekDays = days.filter((d) => isoWeek(d) === week)
       const min = placing ? c.budget?.minHours : undefined
       if (min !== undefined) {
-        for (const day of weekDays) {
+        for (const day of weekDays.filter((d) => planned.includes(d))) {
           let need = min * 60 - weekMinutes(week, c.key)
           while (need >= (c.minBlockMinutes ?? prefs.minChunkMinutes)) {
             const room = Math.min(need, allowance(c, day), prefs.maxBlockMinutes)
@@ -698,7 +722,7 @@ export function plan(input: PlanInput): Plan {
   const out = blocks.filter((b) => !(b.kind === 'proposed' && !b.frozen && b.chunks.length === 0 && b.e > nowMs))
   // A new training block with one session is named after it ("Back A + Triceps", not "Sport").
   const titleOf = new Map(tasks.map((t) => [t.id, t.title.replace(/\*\*|`/g, '')]))
-  for (const b of out) if (b.category === tc.key && b.kind === 'proposed' && !b.anchored && b.chunks.length === 1) b.title = titleOf.get(b.chunks[0].taskId) ?? b.title
+  for (const b of out) if (b.category === tc.key && b.kind === 'proposed' && !b.anchored && !b.frozen && b.chunks.length === 1) b.title = titleOf.get(b.chunks[0].taskId) ?? b.title
   for (const b of out) {
     if (b.kind !== 'proposed' || b.frozen || b.free <= 0) continue
     const used = b.chunks.reduce((s, c) => s + c.minutes, 0)

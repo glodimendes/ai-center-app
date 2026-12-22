@@ -35,7 +35,7 @@ export function CleanupDialog({ onClose }: { onClose: () => void }) {
 
   const files = preview?.files ?? []
   return (
-    <Modal onClose={onClose} width="max-w-2xl">
+    <Modal title="Clean up" onClose={onClose} width="max-w-2xl">
       <div className="p-6">
         <div className="flex items-center gap-2 mb-1">
           <h2 className="text-[16px] font-semibold flex-1">Clean up</h2>

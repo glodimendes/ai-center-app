@@ -1,12 +1,16 @@
 import type { AreaHue } from '@shared/areaHue'
 import { areaVars, calendarVars } from '@/lib/areaColor'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { addDays, fmtHM, localISO, minutesOfDay, parseDate } from '@shared/time'
+import { fmtHM, localISO, minutesOfDay, parseDate } from '@shared/time'
 import { aheadOf, cityOf, clockIn, currentZone, instantIn, sameZone, zoneColumns, zoneOn } from '@shared/zones'
 import type { Task } from '@shared/types'
 import { useStore } from '@/store/app'
 import { cx } from '@/lib/util'
 import { DueFlag } from './DueFlag'
+import { clickSlot, dragItem, drawItem, refuseDrag } from '@/lib/gridDrag'
+import { compactRange } from '@/lib/calendar'
+import { gridTone } from '@/lib/gridTone'
+import { Plus } from 'lucide-react'
 
 export interface GridItem {
   id: string
@@ -20,9 +24,13 @@ export interface GridItem {
   /** 'solid' = planner block, 'outline' = calendar event, 'dashed' = proposed/unsynced, 'record' = time logged in the app only. */
   look: 'solid' | 'outline' | 'dashed' | 'record'
   draggable?: boolean
+  /** Why it can't be dragged: said when someone tries. */
+  lock?: string
   dim?: boolean
-  /** Logged: struck through, as a finished task. */
+  /** Logged: struck through in the lists, as a finished task. */
   done?: boolean
+  /** Time was spent here (logged or recorded): a check and the time. */
+  logged?: boolean
   badge?: ReactNode
   /** Tasks dragged from the list may be dropped onto this item (onDropTaskOnBlock). */
   acceptsTasks?: boolean
@@ -51,8 +59,14 @@ interface Props {
   onDayClick?: (day: string) => void
   /** Drag on empty time to draw a new block. */
   onCreate?: (start: string, end: string) => void
+  /** A plain click on empty time, with nothing selected or open to put away. */
+  onSlot?: (start: string, end: string) => void
+  /** The slot being filled in, outlined while its form is open. */
+  slot?: { start: string; end: string } | null
   /** Short labels under a day's date (e.g. a day rule). */
   dayBadges?: Record<string, string[]>
+  /** When given, days outside it are dimmed (the dates a plan preview is about). */
+  focusDays?: string[]
 }
 
 const HOUR_PX = 48
@@ -95,7 +109,7 @@ function layout(items: GridItem[], startHour: number): Placed[] {
   return out
 }
 
-export function TimeGrid({ days, items, allDay = [], flags, startHour = 0, endHour = 24, selectedId, onSelect, onMove, onDropTask, onDropTaskOnBlock, onDayClick, onCreate, dayBadges }: Props) {
+export function TimeGrid({ days, items, allDay = [], flags, startHour = 0, endHour = 24, selectedId, onSelect, onMove, onDropTask, onDropTaskOnBlock, onDayClick, onCreate, onSlot, slot, dayBadges, focusDays }: Props) {
   const scroller = useRef<HTMLDivElement>(null)
   const cols = useRef<HTMLDivElement>(null)
   const [drag, setDrag] = useState<{ id: string; dy: number; dDay: number; resize: boolean } | null>(null)
@@ -153,61 +167,39 @@ export function TimeGrid({ days, items, allDay = [], flags, startHour = 0, endHo
     if (!item.draggable || !onMove || e.button !== 0) return
     e.preventDefault()
     e.stopPropagation()
-    const length = (new Date(item.end).getTime() - new Date(item.start).getTime()) / 60_000
-    // Resizing keeps at least one snap step.
-    const clampDy = (dy: number) => (resize ? Math.max(SNAP - length, dy) : dy)
-    const startY = e.clientY
-    const startX = e.clientX
-    const colW = cols.current!.getBoundingClientRect().width / days.length
-    let moved = false
-    const onMoveEv = (ev: PointerEvent) => {
-      const dy = clampDy(Math.round(((ev.clientY - startY) / HOUR_PX) * 60 / SNAP) * SNAP)
-      const dDay = resize ? 0 : Math.round((ev.clientX - startX) / colW)
-      if (Math.abs(ev.clientY - startY) > 3 || Math.abs(ev.clientX - startX) > 3) moved = true
-      setDrag({ id: item.id, dy, dDay, resize })
-    }
-    const onUp = (ev: PointerEvent) => {
-      window.removeEventListener('pointermove', onMoveEv)
-      window.removeEventListener('pointerup', onUp)
-      setDrag(null)
-      if (!moved) return onSelect?.(item.id)
-      const dy = clampDy(Math.round(((ev.clientY - startY) / HOUR_PX) * 60 / SNAP) * SNAP)
-      const dDay = resize ? 0 : Math.round((ev.clientX - startX) / colW)
-      if (!dy && !dDay) return
-      if (resize) return onMove(item.id, item.start, localISO(new Date(new Date(item.end).getTime() + dy * 60_000)))
-      const s = new Date(new Date(item.start).getTime() + dy * 60_000)
-      const e2 = new Date(new Date(item.end).getTime() + dy * 60_000)
-      onMove(item.id, localISO(addDaysKeep(s, dDay)), localISO(addDaysKeep(e2, dDay)))
-    }
-    window.addEventListener('pointermove', onMoveEv)
-    window.addEventListener('pointerup', onUp)
+    dragItem(window, e, item, {
+      resize,
+      hourPx: HOUR_PX,
+      snap: SNAP,
+      colWidth: cols.current!.getBoundingClientRect().width / days.length,
+      preview: setDrag,
+      select: (id) => onSelect?.(id),
+      move: onMove
+    })
   }
 
-  /** Drag on an empty part of a day column: draws a new block (snapped to 15 min). A plain click only deselects. */
+  /** Drag on an empty part of a day column: draws a new block (snapped to 15 min). A plain click asks for that slot, or only deselects. */
   const startDraw = (e: React.PointerEvent, di: number) => {
     if (!onCreate || e.button !== 0 || e.target !== e.currentTarget) return
-    const a = Math.floor(minuteAt(e.clientY) / SNAP) * SNAP
-    let b = a
-    const onMoveEv = (ev: PointerEvent) => {
-      b = minuteAt(ev.clientY)
-      setDrawing({ day: di, a, b })
+    // A click that puts a selection or a popover away does nothing else.
+    const busy = Boolean(selectedId) || Boolean(document.querySelector('[data-popover]'))
+    const raw = ((e.clientY - cols.current!.getBoundingClientRect().top) / HOUR_PX) * 60 + startHour * 60
+    const at = (min: number) => {
+      const d = parseDate(days[di])
+      d.setMinutes(min)
+      return localISO(d)
     }
-    const onUp = () => {
-      window.removeEventListener('pointermove', onMoveEv)
-      window.removeEventListener('pointerup', onUp)
-      setDrawing(null)
-      const s = Math.min(a, b)
-      const en = Math.max(a, b)
-      if (en - s < SNAP) return
-      const at = (min: number) => {
-        const d = parseDate(days[di])
-        d.setMinutes(min)
-        return localISO(d)
+    drawItem(window, e, {
+      snap: SNAP,
+      minuteAt,
+      preview: (d) => setDrawing(d && { day: di, ...d }),
+      draw: (s, en) => onCreate(at(s), at(en)),
+      click: () => {
+        if (busy || !onSlot) return
+        const c = clickSlot(raw)
+        onSlot(at(c.from), at(c.to))
       }
-      onCreate(at(s), at(en))
-    }
-    window.addEventListener('pointermove', onMoveEv)
-    window.addEventListener('pointerup', onUp)
+    })
   }
 
   const todayIdx = days.indexOf(localISO(now).slice(0, 10))
@@ -217,25 +209,21 @@ export function TimeGrid({ days, items, allDay = [], flags, startHour = 0, endHo
     <div ref={scroller} className="flex-1 min-h-0 min-w-0 overflow-auto relative" onMouseDown={(e) => e.target === e.currentTarget && onSelect?.(null)}>
       <div style={{ minWidth: days.length > 1 ? gutter + days.length * MIN_COL_PX : undefined }}>
         <div className="sticky top-0 z-30 bg-bg">
-          {zoneNames && days.length === 1 && (
-            <div className="flex border-b border-line py-1">{zoneNames}</div>
-          )}
           {days.length === 1 && !sameZone(zoneOn(days[0]), currentZone()) && (
             <div className="border-b border-line py-1 text-center text-[11px] text-warn">Planned trip: shown in {cityOf(zoneOn(days[0]))} time</div>
           )}
-          {days.length > 1 && (
-            <div className="flex border-b border-line">
+          <div className="flex border-b border-line">
               <div className="shrink-0 sticky left-0 bg-bg flex items-end pb-1" style={{ width: gutter }}>
                 {zoneNames}
               </div>
               {days.map((d, i) => {
                 const date = parseDate(d)
                 return (
-                  <button key={d} onClick={() => onDayClick?.(d)} className="flex-1 min-w-0 py-2 text-center hover:bg-sunken">
+                  <button key={d} onClick={() => onDayClick?.(d)} className={cx('flex-1 min-w-0 py-2 text-center hover:bg-sunken', focusDays && !focusDays.includes(d) && 'opacity-40')}>
                     <div className={cx('text-[12px] ', i === todayIdx ? 'text-accent font-semibold' : 'text-muted')}>
                       {date.toLocaleDateString(undefined, { weekday: 'short' })}
                     </div>
-                    <div className={cx('mx-auto grid size-[30px] place-items-center text-[16px] font-semibold', i === todayIdx && 'rounded-full bg-[image:var(--gradient-accent)] text-white')}>{date.getDate()}</div>
+                    <div className={cx('mx-auto grid size-[30px] place-items-center text-[16px] font-semibold', i === todayIdx && 'rounded-full bg-accent-btn text-white')}>{date.getDate()}</div>
                     {[...(dayBadges?.[d] ?? []), ...shifted(d)].map((b) => (
                       <div key={b} className="mx-1 truncate text-[10px] text-warn" title={b}>
                         {b}
@@ -244,8 +232,7 @@ export function TimeGrid({ days, items, allDay = [], flags, startHour = 0, endHo
                   </button>
                 )
               })}
-            </div>
-          )}
+          </div>
           {(allDay.length > 0 || Boolean(flags?.size)) && (
             <div className="flex border-b border-line py-1 max-h-28 overflow-y-auto">
               <div className="shrink-0 sticky left-0 bg-bg" style={{ width: gutter }} />
@@ -297,7 +284,7 @@ export function TimeGrid({ days, items, allDay = [], flags, startHour = 0, endHo
               return (
                 <div
                   key={d}
-                  className={cx('flex-1 min-w-0 relative border-l border-grid', di === todayIdx ? 'bg-today-col' : [0, 6].includes(parseDate(d).getDay()) && 'bg-weekend')}
+                  className={cx('flex-1 min-w-0 relative border-l border-grid', di !== todayIdx && [0, 6].includes(parseDate(d).getDay()) && 'bg-weekend', focusDays && !focusDays.includes(d) && 'opacity-40')}
                   onMouseDown={(e) => e.target === e.currentTarget && onSelect?.(null)}
                   onPointerDown={(e) => startDraw(e, di)}
                   style={onCreate ? { cursor: 'crosshair' } : undefined}
@@ -325,9 +312,20 @@ export function TimeGrid({ days, items, allDay = [], flags, startHour = 0, endHo
                       New {fmtHM(Math.min(drawing.a, drawing.b))}–{fmtHM(Math.max(drawing.a, drawing.b))}
                     </div>
                   )}
+                  {slot?.start.slice(0, 10) === d && (
+                    <div
+                      className="absolute left-0.5 right-0.5 z-20 pointer-events-none flex items-start gap-1 rounded-slot border-[1.5px] border-accent px-1.5 py-1 text-[11px] font-medium text-accent"
+                      style={{ top: (minutesOfDay(new Date(slot.start)) / 60 - startHour) * HOUR_PX, height: Math.max(18, (((new Date(slot.end).getTime() - new Date(slot.start).getTime()) / 3600_000) * HOUR_PX) - 2) }}
+                    >
+                      <Plus size={11} className="shrink-0 mt-px" />
+                      <span className="min-w-0 truncate">
+                        {fmtHM(minutesOfDay(new Date(slot.start)))}–{fmtHM(minutesOfDay(new Date(slot.end)))}
+                      </span>
+                    </div>
+                  )}
                   {dropHint?.day === di && (
                     <div className="absolute left-1 right-1 h-0.5 bg-accent z-20" style={{ top: ((dropHint.min - startHour * 60) / 60) * HOUR_PX }}>
-                      <span className="absolute -top-2.5 left-0 text-[10px] bg-accent text-white px-1 rounded">{fmtHM(dropHint.min)}</span>
+                      <span className="absolute -top-2.5 left-0 text-[10px] bg-accent-btn text-white px-1 rounded">{fmtHM(dropHint.min)}</span>
                     </div>
                   )}
                   {placed.map((p) => {
@@ -335,6 +333,10 @@ export function TimeGrid({ days, items, allDay = [], flags, startHour = 0, endHo
                     const offset = dragging && !drag.resize ? (drag.dy / 60) * HOUR_PX : 0
                     const grow = dragging && drag.resize ? (drag.dy / 60) * HOUR_PX : 0
                     const width = 100 / p.cols
+                    const tone = gridTone(p)
+                    const from = minutesOfDay(new Date(p.start))
+                    const to = (minutesOfDay(new Date(p.end)) + (dragging && drag.resize ? drag.dy : 0) + 1440) % 1440
+                    const time = `${fmtHM(from)}–${fmtHM(to)}${p.logged ? ' logged' : ''}`
                     const takes = Boolean(p.acceptsTasks && onDropTaskOnBlock)
                     const isTask = (e: React.DragEvent) => takes && e.dataTransfer.types.includes('application/x-task')
                     return (
@@ -357,17 +359,17 @@ export function TimeGrid({ days, items, allDay = [], flags, startHour = 0, endHo
                           const taskId = e.dataTransfer.getData('application/x-task')
                           if (taskId) onDropTaskOnBlock!(taskId, p.id)
                         }}
-                        onPointerDown={(e) => (p.draggable ? startDrag(e, p) : undefined)}
+                        onPointerDown={(e) => (p.draggable ? startDrag(e, p) : p.lock && onMove ? refuseDrag(window, e, p.lock, useStore.getState().toast) : undefined)}
+                        title={p.lock}
                         onClick={() => !p.draggable && onSelect?.(p.id)}
                         className={cx(
                           'absolute rounded-slot px-[7px] py-1 overflow-hidden text-[11.5px] leading-tight border',
                           p.draggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
-                          p.look === 'dashed' && 'border-dashed',
-                          p.look === 'solid' && 'shadow-xs',
+                          (p.look === 'dashed' || tone === 'proposal') && 'border-dashed',
                           selectedId === p.id && 'ring-2 ring-accent shadow-pop z-10',
                           dropOn === p.id && 'ring-2 ring-accent ring-offset-1 z-20',
                           dragging && 'z-20 shadow-lg opacity-90',
-                          p.dim && 'opacity-55'
+                          p.dim && !p.logged && 'opacity-55'
                         )}
                         style={{
                           top: p.top + offset,
@@ -376,21 +378,28 @@ export function TimeGrid({ days, items, allDay = [], flags, startHour = 0, endHo
                           width: `calc(${width}% - 4px)`,
                           transform: dragging && drag.dDay ? `translateX(${drag.dDay * 100 * p.cols}%)` : undefined,
                           ...(p.calendarEvent ? calendarVars(p.color) : areaVars(p.hue)),
-                          background: p.look === 'record' ? 'repeating-linear-gradient(135deg, var(--a-soft) 0 6px, color-mix(in srgb, var(--a) 22%, var(--a-soft)) 6px 8px)' : p.id.startsWith('ghost:') ? 'var(--color-accent-soft)' : 'var(--a-soft)',
-                          color: 'var(--a-ink)',
-                          borderColor: p.id.startsWith('ghost:') ? 'var(--color-accent)' : 'color-mix(in srgb, var(--a) 28%, var(--color-panel))',
-                          borderLeft: p.calendarEvent || p.look === 'record' || p.id.startsWith('ghost:') ? undefined : '3px solid var(--a)'
+                          ...(tone === 'event'
+                            ? { background: 'var(--a-soft)', color: 'var(--a-ink)', borderColor: 'color-mix(in srgb, var(--a) 28%, var(--color-panel))' }
+                            : tone === 'proposal'
+                              ? { background: 'color-mix(in srgb, var(--color-accent-soft) 70%, transparent)', borderColor: 'var(--color-accent)', borderWidth: 1.5 }
+                              : tone === 'open'
+                                ? { background: 'transparent', color: 'var(--color-muted)', borderColor: 'var(--color-line-strong)' }
+                                : { background: 'var(--color-block)', borderColor: p.look === 'dashed' ? 'var(--color-line-strong)' : 'transparent', borderLeft: '3px solid var(--a)' })
                         }}
                       >
-                        <div className="flex items-start gap-1">
-                          <div className={cx('font-semibold truncate flex-1', p.done && 'line-through text-muted')}>{p.title}</div>
-                          {p.badge}
+                        <div className="@container flex items-start gap-1">
+                          {/* The check never shrinks. On a short block's one line the title gives way first. */}
+                          {p.logged && <span className="shrink-0 font-semibold text-ok">✓</span>}
+                          <div className="font-semibold truncate flex-1 min-w-0">{p.title}</div>
+                          {p.logged && p.height <= 30 && (
+                            <span className="shrink-0 text-[10.5px] text-ok">
+                              {compactRange(from, to)}
+                              <span className="hidden @min-[180px]:inline"> logged</span>
+                            </span>
+                          )}
+                          {!p.logged && p.badge}
                         </div>
-                        {p.height > 30 && (
-                          <div className="text-muted text-[10.5px]">
-                            {fmtHM(minutesOfDay(new Date(p.start)))}–{fmtHM((minutesOfDay(new Date(p.end)) + (dragging && drag.resize ? drag.dy : 0) + 1440) % 1440)}{p.look === 'record' && ' · logged'}
-                          </div>
-                        )}
+                        {p.height > 30 && <div className={cx('text-[10.5px] truncate', p.logged ? 'text-ok' : 'text-muted')}>{time}</div>}
                         {p.height > 46 && p.subtitle && <div className="text-muted text-[10.5px] mt-0.5 line-clamp-3">{p.subtitle}</div>}
                         {p.draggable && onMove && (
                           <div onPointerDown={(e) => startDrag(e, p, true)} className="absolute left-0 right-0 bottom-0 h-1.5 cursor-ns-resize" title="Drag to change the duration" />
@@ -411,10 +420,4 @@ export function TimeGrid({ days, items, allDay = [], flags, startHour = 0, endHo
       </div>
     </div>
   )
-}
-
-function addDaysKeep(d: Date, n: number) {
-  const x = addDays(d, n)
-  x.setHours(d.getHours(), d.getMinutes())
-  return x
 }

@@ -8,7 +8,7 @@ import { metrics, startedAt } from './metrics'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Api, AppState, EstimateSuggestion, NewEvent, PlanOption, PlanVariant, Wish, WishThread } from '@shared/api'
-import type { Block, CalEvent, CalendarStatus, ContextResult, Plan, Settings, SyncOp, Task, VaultState } from '@shared/types'
+import type { Block, CalEvent, CalendarStatus, ContextResult, Pin, Plan, Settings, SyncOp, Task, VaultState } from '@shared/types'
 import { NO_AREA, noAreaCategory } from '@shared/categories'
 import { RECORDED_PREFIX, isAppOnlyLog, recordLog, type TimeRecord, type Timer } from '@shared/record'
 import { addDays, isoDate, isoWeek, localISO, parseDate, startOfDay, weekStart } from '@shared/time'
@@ -52,10 +52,56 @@ import { checkFramework, ensureFrameworkDirs, missingFiles } from './vault/frame
 import type { CliInfo } from '@shared/engines'
 import { askJson } from './context/ask'
 import { sanitizeWrap, wrapPrompt } from './context/wrapup'
-import { describeWish, focusPins, sanitizeWish, weeksWithWish, wishPrompt } from './scheduler/wish'
+import { describeWish, focusPins, keepToDays, namedDays, sanitizeWish, weeksWithWish, wishPrompt } from './scheduler/wish'
+
+/** An event with changes under way: as last confirmed (undefined once deleted), and the changes on top. */
+interface Unconfirmed {
+  confirmed?: CalEvent
+  shownId: string
+  changes: { change: Partial<CalEvent> | null }[]
+}
+
+/** The plan without the coming blocks of some days, so planning again moves nothing else. */
+const withoutDays = (p: Plan, days: string[], now: Date): Plan => ({ ...p, blocks: p.blocks.filter((b) => !days.includes(b.start.slice(0, 10)) || new Date(b.start) <= now) })
+
+/** What a preview puts on the calendar from `now` on; ids aside, which a re-plan renumbers. */
+const reviewKey = (blocks: Block[], now: number) => JSON.stringify(blocks
+  .filter((b) => b.kind !== 'break' && new Date(b.start).getTime() >= now)
+  .map((b) => JSON.stringify([b.start, b.end, b.kind, b.category, b.title, b.calendarName, b.eventId, b.chunks.filter((c) => c.minutes > 0).map((c) => `${c.taskId}:${c.minutes}`).sort()]))
+  .sort())
+
+/** `reviewKey` leaves started blocks out, so an addition that started while the panel stayed open is checked on its own. */
+const hasStarted = (add: Block[], now: number) => add.some((b) => new Date(b.start).getTime() < now)
+
+/** Whether the focus pins Accept would write are exactly the reviewed ones (the preview's own, stamped `preview`): `reviewKey` skips started blocks, so a reviewed pin that began, with nothing left to replace it, is caught here. */
+const samePins = (reviewed: Block[], pins: Pin[]) => {
+  const key = (list: { start: string; end: string; title: string }[]) => JSON.stringify(list.map((x) => [x.start, x.end, x.title]).sort())
+  return key(reviewed.filter((b) => b.kind === 'pinned' && /^wish:[^:]+:preview:/.test(b.id))) === key(pins)
+}
+
+/** Whether all of `add` that `acceptBlocks` would write is what the fresh plan adds: the list comes from the window, apart from the reviewed plan. */
+function fromPlan(add: Block[], fresh: Block[], current: Block[]) {
+  const what = (b: Block) => JSON.stringify([b.kind === 'container' ? b.id : '', b.start, b.end, b.kind, b.category, b.title, b.calendarName, b.eventId])
+  const times = (b: Block) => b.chunks.map((c) => `${c.taskId}:${c.minutes}`)
+  const left = [...fresh]
+  return add.every((b) => {
+    if (b.kind !== 'proposed' && b.kind !== 'topup' && b.kind !== 'container') return true
+    const i = left.findIndex((f) => {
+      if (what(f) !== what(b)) return false
+      if (b.kind !== 'container') return JSON.stringify(times(f).sort()) === JSON.stringify(times(b).sort())
+      // Only tasks the event doesn't hold yet.
+      const has = times(f)
+      const held = new Set(current.find((o) => o.id === b.id)?.chunks.map((c) => c.taskId))
+      return b.chunks.every((c) => c.minutes <= 0 || (has.includes(`${c.taskId}:${c.minutes}`) && !held.has(c.taskId)))
+    })
+    // Each block of the plan is added once.
+    return i >= 0 && Boolean(left.splice(i, 1))
+  })
+}
+
+const OUTSIDE_WINDOW = 'I can only plan the next 14 days, so nothing is proposed. Name a day in that range.'
 
 /** Owns vault, calendar and the current plan; implements the renderer API. */
-
 export class Controller implements Api {
   private settings: Settings = loadSettings()
   private vault!: VaultService
@@ -194,9 +240,13 @@ export class Controller implements Api {
   private seenTasks: Set<string> | null = null
   private lastCacheText = ''
   private writeQueue: Promise<unknown> = Promise.resolve()
+  /** Events with changes on screen that the calendar hasn't confirmed, by calendar and event id. */
+  private unconfirmed = new Map<string, Unconfirmed>()
   /** Calendar writes in flight, and how many have finished. */
   private writing = 0
   private writes = 0
+  private refreshSeq = 0
+  private appliedFull = 0
   /** Dates on screen that reach outside the usual event window. */
   private viewed: { from: Date; to: Date } | null = null
   /** The clock the plan, synced blocks and events held in memory are written in. */
@@ -416,13 +466,27 @@ export class Controller implements Api {
     return b.calendarName && b.calendarName !== usual ? { calendar: b.calendarName } : {}
   }
 
+  /**
+   * Auto planning after a request that named days: the other days stay as accepted until something the plan
+   * is made from changes (tasks, the weekly files, calendar events) or the next full plan.
+   */
+  private kept?: { days: string[]; key: string }
+
+  private keptKey(v: VaultState) {
+    const from = startOfDay(new Date())
+    const to = addDays(from, v.preferences.horizonDays)
+    const events = this.events.filter((e) => !e.plannerBlockId && new Date(e.end) > from && new Date(e.start) < to)
+    return JSON.stringify([v.tasks, v.weeks, events, this.settings.eventAvailability, this.dismissed])
+  }
+
   private computePlan(input: VaultState): Plan {
     const v = this.manual ? this.keepSynced(input) : input
     const now = new Date()
     const day = this.planningDay()
     const prefsHash = JSON.stringify(v.preferences)
     const full = needsFullPlan({ forced: this.forceFull, hasPlan: Boolean(this.lastPlan), lastFullDay: this.lastFullDay, lastPrefsHash: this.lastPrefsHash, now, prefsHash })
-    const p = this.runPlan(v, this.manual ? { key: 'balanced' } : this.variant, now, full, !this.manual)
+    if (full || this.manual || this.kept?.key !== this.keptKey(v)) this.kept = undefined
+    const p = this.runPlan(v, this.manual ? { key: 'balanced' } : this.variant, now, full, !this.manual, this.lastPlan, this.kept?.days)
     if (full) {
       this.lastFullDay = day
       this.lastPrefsHash = prefsHash
@@ -437,19 +501,20 @@ export class Controller implements Api {
     return p
   }
 
-  private runPlan(v: VaultState, variant: { key: PlanVariant; seed?: number }, now: Date, full: boolean, placeTasks = true): Plan {
+  private runPlan(v: VaultState, variant: { key: PlanVariant; seed?: number }, now: Date, full: boolean, placeTasks = true, previous = this.lastPlan, onlyDays?: string[]): Plan {
     return plan({
       placeTasks,
+      onlyDays,
       tasks: v.tasks,
       events: this.events,
       prefs: applyVariant(v.preferences, variant.key),
       weeks: v.weeks,
       now,
-      previous: this.lastPlan,
+      previous,
       anchorFuture: !full,
       excludeIds: this.dismissed,
       eventAvailability: this.settings.eventAvailability,
-      fullPlannedAt: full ? undefined : this.lastPlan!.fullPlannedAt,
+      fullPlannedAt: full ? undefined : previous!.fullPlannedAt,
       seed: variant.seed
     })
   }
@@ -486,34 +551,61 @@ export class Controller implements Api {
     const now = new Date()
     const headings = this.headings(v)
     const before = thread && { said: thread.said.map(String), wish: thread.wish && sanitizeWish(thread.wish, v.preferences, now, headings) }
+    // The days come from the user's own words, never the model; a follow-up that names none keeps them.
+    const named = namedDays(text, now)
+    const earlier = before?.wish?.days
+    // Days that can't be planned end here: an unrestricted plan is not what was asked.
+    if (named === 'unsupported' || (named?.length === 0 && thread?.wish?.days?.length && !earlier)) throw new Error(OUTSIDE_WINDOW)
     const wish = sanitizeWish(await askJson<unknown>(this.settings.askEngine, wishPrompt(text, v.preferences, now, headings, before)), v.preferences, now, headings)
-    const pins = focusPins(wish, v.tasks, this.busySpans(v), 'preview')
-    const unchanged = !wish.limits.length && !wish.hours.length && !pins.length && !wish.strategy
-    const weeks = weeksWithWish(v.weeks, wish, v.preferences, 'preview', pins)
-    const freed = Object.fromEntries(Object.entries(weeks).map(([k, w]) => [k, { ...w, overrides: w.overrides && { ...w.overrides, holds: [] } }]))
-    const key = wish.strategy ?? this.variant.key
-    const p = this.runPlan({ ...v, weeks: freed }, { key }, now, true)
-    const meta = PLAN_VARIANTS.find((x) => x.key === key)!
-    const option: PlanOption = { ...meta, label: 'Your wish', desc: wish.summary, plan: p, metrics: planMetrics(p, v.preferences, this.events, now) }
-    return { wish, changes: unchanged ? ['No change to your rules: your usual time distribution.'] : describeWish(wish, v.preferences), option }
+    wish.days = named === null ? undefined : named.length ? named : earlier
+    return this.previewWish(keepToDays(wish, this.manual), v, now)
   }
 
-  async applyWish(raw: Wish, blocks: Block[] = []) {
+  /** What accepting a wish would give with these inputs. Saves nothing. */
+  private previewWish(asked: Wish, v: VaultState, now: Date) {
+    const { days } = asked
+    const pins = focusPins(asked, v.tasks, this.busySpans(v), 'preview', now.getTime())
+    const unchanged = !asked.limits.length && !asked.hours.length && !pins.length && !asked.strategy
+    const weeks = weeksWithWish(v.weeks, asked, v.preferences, 'preview', pins)
+    // As Accept would release it: the named days' held time, else all of it.
+    const freed = Object.fromEntries(Object.entries(weeks).map(([k, w]) => [k, { ...w, overrides: w.overrides && { ...w.overrides, holds: days ? (w.overrides.holds ?? []).filter((h) => !days.includes(h.start.slice(0, 10))) : [] } }]))
+    // Without a strategy of its own, Accept keeps the current one, shuffle included.
+    const variant = asked.strategy ? { key: asked.strategy } : this.variant
+    const { key } = variant
+    // Named days are planned anew around what every other day already has.
+    let p = this.runPlan({ ...v, weeks: freed }, variant, now, !days || this.manual, true, days ? withoutDays(this.currentPlan(), days, now) : this.lastPlan, days)
+    // Planning on request: what one day can't hold was never going to be placed elsewhere.
+    if (days && this.manual) p = { ...p, warnings: p.warnings.filter((w) => w.kind !== 'unscheduled') }
+    const meta = PLAN_VARIANTS.find((x) => x.key === key)!
+    const option: PlanOption = { ...meta, label: 'Your wish', desc: asked.summary, plan: p, metrics: planMetrics(p, v.preferences, this.events, now) }
+    return { wish: asked, changes: unchanged ? ['No change to your rules: your usual time distribution.'] : describeWish(asked, v.preferences), option }
+  }
+
+  /** `reviewed`: the previewed plan the user accepts. If it would come out differently now, or a block to add has started, nothing is saved and the new preview is returned; so too if a block to add is not in it. */
+  async applyWish(raw: Wish, blocks: Block[], reviewed: Block[]) {
     const v = this.vault.state()
-    const headings = this.headings(v)
-    const wish = sanitizeWish(raw, v.preferences, new Date(), headings)
+    const now = new Date()
+    const wish = keepToDays(sanitizeWish(raw, v.preferences, now, this.headings(v)), this.manual)
+    // Its days may have passed since the preview.
+    if (raw.days?.length && !wish.days) throw new Error(OUTSIDE_WINDOW)
+    const fresh = this.previewWish(wish, v, now)
+    const add = this.manual ? blocks.filter((b) => !wish.days || wish.days.includes(b.start.slice(0, 10))) : []
     const stamp = String(Date.now())
-    const pins = focusPins(wish, v.tasks, this.busySpans(v), stamp)
+    const pins = focusPins(wish, v.tasks, this.busySpans(v), stamp, now.getTime())
+    if (hasStarted(add, now.getTime()) || !samePins(reviewed, pins) || !fromPlan(add, fresh.option.plan.blocks, this.currentPlan().blocks) || reviewKey(fresh.option.plan.blocks, now.getTime()) !== reviewKey(reviewed, now.getTime())) return fresh
     const next = weeksWithWish(v.weeks, wish, v.preferences, stamp)
     const label = `wish: ${wish.summary || 'plan change'}`.slice(0, 80)
     this.mutate(() => {
       for (const [week, w] of Object.entries(next)) if (w !== v.weeks[week]) this.vault.setWeekPlanOverrides(week, { dayRules: w.overrides?.dayRules, grid: w.overrides?.grid }, label)
       for (const pin of pins) this.vault.pin(pin)
     })
-    if (wish.strategy) this.variant = { key: wish.strategy }
-    await this.replan()
+    if (wish.days) this.replanDays(wish.days)
+    else {
+      if (wish.strategy) this.variant = { key: wish.strategy }
+      await this.replan()
+    }
     await this.mirror(pins.map((p) => p.blockId))
-    if (this.manual) await this.acceptBlocks(blocks)
+    if (this.manual) await this.acceptBlocks(add)
   }
 
   async acceptBlocks(blocks: Block[]) {
@@ -538,12 +630,25 @@ export class Controller implements Api {
     await this.mirror(ids)
   }
 
+  /** Like Re-plan, for some days: their held time is released and their coming blocks are placed anew. */
+  private replanDays(days: string[]) {
+    this.lastPlan = withoutDays(this.currentPlan(), days, new Date())
+    for (const h of Object.values(this.vault.state().weeks).flatMap((w) => w.overrides?.holds ?? [])) if (days.includes(h.start.slice(0, 10))) this.vault.releaseHold(h.start, h.end)
+    if (!this.manual) this.kept = { days, key: this.keptKey(this.vault.state()) }
+    this.push()
+  }
+
   async removeWeekRule(week: string, ruleId: string) {
     this.forceFull = true
     this.mutate(() => this.vault.removeWeekRule(week, ruleId))
   }
 
-  async applyPlanOption(key: PlanVariant, seed?: number) {
+  /** As applyWish, for a strategy's preview. Manual planning adds `add`, the drawn blocks, and moves nothing. */
+  async applyPlanOption(key: PlanVariant, seed: number | undefined, reviewed: Block[], add: Block[] = []) {
+    const fresh = await this.planOption(key, seed)
+    const now = Date.now()
+    if ((this.manual && (hasStarted(add, now) || !fromPlan(add, fresh.plan.blocks, this.currentPlan().blocks))) || reviewKey(fresh.plan.blocks, now) !== reviewKey(reviewed, now)) return fresh
+    if (this.manual) return void (await this.acceptBlocks(add))
     this.variant = { key, seed }
     await this.replan()
   }
@@ -1167,6 +1272,7 @@ export class Controller implements Api {
   private clearCalendar() {
     this.calendarGeneration++
     this.events = []
+    this.unconfirmed.clear()
     this.calendar = { provider: this.cal.kind, connected: false, configured: this.cal.configured, calendars: [] }
   }
 
@@ -1203,7 +1309,8 @@ export class Controller implements Api {
     if (next) await this.refreshCalendar()
   }
 
-  async refreshCalendar() {
+  /** `only`: re-read just these calendars (after a write there). */
+  async refreshCalendar(only?: ReadonlySet<string>): Promise<void> {
     if (this.followClock()) this.push()
     const provider = this.cal
     const generation = this.calendarGeneration
@@ -1211,9 +1318,11 @@ export class Controller implements Api {
     if (!provider.connected) return
     try {
       const writes = this.writes
-      const calendars = await provider.calendars()
+      const seq = ++this.refreshSeq
+      const calendars = only ? this.calendar.calendars.filter((c) => only.has(c.id)) : await provider.calendars()
+      if (only && !calendars.length) return
       const { from, to } = this.eventWindow()
-      const events = await metrics.time('calendar', () => provider.events(calendars, from, to), { provider: provider.kind })
+      const events = await metrics.time('calendar', () => provider.events(calendars, from, to), { provider: provider.kind, calendars: calendars.length })
       // The dates on screen, when they reach outside that window.
       if (this.viewed) {
         const seen = new Set(events.map((e) => `${e.calendarId}:${e.id}`))
@@ -1223,16 +1332,27 @@ export class Controller implements Api {
       // All-day events are dates: a trip must not move them.
       const read = (e: CalEvent) => (e.allDay ? { ...e, start: localISOIfZoned(e.start), end: localISOIfZoned(e.end) } : { ...e, start: toWall(e.start), end: toWall(e.end) })
       if (generation !== this.calendarGeneration || !provider.connected) return
-      this.events = events.map(read)
-      // Events read while the app was writing may lack what it just wrote: that is not the user deleting it.
-      if (!this.context.running && !this.writing && writes === this.writes) this.adoptCalendarEdits(from, to, calendars.map((c) => c.id))
-      this.calendar = { provider: provider.kind, connected: true, configured: true, calendars, lastRefresh: new Date().toISOString() }
+      // Events read while the app was writing may lack what it just wrote (and reads don't wait for writes):
+      // showing them would undo the change on screen, so read again once the writes are done.
+      if (this.writing || writes !== this.writes) {
+        await this.writeQueue
+        return this.refreshCalendar(only)
+      }
+      // A full read started later has already answered.
+      if (seq < this.appliedFull) return
+      const fresh = events.map(read)
+      this.events = only ? [...this.events.filter((e) => !only.has(e.calendarId)), ...fresh] : fresh
+      if (!this.context.running) this.adoptCalendarEdits(from, to, calendars.map((c) => c.id))
+      if (!only) {
+        this.appliedFull = seq
+        this.calendar = { provider: provider.kind, connected: true, configured: true, calendars, lastRefresh: new Date().toISOString() }
+      }
     } catch (err) {
       if (generation !== this.calendarGeneration) return
       this.calendar = { ...this.calendar, error: String((err as Error).message ?? err) }
     }
     this.push()
-    void this.pullRemote().then((changed) => { if (changed) void this.refreshCalendar() })
+    if (!only) void this.pullRemote().then((changed) => { if (changed) void this.refreshCalendar() })
   }
 
   /**
@@ -1289,13 +1409,15 @@ export class Controller implements Api {
     for (const op of ops) {
       try {
         if (op.op === 'delete') {
-          await this.cal.remove(op.calendarId!, op.eventId!)
+          await this.showWhile(op.eventId!, op.calendarId!, null, () => this.cal.remove(op.calendarId!, op.eventId!))
           delete this.synced[op.blockId]
         } else {
           const ev = { title: op.title, start: toUtc(op.start), end: toUtc(op.end), description: op.description }
           let eventId = op.eventId
-          if (op.op === 'create') eventId = await this.cal.insert(op.calendarId!, op.blockId, ev)
-          else await this.cal.patch(op.calendarId!, op.eventId!, ev, op.blockId)
+          if (op.op === 'create') {
+            eventId = await this.cal.insert(op.calendarId!, op.blockId, ev)
+            if (eventId) this.showNew({ id: eventId, calendarId: op.calendarId!, title: op.title, start: op.start, end: op.end, description: op.description, plannerBlockId: op.blockId })
+          } else await this.showWhile(op.eventId!, op.calendarId!, { title: op.title, start: op.start, end: op.end, description: op.description }, () => this.cal.patch(op.calendarId!, op.eventId!, ev, op.blockId))
           this.synced[op.blockId] = { eventId, calendarId: op.calendarId!, start: op.start, end: op.end }
         }
         done++
@@ -1314,6 +1436,7 @@ export class Controller implements Api {
   private async mirror(blockIds: string[]) {
     if (!this.manual || !blockIds.length || !this.cal.connected) return
     const problems: string[] = []
+    const touched = new Set<string>()
     await this.queueWrite(async () => {
       for (const id of blockIds) {
         if (this.otherProviderBlocks.has(id)) continue
@@ -1323,10 +1446,11 @@ export class Controller implements Api {
         const existing = known?.eventId ? { eventId: known.eventId, calendarId: known.calendarId } : seen && { eventId: seen.id, calendarId: seen.calendarId }
         const { ops, problem } = blockOps(id, this.computePlan(v).blocks.find((b) => b.id === id), existing, this.calendar.calendars, v.preferences, v.tasks)
         if (problem) problems.push(problem)
+        for (const op of ops) if (op.calendarId) touched.add(op.calendarId)
         problems.push(...(await this.writeOps(ops)).failed)
       }
     })
-    await this.refreshCalendar()
+    if (touched.size) void this.refreshCalendar(touched)
     if (problems.length) throw new Error(`Saved here, but not written to your calendar: ${problems.join(' ')}`)
   }
 
@@ -1427,14 +1551,66 @@ export class Controller implements Api {
     if (this.calendar.calendars.find((c) => c.id === calendarId)?.writable === false) throw new Error(`"${ev.calendarName}" is read-only.`)
     return ev
   }
+  /**
+   * A change shown before the calendar has confirmed it, so the screen follows the hand. What shows is always
+   * the last confirmed event with the changes still under way on top, so failed writes leave no copy behind.
+   */
+  private async showWhile<T>(eventId: string, calendarId: string, change: Partial<CalEvent> | null, write: () => Promise<T>): Promise<T> {
+    const key = `${calendarId}:${eventId}`
+    let entry = this.unconfirmed.get(key)
+    if (!entry) {
+      const confirmed = this.events.find((e) => e.calendarId === calendarId && e.id === eventId)
+      if (!confirmed) return write()
+      this.unconfirmed.set(key, (entry = { confirmed, shownId: eventId, changes: [] }))
+    }
+    const generation = this.calendarGeneration
+    const show = () => {
+      const { confirmed, changes, shownId } = entry
+      const event = changes.reduce<CalEvent | undefined>((e, c) => (e && c.change ? { ...e, ...c.change } : undefined), confirmed)
+      this.events = this.events.filter((e) => e.calendarId !== calendarId || (e.id !== shownId && e.id !== event?.id))
+      if (event) this.events.push(event)
+      entry.shownId = event?.id ?? shownId
+      this.push()
+    }
+    const edit = { change }
+    entry.changes.push(edit)
+    show()
+    try {
+      const result = await write()
+      // A macOS id carries the start time, so a move changes it.
+      entry.confirmed = entry.confirmed && change ? { ...entry.confirmed, ...change, ...(typeof result === 'string' ? { id: result } : {}) } : undefined
+      return result
+    } finally {
+      entry.changes.splice(entry.changes.indexOf(edit), 1)
+      if (!entry.changes.length && this.unconfirmed.get(key) === entry) this.unconfirmed.delete(key)
+      if (generation === this.calendarGeneration) show()
+    }
+  }
+
+  private showNew(event: Omit<CalEvent, 'calendarName' | 'allDay'> & { allDay?: boolean }) {
+    const calendarName = this.calendar.calendars.find((c) => c.id === event.calendarId)?.name ?? ''
+    this.events = [...this.events.filter((e) => e.calendarId !== event.calendarId || e.id !== event.id), { allDay: false, ...event, calendarName }]
+    this.push()
+  }
+
   async createEvent(event: NewEvent) {
     if (!this.cal.connected) throw new Error('Connect your calendar in Settings first.')
     const problem = newEventProblem(event, this.calendar.calendars, this.vault.preferences)
     if (problem) throw new Error(problem)
     // All-day events are dates: no zone applies.
     const at = (s: string) => (event.allDay ? s : toUtc(s))
-    await this.queueWrite(() => this.cal.userInsert(event.calendarId, { title: event.title.trim(), start: at(event.start), end: at(event.end), description: event.description?.trim() || undefined, allDay: event.allDay, repeat: event.repeat }))
-    await this.refreshCalendar()
+    const title = event.title.trim()
+    const description = event.description?.trim() || undefined
+    const generation = this.calendarGeneration
+    await this.queueWrite(async () => {
+      const id = await this.cal.userInsert(event.calendarId, { title, start: at(event.start), end: at(event.end), description, allDay: event.allDay, repeat: event.repeat })
+      // A series is shown from the calendar: its id stands for every occurrence, and editing that would change them all.
+      if (!id || event.repeat || generation !== this.calendarGeneration) return
+      const time = (s: string) => (event.allDay ? `${s.slice(0, 10)}T00:00:00` : s)
+      this.showNew({ id, calendarId: event.calendarId, title, start: time(event.start), end: time(event.end), allDay: event.allDay, description })
+    })
+    const read = this.refreshCalendar(new Set([event.calendarId]))
+    if (event.repeat) await read
   }
   async editEvent(calendarId: string, eventId: string, change: { title?: string; start?: string; end?: string; description?: string }): Promise<string> {
     const ev = this.editableEvent(calendarId, eventId)
@@ -1445,7 +1621,10 @@ export class Controller implements Api {
     const timed = !ev.allDay
     const times = !change.start && !change.end ? {} : timed ? { ...(change.start ? { start: toUtc(change.start) } : {}), ...(change.end ? { end: toUtc(change.end) } : {}) } : { start: startsAt, end: endsAt, allDay: true }
     const { title, description } = change
-    const id = await this.queueWrite(() => this.cal.userUpdate(calendarId, eventId, { ...(title !== undefined ? { title } : {}), ...(description !== undefined ? { description } : {}), ...times }))
+    const fields = { ...(title !== undefined ? { title } : {}), ...(description !== undefined ? { description } : {}) }
+    // A failed write is re-read too: it may have reached the calendar after all.
+    const id = await this.showWhile(eventId, calendarId, { ...fields, start: startsAt, end: endsAt }, () => this.queueWrite(() => this.cal.userUpdate(calendarId, eventId, { ...fields, ...times })))
+      .finally(() => void this.refreshCalendar(new Set([calendarId])))
     // Its busy/free override follows it to the new id.
     const overrides = this.settings.eventAvailability ?? {}
     const old = overrides[`${calendarId}:${eventId}`]
@@ -1453,13 +1632,12 @@ export class Controller implements Api {
       const { [`${calendarId}:${eventId}`]: _drop, ...rest } = overrides
       await this.saveSettings({ eventAvailability: { ...rest, [`${calendarId}:${id}`]: old } })
     }
-    await this.refreshCalendar()
     return id
   }
   async deleteEvent(calendarId: string, eventId: string): Promise<void> {
     this.editableEvent(calendarId, eventId)
-    await this.queueWrite(() => this.cal.userRemove(calendarId, eventId))
-    await this.refreshCalendar()
+    await this.showWhile(eventId, calendarId, null, () => this.queueWrite(() => this.cal.userRemove(calendarId, eventId)))
+      .finally(() => void this.refreshCalendar(new Set([calendarId])))
   }
   async setEventAvailability(eventKey: string, value: 'busy' | 'free' | null): Promise<void> {
     const eventAvailability = { ...(this.settings.eventAvailability ?? {}) }

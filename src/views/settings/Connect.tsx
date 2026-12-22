@@ -14,6 +14,7 @@ export function ConnectSettings() {
   if (!info) return null
   return (
     <>
+      <p className="px-3 -mb-6 text-[12px] font-semibold">Nothing to save here: copy what your tool needs.</p>
       <Block title="Claude Code" desc="Run once per profile in a terminal. The skill tells sessions started in any folder to use these tools.">
         {info.claude.map((p) => (
           <div key={p.dir} className="mb-3 last:mb-0">
@@ -71,9 +72,9 @@ function Snippet({ text }: { text: string }) {
 function Block({ title, desc, children }: { title: string; desc: string; children: ReactNode }) {
   return (
     <section>
-      <h2 className="text-[17px] font-semibold">{title}</h2>
-      <p className="text-[13px] text-muted mt-1 mb-4 leading-relaxed">{desc}</p>
-      <div className="rounded-xl border border-line bg-panel shadow-sm px-[18px] py-4 @max-3xl:p-3 min-w-0">{children}</div>
+      <h2 className="px-3 text-[13px] font-semibold text-muted">{title}</h2>
+      <p className="px-3 text-[12px] text-muted mt-0.5 mb-2 leading-relaxed">{desc}</p>
+      <div className="rounded-lg bg-panel shadow-sm px-[18px] py-4 @max-3xl:p-3 min-w-0">{children}</div>
     </section>
   )
 }
