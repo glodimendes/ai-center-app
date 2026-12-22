@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { shortRangeTitle } from '../src/lib/calendar'
 import { clickSlot } from '../src/lib/gridDrag'
 import { gridTone } from '../src/lib/gridTone'
-import { slotCandidates, slotProblems, type SlotFields } from '../src/lib/slotPicker'
-import type { Task } from '../shared/types'
+import { blockDestination, slotCandidates, slotProblems, type SlotFields } from '../src/lib/slotPicker'
+import type { CalendarInfo, Task } from '../shared/types'
 
 describe('calendar layout helpers', () => {
   it('keeps the narrow title to the days shown', () => {
@@ -53,5 +53,22 @@ describe('slot picker', () => {
     expect(slotProblems({ ...ok, to: '09:00' })).toEqual(['End must be after start'])
     expect(slotProblems({ ...ok, kind: 'log', to: '00:30', from: '23:00', overnight: true })).toEqual([])
     expect(slotProblems({ ...ok, day: '', from: '' })).toEqual(['Choose a date', 'Set start and end'])
+  })
+})
+
+describe('time block destination', () => {
+  const cal = (name: string, writable = true) => ({ id: name, name, writable }) as unknown as CalendarInfo
+  const to = (name: string, o: Partial<Parameters<typeof blockDestination>[0]> = {}) =>
+    blockDestination({ name, calendars: [cal('Study'), cal('Shared', false), cal('Birthdays')], protectedNames: ['birth'], connected: true, manual: true, ...o })
+
+  it('promises a write only to a calendar Sync accepts', () => {
+    expect(to('Study')).toEqual({ text: 'Goes to your Study calendar now, as a time block. You can move it later.' })
+    expect(to('Study', { manual: false }).text).toContain('at the next Sync')
+    for (const [name, why] of [['Work', 'was not found'], ['Shared', 'is read-only'], ['Birthdays', 'is protected']]) {
+      const d = to(name)
+      expect(d.localOnly).toBe(true)
+      expect(d.text).toContain(`Kept in the app only: your ${name} calendar ${why}.`)
+    }
+    expect(to('Work', { connected: false }).text).toBe('Kept in the app until a calendar is connected.')
   })
 })

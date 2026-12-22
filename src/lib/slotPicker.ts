@@ -1,5 +1,6 @@
 // The new-slot form's task picker and its "what is still missing" list. Pure, so tests can drive them.
-import type { Task } from '@shared/types'
+import { calendarTarget } from '@shared/calendar-targets'
+import type { CalendarInfo, Task } from '@shared/types'
 
 const RANK = { urgent: 0, high: 1, medium: 2, low: 3 }
 
@@ -43,4 +44,14 @@ export function slotProblems(f: SlotFields): string[] {
   if (!f.from || !f.to) out.push('Set start and end')
   else if (!(f.kind === 'log' && f.overnight) && f.to <= f.from) out.push('End must be after start')
   return out
+}
+
+const UNUSABLE = { missing: 'was not found', protected: 'is protected', readonly: 'is read-only' }
+
+/** Where a time block will end up, said before it is saved. `localOnly`: the calendar won't take it. */
+export function blockDestination(o: { name: string; calendars: CalendarInfo[]; protectedNames: string[]; connected: boolean; manual: boolean }): { text: string; localOnly?: boolean } {
+  if (!o.connected) return { text: 'Kept in the app until a calendar is connected.' }
+  const { reason } = calendarTarget(o.name, o.calendars, o.protectedNames)
+  if (reason) return { localOnly: true, text: `Kept in the app only: your ${o.name} calendar ${UNUSABLE[reason]}. Choose another calendar to write it there.` }
+  return { text: o.manual ? `Goes to your ${o.name} calendar now, as a time block. You can move it later.` : `Goes to your ${o.name} calendar at the next Sync, as a time block.` }
 }

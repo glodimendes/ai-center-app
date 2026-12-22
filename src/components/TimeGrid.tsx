@@ -394,11 +394,12 @@ export function TimeGrid({ days, items, allDay = [], flags, startHour = 0, endHo
                         }}
                       >
                         <div className="flex items-start gap-1">
-                          <div className="font-semibold truncate flex-1">
+                          <div className="font-semibold truncate flex-1 min-w-0">
                             {p.logged && <span className="text-ok">✓ </span>}
                             {p.title}
-                            {p.logged && p.height <= 30 && <span className="ml-1 font-normal text-[10.5px] text-ok">{time}</span>}
                           </div>
+                          {/* A short block has one line: the time keeps its place and the title gives way. */}
+                          {p.logged && p.height <= 30 && <span className="shrink-0 text-[10.5px] text-ok">{time}</span>}
                           {!p.logged && p.badge}
                         </div>
                         {p.height > 30 && <div className={cx('text-[10.5px] truncate', p.logged ? 'text-ok' : 'text-muted')}>{time}</div>}

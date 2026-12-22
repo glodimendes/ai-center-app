@@ -7,7 +7,8 @@ import { addDays, fmtDuration, fmtHM, isoDate, minutesOfDay, parseDate, toHM } f
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
 import type { Task } from '@shared/types'
-import { slotCandidates, slotProblems } from '@/lib/slotPicker'
+import { protectedCalendar } from '@shared/calendar-targets'
+import { blockDestination, slotCandidates, slotProblems } from '@/lib/slotPicker'
 import { cx, plainTitle } from '@/lib/util'
 import { TaskPicker } from './TaskPicker'
 import { Button, Dot, Modal } from './ui'
@@ -43,7 +44,7 @@ export function NewSlot({ draft, onClose }: { draft: SlotDraft; onClose: () => v
   const selectBlock = useStore((s) => s.selectBlock)
   const prefs = state.vault.preferences
   const manual = state.settings.planning !== 'auto'
-  const writable = state.calendar.calendars.filter((c) => c.writable && !prefs.protectedCalendars.some((p) => c.name.toLowerCase().startsWith(p.toLowerCase())))
+  const writable = state.calendar.calendars.filter((c) => c.writable && !protectedCalendar(c.name, prefs.protectedCalendars))
   const eventsPossible = state.calendar.connected && writable.length > 0
 
   const timer = draft.timer
@@ -97,17 +98,13 @@ export function NewSlot({ draft, onClose }: { draft: SlotDraft; onClose: () => v
     }
   }
 
-  const own = blockCalendar || cat?.calendar
+  const destination = blockDestination({ name: blockCalendar || (cat?.calendar ?? ''), calendars: state.calendar.calendars, protectedNames: prefs.protectedCalendars, connected: state.calendar.connected, manual })
   const where =
     kind === 'log'
       ? 'Kept in the app: it shows on this calendar as done, not in your other calendars.'
       : kind === 'event'
         ? `Goes to your ${writable.find((c) => c.id === calendarId)?.name ?? 'chosen'} calendar now, as your own event.`
-        : !state.calendar.connected
-          ? 'Kept in the app until a calendar is connected.'
-          : manual
-            ? `Goes to your ${own} calendar now, as a time block. You can move it later.`
-            : `Goes to your ${own} calendar at the next Sync, as a time block.`
+        : destination.text
 
   const pick = (k: Kind) => {
     setKind(k)
@@ -305,7 +302,7 @@ export function NewSlot({ draft, onClose }: { draft: SlotDraft; onClose: () => v
           </>
         )}
 
-        <p className="text-[11px] text-faint">{where}</p>
+        <p className={cx('text-[11px]', kind === 'block' && destination.localOnly ? 'text-warn' : 'text-faint')}>{where}</p>
         {!valid && (
           <p role="status" className="text-[11.5px] text-warn">
             Before saving: {problems.join(' · ').toLowerCase()}.
