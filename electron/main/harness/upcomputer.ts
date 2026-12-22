@@ -28,6 +28,10 @@ const STATES: Record<string, HarnessState> = {
 }
 
 const text = (v: unknown): v is string => typeof v === 'string' && v !== ''
+const count = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0
+
+// The whole output must be the version: a longer one must not pass as a supported prefix.
+const VERSION = /^t3 v(\d+\.\d+\.\d+(?:-[\w.]+)?)$/
 
 function toRun(item: unknown): HarnessRun | null {
   if (!item || typeof item !== 'object') return null
@@ -35,8 +39,9 @@ function toRun(item: unknown): HarnessRun | null {
   const { threadId, projectId, title, status, updatedAt, link, pendingRequestCount } = t
   if (!text(threadId) || !text(projectId) || typeof title !== 'string' || !text(status)) return null
   if (!text(updatedAt) || Number.isNaN(Date.parse(updatedAt))) return null
+  if (pendingRequestCount !== undefined && !count(pendingRequestCount)) return null
   // Only a counted request means "waiting for you". Flags such as blockedOnThreadWait don't.
-  const asks = typeof pendingRequestCount === 'number' && pendingRequestCount > 0
+  const asks = count(pendingRequestCount) && pendingRequestCount > 0
   return {
     threadId,
     projectId,
@@ -72,7 +77,7 @@ export function upComputerAdapter(source: UpComputerSource): HarnessAdapter {
     async listRuns(projectId) {
       const printed = await source.version()
       if (printed === null) return { connection: 'absent' }
-      const version = /\d+\.\d+\.\d+(?:-[\w.]+)?/.exec(printed)?.[0]
+      const version = VERSION.exec(printed.trim())?.[1]
       if (!version || !SUPPORTED_VERSIONS.includes(version)) return { connection: 'limited', reason: 'unsupported_version' }
       return parseThreadList(await source.threadList(projectId), projectId)
     }

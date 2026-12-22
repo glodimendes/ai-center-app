@@ -48,6 +48,10 @@ describe('harness run status', () => {
     expect((await runs(JSON.stringify([{ ...item, status: 'toString' }]))).t.state).toBe('unknown')
   })
 
+  it('accepts the version output with its trailing newline', async () => {
+    expect((await read(fake(sample, 't3 v0.0.43\n'))).connection).toBe('ok')
+  })
+
   it('is absent without an adapter or an installed harness', async () => {
     expect(await readRuns(undefined, 'project-a')).toEqual({ connection: 'absent' })
     const source = fake(sample, null)
@@ -56,7 +60,7 @@ describe('harness run status', () => {
   })
 
   it('limits the connection for an unsupported version without reading', async () => {
-    for (const version of ['t3 v0.0.44', 't3 v0.0.43-nightly.1', 'unexpected']) {
+    for (const version of ['t3 v0.0.44', 't3 v0.0.43-nightly.1', 't3 v0.0.43.1', 't3 v0.0.43+build', 't3 v0.0.43 dirty', 'other v0.0.43', '0.0.43', 't3 v0.0.43\nupdate available', 'unexpected', '']) {
       const source = fake(sample, version)
       expect(await read(source)).toEqual({ connection: 'limited', reason: 'unsupported_version' })
       expect(source.threadList).not.toHaveBeenCalled()
@@ -66,7 +70,8 @@ describe('harness run status', () => {
   it('limits the connection for malformed data', async () => {
     const good = JSON.parse(sample)[0]
     const bad = ['', 'not json', '{"threads":[]}', '[null]', JSON.stringify([good, { ...good, status: 3 }]),
-      JSON.stringify([{ ...good, projectId: undefined }]), JSON.stringify([{ ...good, updatedAt: 'soon' }])]
+      JSON.stringify([{ ...good, projectId: undefined }]), JSON.stringify([{ ...good, updatedAt: 'soon' }]),
+      ...[0.5, -1, '1', null, true, 2 ** 53].map((pendingRequestCount) => JSON.stringify([{ ...good, pendingRequestCount }]))]
     for (const list of bad) expect(await read(fake(list))).toEqual({ connection: 'limited', reason: 'malformed_data' })
   })
 
