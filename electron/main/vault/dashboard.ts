@@ -1,6 +1,7 @@
 import { closeSync, constants, fstatSync, openSync, readSync, readdirSync, realpathSync } from 'node:fs'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { load } from 'js-yaml'
+import { parse } from 'parse5'
 import { DEFAULT_WIDGETS, MAX_DASHBOARD_BYTES, MAX_PAGE_BYTES, checkDashboard, headingKey, isProjectId, slugOf, type DashboardPage, type DashboardRead, type ProjectDashboard } from '@shared/dashboard'
 import { resolveCategory } from '@shared/categories'
 import { ARCHIVE_DIR, PREFERENCES_FILE, PROJECTS_DIR, TODOS_FILE, dashboardFile, dashboardPageFile } from '@shared/paths'
@@ -28,7 +29,7 @@ function realInside(vault: string, rel: string): string | null {
 }
 
 /** A vault file of at most `max` bytes. Symlinks are followed only while they stay inside the vault. */
-function readInside(vault: string, rel: string, max: number): string | Refused {
+function readInside(vault: string, rel: string, max: number, strict = false): string | Refused {
   try {
     const path = realInside(vault, rel)
     if (path === null) return { status: 'out_of_scope' }
@@ -44,7 +45,13 @@ function readInside(vault: string, rel: string, max: number): string | Refused {
         n = readSync(file, buffer, length, buffer.length - length, null)
         length += n
       } while (n && length < buffer.length)
-      return length > max ? { status: 'invalid', reason: 'The file is too large.' } : buffer.toString('utf8', 0, length)
+      if (length > max) return { status: 'invalid', reason: 'The file is too large.' }
+      if (!strict) return buffer.toString('utf8', 0, length)
+      try {
+        return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(buffer.subarray(0, length))
+      } catch {
+        return { status: 'invalid', reason: 'The file is not UTF-8 text.' }
+      }
     } finally {
       closeSync(file)
     }
@@ -81,16 +88,26 @@ export function readDashboard(vault: string, project: string): DashboardRead {
   }
 }
 
+const UNSEEN = new Set(['base', 'link', 'meta', 'noscript', 'script', 'style', 'template', 'title'])
+
+/** Whether the parsed body holds text or an element that draws. Broken markup often leaves it with neither. */
+function showsSomething(html: string): boolean {
+  const root = parse(html.replace(/^\uFEFF/, '')).childNodes.find((n) => n.nodeName === 'html')
+  const body = root && 'childNodes' in root ? root.childNodes.find((n) => n.nodeName === 'body') : undefined
+  return !!body && 'childNodes' in body && body.childNodes.some((n) => (n.nodeName === '#text' ? 'value' in n && !!n.value.trim() : !n.nodeName.startsWith('#') && !UNSEEN.has(n.nodeName)))
+}
+
 /** A project's web page, as the user wrote it: read like the spec, never changed. Undefined without one. */
 export function readPage(vault: string, project: string): DashboardPage | undefined {
   if (!isProjectId(project)) return undefined
-  const text = readInside(vault, dashboardPageFile(project), MAX_PAGE_BYTES)
+  const text = readInside(vault, dashboardPageFile(project), MAX_PAGE_BYTES, true)
   if (typeof text !== 'string') {
     if (text.status === 'absent') return undefined
     return { status: 'invalid', reason: text.status === 'out_of_scope' ? 'The file leads outside the vault. Nothing was read.' : text.reason }
   }
-  // NUL or a replacement character: not UTF-8 text.
-  if (!text.trim() || /[\0\uFFFD]/.test(text)) return { status: 'invalid', reason: 'The file is empty or not UTF-8 text.' }
+  if (text.includes('\0')) return { status: 'invalid', reason: 'The file is not UTF-8 text.' }
+  if (!text.replace(/^\uFEFF/, '').trim()) return { status: 'invalid', reason: 'The file is empty.' }
+  if (!showsSomething(text)) return { status: 'invalid', reason: 'The page has no visible element or text in its body.' }
   return { status: 'ok', html: text }
 }
 

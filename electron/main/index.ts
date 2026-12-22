@@ -7,6 +7,7 @@ import { API_METHODS, type ApiMethod, type AppState } from '@shared/api'
 import type { MailAction, MailApproval, MailText } from '@shared/mail-drafts'
 import { ExecutorClient } from './executor/client'
 import { Controller } from './controller'
+import { dashboardSwitches, hostDashboards, loadDashboard } from './dashboard-view'
 import { asksForMcp } from './mcp/connect'
 import { metrics, startedAt } from './metrics'
 
@@ -19,6 +20,7 @@ if (stray) writeSync(2, 'AI Center: to run the MCP server, set ELECTRON_RUN_AS_N
 // One instance per data folder (so dev and installed stay independent): two would both write the vault.
 const executorMode = !stray && process.argv.includes('--ai-center-executor')
 const first = !executorMode && !stray && app.requestSingleInstanceLock()
+dashboardSwitches()
 if (executorMode) void import('./executor/worker').then(({ runWorker }) => runWorker())
 else if (!first) app.exit(stray ? 1 : 0)
 
@@ -49,14 +51,9 @@ function createMain() {
     // Pinned so the collapsed sidebar (84 px in App.tsx) has the same 12 px on both sides of the three buttons (60 px, measured).
     trafficLightPosition: { x: 12, y: 20 },
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1e20' : '#f5f5f7',
-    webPreferences: webPreferences()
+    webPreferences: { ...webPreferences(), webviewTag: true }
   })
-  // A project's dashboard page runs its own script in a frame: its CSP stops requests, this stops it loading
-  // another address (CSP doesn't cover navigation), and WebRTC gets no direct UDP.
-  main.webContents.on('will-frame-navigate', (e) => {
-    if (!e.isMainFrame && e.url !== 'about:srcdoc') e.preventDefault()
-  })
-  main.webContents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp')
+  hostDashboards(main.webContents)
   load(main)
   main.on('focus', () => {
     // Coming back to the window refreshes the calendar, at most once a minute (each refresh runs the helper).
@@ -129,6 +126,11 @@ app.whenReady().then(async () => {
     if (!request) return controller.listCalendarBundles()
     if ('reject' in request) return controller.rejectCalendarBundle(request.reject)
     return controller.confirmCalendarBundle(request.accept)
+  })
+
+  ipcMain.handle('dashboard-load', (event, id: number, document: string) => {
+    if (!main || event.sender !== main.webContents || event.senderFrame !== main.webContents.mainFrame) throw new Error('Use the main app window.')
+    return loadDashboard(main.webContents, id, document)
   })
 
   ipcMain.handle('api', async (_e, method: ApiMethod, ...args: unknown[]) => {

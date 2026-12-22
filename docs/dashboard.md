@@ -32,11 +32,15 @@ No other settings are accepted. A file that has no settings between `---` lines,
 
 ## Your own page
 
-A project can also have `projects/<project>/dashboard.html`: a web page of your own, with any layout, charts and scripts. The screen then shows it, with a **Page / Widgets** switch. The app only reads it. A file over 512 KiB, empty, not UTF-8 or leading outside the vault is not shown: the screen says why and shows the widgets. After editing it, press Refresh.
+A project can also have `projects/<project>/dashboard.html`: a web page of your own, with any layout, charts and scripts. The screen then shows it, with a **Page / Widgets** switch. The app only reads it. After editing it, press Refresh.
 
-**What it may do.** It runs in a sandboxed frame with no origin: it can't reach the app, your files or storage. It may run its own inline scripts and styles and show `data:` images and fonts. It can't load anything from the network (no `fetch`, libraries, remote images or forms), open windows or follow links, `#anchors` included (use `scrollIntoView`). One gap is known: a page can still open a connection through WebRTC over TCP, and so send out what it received. So read a page you did not write before adding it. If a page goes blank after trying to leave, switch to Widgets and back.
+The widgets are shown instead, with the reason, when the file is over 512 KiB, empty, not UTF-8 or leads outside the vault, when its parsed `<body>` has no visible element and no text (usually broken markup; a page that builds everything by script needs at least an empty container), or when it hasn't loaded within 5 seconds.
 
-**What it receives.** One message after it loads, and again when the data changes:
+**What it may do.** It runs in a view of its own: it can't reach the app, your files or storage. It may run its own inline scripts and styles and show `data:` images and fonts. It can't connect anywhere (no `fetch`, libraries, remote images, forms, WebRTC or WebTransport), open windows or follow links, `#anchors` included (use `scrollIntoView`).
+
+**How that is enforced** (`electron/main/dashboard-view.ts`): a session of its own, not saved, whose proxy leads nowhere; every request but `data:` cancelled and every permission denied; a CSP of `default-src 'none'`; and WebRTC deleted in every frame before the page runs, because it gets past the first two (it even looks host names up). That last step needs child frames to stay in the page's process (`IsolateSandboxedIframes` is off). **After an Electron upgrade, check again** that a sandboxed `srcdoc` frame with scripts has no `RTCPeerConnection`; if it ever gets a process of its own, the app stops the page.
+
+**What it receives.** One message after it loads, and again when the data changes (a `message` event whose `source` is `parent`, which here is the page's own window):
 
 ```js
 { type: 'ai-center/dashboard', version: 1, data: {
@@ -53,7 +57,7 @@ A project can also have `projects/<project>/dashboard.html`: a web page of your 
 
 It holds this project only, with no file paths and no mail.
 
-**What it may ask.** To take you to one of its tasks or to Home, where things wait for your review. The app asks you first. Nothing else is accepted: a page can't approve, send, complete or change anything.
+**What it may ask.** To take you to one of its tasks or to “Needs your review” on Home. The app asks you first. Nothing else is accepted: a page can't approve, send, complete or change anything.
 
 ```js
 parent.postMessage({ type: 'open', target: 'task', id }, '*')

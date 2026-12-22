@@ -26,6 +26,10 @@ contextBridge.exposeInMainWorld('api', {
   }
 })
 
+contextBridge.exposeInMainWorld('dashboardView', {
+  load: (id: number, document: string) => ipcRenderer.invoke('dashboard-load', id, document)
+})
+
 contextBridge.exposeInMainWorld('mailDrafts', {
   list: () => ipcRenderer.invoke('mail-review', null),
   discard: (id: string) => ipcRenderer.invoke('mail-discard', id),

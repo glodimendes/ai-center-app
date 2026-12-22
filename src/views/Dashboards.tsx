@@ -46,7 +46,10 @@ function Project({ project, asOf, readAt }: { project: ProjectDashboard; asOf: s
   const s = useStore((st) => st.state)!
   const [show, setShow] = useState<'page' | 'widgets'>('page')
   const page = project.page?.status === 'ok' ? project.page.html : undefined
-  const framed = page !== undefined && show === 'page'
+  // The page that didn't load or stopped; a changed file gets another try, and so does picking Page again.
+  const [failed, setFailed] = useState<string>()
+  const broken = page !== undefined && failed === page
+  const framed = page !== undefined && show === 'page' && !broken
   const area = project.area ? categoryOf(s, project.area).label : undefined
   const empty = !projectTasks(s.vault.tasks, project).length
   const none = `No open tasks under a heading for “${project.label}”${area ? ` in ${area}` : ''}.`
@@ -131,11 +134,16 @@ function Project({ project, asOf, readAt }: { project: ProjectDashboard; asOf: s
     <section className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h2 className="text-[15px] font-semibold break-words min-w-0">{project.label} <span className="text-[12px] font-normal text-faint">{area}</span></h2>
-        {page !== undefined && <Segmented label={`${project.label} view`} value={show} options={[{ key: 'page', label: 'Page' }, { key: 'widgets', label: 'Widgets' }]} onChange={setShow} />}
+        {page !== undefined && <Segmented label={`${project.label} view`} value={broken ? 'widgets' : show} options={[{ key: 'page', label: 'Page' }, { key: 'widgets', label: 'Widgets' }]} onChange={(v) => { setFailed(undefined); setShow(v) }} />}
       </div>
       {project.page?.status === 'invalid' && (
         <p role="alert" className="rounded-lg bg-warn-soft text-warn px-4 py-3 break-words">
           {dashboardPageFile(project.id)} isn't shown, so these are the widgets. {project.page.reason}
+        </p>
+      )}
+      {broken && show === 'page' && (
+        <p role="alert" className="rounded-lg bg-warn-soft text-warn px-4 py-3 break-words">
+          {dashboardPageFile(project.id)} didn't load within 5 seconds or stopped, so these are the widgets.
         </p>
       )}
       {project.problem && (
@@ -149,7 +157,7 @@ function Project({ project, asOf, readAt }: { project: ProjectDashboard; asOf: s
       {framed ? (
         <>
           <p className="text-xs text-faint">data as of {asOf}</p>
-          <DashboardFrame project={project} html={page} readAt={readAt} />
+          <DashboardFrame key={page} project={project} html={page} readAt={readAt} onFail={() => setFailed(page)} />
         </>
       ) : (
         project.widgets.map(widget)

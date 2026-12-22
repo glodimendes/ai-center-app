@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <!-- No frame may load an address. Dashboard pages are srcdoc frames, which this does not cover. -->
+    <!-- No frame may load an address. Dashboard pages are not frames of this document: electron/main/dashboard-view.ts. -->
     <meta http-equiv="Content-Security-Policy" content="frame-src 'none'" />
     <meta name="color-scheme" content="light dark" />
     <script>

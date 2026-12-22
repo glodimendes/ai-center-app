@@ -1,11 +1,9 @@
-// A project's own dashboard page: the frame it runs in, what it is told and what it may ask for. The page is
+// A project's own dashboard page: its policy, what it is told and what it may ask for. The page is
 // untrusted: it gets one project's listed fields and can only ask to be taken somewhere in the app.
 import type { AppState } from '@shared/api'
 import { inProject, type ProjectDashboard } from '@shared/dashboard'
+import { PAGE_REQUEST } from '@shared/dashboard-view'
 import { deadlines, progress, projectProposals, weeklyMinutes } from './dashboard'
-
-/** Scripts only: a null origin, no top navigation, popups, forms or downloads. */
-export const PAGE_SANDBOX = 'allow-scripts'
 
 export const PAGE_CSP = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'"
 
@@ -38,11 +36,16 @@ export type PageRequest = { target: 'task'; id: string } | { target: 'review' }
 
 /**
  * The one message the app takes from a page: `open`, for one of the project's own tasks or for Home, where
- * things wait for review. Only from that page's frame; anything else is ignored.
+ * things wait for review. It arrives as a console line of the page's; anything else is ignored.
  */
-export function pageRequest(event: { data: unknown; source: unknown }, frame: unknown, taskIds: string[]): PageRequest | null {
-  if (!frame || event.source !== frame) return null
-  const m = event.data as { type?: unknown; target?: unknown; id?: unknown } | null
+export function pageRequest(line: string, taskIds: string[]): PageRequest | null {
+  if (!line.startsWith(PAGE_REQUEST)) return null
+  let m: { type?: unknown; target?: unknown; id?: unknown } | null
+  try {
+    m = JSON.parse(line.slice(PAGE_REQUEST.length))
+  } catch {
+    return null
+  }
   if (!m || typeof m !== 'object' || m.type !== 'open') return null
   if (m.target === 'review') return { target: 'review' }
   if (m.target === 'task' && typeof m.id === 'string' && taskIds.includes(m.id)) return { target: 'task', id: m.id }

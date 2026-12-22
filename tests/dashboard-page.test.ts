@@ -6,7 +6,8 @@ import type { AppState } from '@shared/api'
 import { MAX_PAGE_BYTES } from '@shared/dashboard'
 import { TODOS_FILE, dashboardPageFile } from '@shared/paths'
 import { VaultService } from '../electron/main/vault/service'
-import { PAGE_CSP, PAGE_SANDBOX, dashboardMessage, pageDocument, pageRequest } from '../src/lib/dashboardPage'
+import { PAGE_BOOT, PAGE_REQUEST } from '@shared/dashboard-view'
+import { PAGE_CSP, dashboardMessage, pageDocument, pageRequest } from '../src/lib/dashboardPage'
 
 const TODOS = `## Work
 
@@ -23,7 +24,7 @@ const TODOS = `## Work
 describe('project dashboard pages', () => {
   let dir: string
   let vault: string
-  const put = (path: string, text: string) => {
+  const put = (path: string, text: string | Buffer) => {
     mkdirSync(dirname(path), { recursive: true })
     writeFileSync(path, text)
   }
@@ -49,8 +50,6 @@ describe('project dashboard pages', () => {
     expect(sample().page?.status).toBe('ok')
     page('x'.repeat(MAX_PAGE_BYTES + 1))
     expect(sample().page).toEqual({ status: 'invalid', reason: 'The file is too large.' })
-    page('a\0b')
-    expect(sample().page?.status).toBe('invalid')
     rmSync(join(vault, dashboardPageFile('Sample')))
     put(join(dir, 'outside.html'), 'private')
     symlinkSync(join(dir, 'outside.html'), join(vault, dashboardPageFile('Sample')))
@@ -58,8 +57,43 @@ describe('project dashboard pages', () => {
     expect(JSON.stringify(sample())).not.toContain('private')
   })
 
-  it('frames the page with scripts only and puts the policy before the page', () => {
-    expect(PAGE_SANDBOX).toBe('allow-scripts')
+  it.each([
+    ['not UTF-8', Buffer.from([0x3c, 0x70, 0x3e, 0xc3, 0x28]), 'not UTF-8'],
+    ['a NUL byte', 'a\0b', 'not UTF-8'],
+    ['empty', '', 'empty'],
+    ['whitespace only', '\uFEFF \n\t', 'empty'],
+    ['an unclosed comment', '<!-- <h1>Lost</h1>', 'no visible element'],
+    ['an unterminated tag', '<div class="x', 'no visible element'],
+    ['an unclosed style', '<style> body {} <h1>Lost</h1>', 'no visible element'],
+    ['only hidden parts', '<html><head><title>T</title></head><body> <script>1</script><template><p>x</p></template></body></html>', 'no visible element']
+  ])('shows the widgets for a page that is %s', (_name, content, reason) => {
+    put(join(vault, dashboardPageFile('Sample')), content)
+    expect(sample().page).toMatchObject({ status: 'invalid', reason: expect.stringContaining(reason) })
+  })
+
+  it('accepts text alone, an empty container and a real replacement character', () => {
+    for (const html of ['Hello', '<div id="app"></div><script>1</script>', '<p>\uFFFD</p>']) {
+      page(html)
+      expect(sample().page).toEqual({ status: 'ok', html })
+    }
+  })
+
+  it('takes WebRTC away before the page runs, and passes on only the open message of its own window', () => {
+    const lines: string[] = []
+    let listener: (e: unknown) => void = () => {}
+    const window: Record<string, unknown> = { RTCPeerConnection: 1, webkitRTCPeerConnection: 1, RTCDataChannel: 1, RTCIceCandidate: 1, WebTransport: 1, Keep: 1 }
+    window.window = window.top = window
+    new Function('window', 'console', 'addEventListener', PAGE_BOOT)(window, { log: (line: string) => lines.push(line) }, (_type: string, fn: typeof listener) => (listener = fn))
+    expect(Object.keys(window).sort()).toEqual(['Keep', 'top', 'window'])
+    listener({ source: {}, data: { type: 'open', target: 'review' } })
+    listener({ source: window, data: { type: 'ai-center/dashboard' } })
+    listener({ source: window, data: { type: 'open', target: 'review', pad: 'x'.repeat(600) } })
+    expect(lines).toEqual([])
+    listener({ source: window, data: { type: 'open', target: 'review' } })
+    expect(lines).toEqual([`${PAGE_REQUEST}{"type":"open","target":"review"}`])
+  })
+
+  it('puts the policy before the page', () => {
     expect(PAGE_CSP).toBe("default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'")
     const doc = pageDocument('\uFEFF<!doctype html><script>1</script>')
     expect(doc).toBe(`<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${PAGE_CSP}"><!doctype html><script>1</script>`)
@@ -92,9 +126,8 @@ describe('project dashboard pages', () => {
     for (const hidden of ['Secret elsewhere', 'Not ours', 'private note', TODOS_FILE, 'agent-output', '.md']) expect(text).not.toContain(hidden)
   })
 
-  it('takes only an open request, from its own frame, for its own tasks or Home', () => {
-    const frame = {}
-    const ask = (data: unknown, source: unknown = frame) => pageRequest({ data, source }, frame, ['t1'])
+  it('takes only an open request, for its own tasks or Home', () => {
+    const ask = (data: unknown) => pageRequest(PAGE_REQUEST + JSON.stringify(data), ['t1'])
     expect(ask({ type: 'open', target: 'task', id: 't1' })).toEqual({ target: 'task', id: 't1' })
     expect(ask({ type: 'open', target: 'review', extra: 1 })).toEqual({ target: 'review' })
     expect(ask({ type: 'open', target: 'task', id: 't2' })).toBeNull()
@@ -102,8 +135,8 @@ describe('project dashboard pages', () => {
     expect(ask({ type: 'complete', target: 'task', id: 't1' })).toBeNull()
     expect(ask('open')).toBeNull()
     expect(ask(null)).toBeNull()
-    expect(ask({ type: 'open', target: 'review' }, {})).toBeNull()
-    expect(pageRequest({ data: { type: 'open', target: 'review' }, source: null }, null, [])).toBeNull()
+    expect(pageRequest('{"type":"open","target":"review"}', [])).toBeNull()
+    expect(pageRequest(`${PAGE_REQUEST}{`, [])).toBeNull()
   })
 
   it('has an example in the docs that fits the limit', () => {
