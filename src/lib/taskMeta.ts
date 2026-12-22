@@ -23,6 +23,15 @@ export function rowMeta(task: Task, now: Date, { plannedStart, atRisk, habitDone
   return task.estimateMin ? { text: `~${formatDuration(task.estimateMin)}` } : undefined
 }
 
+export interface Renamed { id: string; file: string; line: number; title: string }
+
+/** The task the detail pane shows. A rename made here is followed by its line; it comes before the id, which a same-titled sibling may have taken over. */
+export function followSelection(tasks: Task[], taskId: string | null, renamed: Renamed | null): Task | undefined {
+  if (!taskId) return undefined
+  const next = renamed?.id === taskId ? tasks.find((t) => t.file === renamed.file && t.line === renamed.line && t.title === renamed.title) : undefined
+  return next ?? tasks.find((t) => t.id === taskId)
+}
+
 const ALERT_NAMES = { overdue: 'overdue', risk: 'at risk', stale: 'stale', unscheduled: "don't fit", budget: 'budget', conflict: 'calendar conflict', training: 'other' }
 
 /** "4 overdue · 3 stale", in the order the groups are listed. */

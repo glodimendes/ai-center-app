@@ -12,6 +12,7 @@ import { RateBar } from './Rate'
 export function ProposedTask({ proposal, result }: { proposal: Proposal; result?: ResultItem }) {
   const [text, setText] = useState(proposal.text)
   const [heading, setHeading] = useState(proposal.heading)
+  const [editing, setEditing] = useState(false)
   const sections = useStore((st) => st.state)!.vault.sections.map((x) => x.path)
   const openDoc = useStore((st) => st.openDoc)
   const section = defaultSection(sections, heading)
@@ -30,13 +31,19 @@ export function ProposedTask({ proposal, result }: { proposal: Proposal; result?
         </>
       ) : proposal.link && <p className="break-all text-muted">{proposal.link}</p>}
       {proposal.note && <Markdown text={proposal.note} onOpenDoc={openDoc} />}
-      {/* The chat column is narrow: the input cuts a long line off, so the whole of it is shown too. */}
-      {proposal.source === 'Chat' && <p className="whitespace-pre-wrap break-words">{taskInWords(text, now)}</p>}
       <form className="flex flex-wrap items-center gap-2" onSubmit={(event) => {
         event.preventDefault()
         if (section && text.trim()) void act(api.feedAccept(proposal.id, text, section).then(() => reportChatDecision(proposal.source, text, 'Added to Tasks by your click.')), `Added to ${section.join(' › ')}`)
       }}>
-        <input aria-label="Task text" className="flex-1 min-w-40 rounded border border-line bg-panel px-2 py-1" value={text} onChange={(e) => setText(e.target.value)} />
+        {/* Read as words; the line as it will be saved, tokens and all, only on asking. */}
+        {editing ? (
+          <input autoFocus aria-label="Task text" className="flex-1 min-w-40 rounded border border-line bg-panel px-2 py-1" value={text} onChange={(e) => setText(e.target.value)} />
+        ) : (
+          <>
+            <p className="flex-1 min-w-40 whitespace-pre-wrap break-words">{taskInWords(text, now)}</p>
+            <Button kind="ghost" onClick={() => setEditing(true)}>Edit text</Button>
+          </>
+        )}
         <SectionSelect sections={sections} value={section} onChange={setHeading} />
         <button className="rounded-md bg-accent-btn px-2.5 py-1 text-white disabled:opacity-40" disabled={!section || !text.trim()}>Accept</button>
         <button type="button" data-review-dismiss className="rounded-md px-2.5 py-1 text-muted hover:bg-hover" onClick={() => void act(api.feedDismiss(proposal.id).then(() => reportChatDecision(proposal.source, proposal.text, 'Dismissed.')))}>Dismiss</button>

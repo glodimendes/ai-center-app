@@ -50,7 +50,7 @@ export function MissedButton() {
   const s = useStore((st) => st.state)!
   const missed = thisWeek(s)?.ratings?.filter((r) => r.missed) ?? []
   const count = missed.length
-  const { go, setDay } = useStore()
+  const showMissed = useStore((st) => st.showMissed)
   const [asking, setAsking] = useState(false)
   const [note, setNote] = useState('')
   const save = () => (void act(api.addRating({ date: isoDate(new Date()), kind: 'missed', missed: true, note })), setAsking(false), setNote(''))
@@ -68,8 +68,8 @@ export function MissedButton() {
       )}
       {!asking && count > 0 && (
         <button
-          onClick={() => (setDay(isoDate(new Date())), go('review'))}
-          title="Show this week's missed items in Review"
+          onClick={() => showMissed(isoWeek(new Date()), count - 1)}
+          title="Show this item in Review"
           className="no-drag max-w-52 @max-3xl:max-w-32 truncate text-[12px] text-accent hover:underline"
         >
           Missed: {missed[count - 1].note || 'no note'}

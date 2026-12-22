@@ -1,5 +1,5 @@
 import { areaColor } from '@/lib/areaColor'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, ClipboardCheck } from 'lucide-react'
 import { addDays, fmtDuration, isoDate, isoWeek, parseDate, weekStart } from '@shared/time'
 import { summarizeBaseline } from '@shared/ratings'
@@ -13,7 +13,7 @@ import { DueList } from '@/components/DueList'
 import { WeeklyReview } from '@/components/WeeklyReview'
 
 export function Review() {
-  const { state, day, setDay } = useStore()
+  const { state, day, setDay, missedFocus } = useStore()
   const s = state!
   const [reviewing, setReviewing] = useState(false)
   const start = weekStart(parseDate(day))
@@ -23,6 +23,12 @@ export function Review() {
   const planned = log.reduce((a, l) => a + l.plannedMin, 0)
   const base = summarizeBaseline(s.vault.weeks[week])
   const missed = s.vault.weeks[week]?.ratings?.filter((r) => r.missed) ?? []
+  const focused = missedFocus?.week === week ? missedFocus.index : -1
+  const focusedRow = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    focusedRow.current?.scrollIntoView({ block: 'center' })
+    focusedRow.current?.focus({ preventScroll: true })
+  }, [missedFocus])
   const skipped = log.filter((l) => l.status === 'skipped').length
   const weekEnd = isoDate(addDays(start, 6))
   const slipped = s.vault.tasks.filter((t) => !t.done && t.due && !t.dueFromParent && t.due <= weekEnd)
@@ -64,7 +70,8 @@ export function Review() {
             <div className="-mt-3 mb-6">
               <h3 className="text-[12.5px] font-semibold mb-1">Missed this week</h3>
               {missed.map((r, i) => (
-                <div key={i} className="flex gap-3 py-1 text-[12.5px]">
+                <div key={i} ref={i === focused ? focusedRow : undefined} tabIndex={i === focused ? -1 : undefined} aria-current={i === focused || undefined}
+                  className={cx('flex gap-3 py-1 px-1.5 -mx-1.5 rounded-md outline-none text-[12.5px]', i === focused && 'bg-accent-soft')}>
                   <span className="shrink-0 text-muted">{dayWords(r.date, new Date())}</span>
                   <span className="min-w-0 break-words">{r.note || 'No note'}</span>
                 </div>

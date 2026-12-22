@@ -3,6 +3,7 @@ import type { AppState } from '@shared/api'
 import { setTrips } from '@shared/zones'
 import { api } from '@/lib/api'
 import { MODES, type CalMode } from '@/lib/calendar'
+import type { Renamed } from '@/lib/taskMeta'
 
 export type View = 'brief' | 'calendar' | 'tasks' | 'alerts' | 'inbox' | 'docs' | 'review' | 'settings'
 
@@ -39,6 +40,12 @@ interface Store {
   taskId: string | null
   selectTask: (id: string | null) => void
   openTask: (id: string) => void
+  /** A rename of the shown task: ids carry the title, so the pane follows it to the new one. */
+  renamed: Renamed | null
+  noteRename: (r: Renamed) => void
+  /** The missed item Home linked to, marked in Review. */
+  missedFocus: { week: string; index: number } | null
+  showMissed: (week: string, index: number) => void
   docPath: string | null
   toasts: Toast[]
   setState: (s: AppState) => void
@@ -79,6 +86,10 @@ export const useStore = create<Store>((set, get) => ({
   taskId: null,
   selectTask: (taskId) => set({ taskId }),
   openTask: (taskId) => set({ taskId, view: 'tasks' }),
+  renamed: null,
+  noteRename: (renamed) => set({ renamed }),
+  missedFocus: null,
+  showMissed: (week, index) => set({ view: 'review', day: todayISO(), selectedBlockId: null, missedFocus: { week, index } }),
   docPath: null,
   toasts: [],
   setState: (state) => {
@@ -86,7 +97,7 @@ export const useStore = create<Store>((set, get) => ({
     setTrips(state.settings.trips)
     set({ state })
   },
-  go: (view) => set({ view }),
+  go: (view) => set({ view, missedFocus: null }),
   setDay: (day) => set({ day, selectedBlockId: null }),
   selectBlock: (selectedBlockId) => set({ selectedBlockId }),
   openDoc: (docPath) => set({ docPath, view: 'docs' }),

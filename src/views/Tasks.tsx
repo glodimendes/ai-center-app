@@ -1,5 +1,5 @@
 import { areaColor } from '@/lib/areaColor'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Check, ChevronDown, ChevronRight, Plus, Sparkles } from 'lucide-react'
 import type { Task } from '@shared/types'
 import { fmtDuration } from '@shared/time'
@@ -8,6 +8,7 @@ import { askerName, categoryOf, cx, relDay } from '@/lib/util'
 import { projection } from '@/lib/plan'
 import { useSaved } from '@/lib/useSaved'
 import { TASK_VIEW_SORTS } from '@/lib/taskSort'
+import { followSelection } from '@/lib/taskMeta'
 import { TaskTree } from '@/components/TaskRow'
 import { TaskBoard } from '@/components/TaskBoard'
 import { TaskDetail } from '@/components/TaskDetail'
@@ -59,15 +60,11 @@ export function Tasks() {
     }
   }
   const byId = useMemo(() => new Map(s.vault.tasks.map((t) => [t.id, t])), [s.vault.tasks])
-  const { taskId, selectTask } = useStore()
-  // Ids carry the title, so a renamed task is followed by its line (the task count tells a rename from a deletion).
-  const picked = useRef<{ file: string; line: number; count: number }>(undefined)
-  const selected = taskId
-    ? byId.get(taskId) ?? (picked.current?.count === s.vault.tasks.length ? s.vault.tasks.find((t) => t.file === picked.current!.file && t.line === picked.current!.line) : undefined)
-    : undefined
-  if (selected) picked.current = { file: selected.file, line: selected.line, count: s.vault.tasks.length }
+  const { taskId, selectTask, renamed } = useStore()
+  const selected = followSelection(s.vault.tasks, taskId, renamed)
+  // An id that is gone for any other reason clears the selection: never move it to whatever sits on that line now.
   useEffect(() => {
-    if (selected && selected.id !== taskId) selectTask(selected.id)
+    if ((selected?.id ?? null) !== taskId) selectTask(selected?.id ?? null)
   }, [selected, taskId, selectTask])
 
   const matches = (t: Task): boolean => {

@@ -11,7 +11,7 @@ import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
 import { categoryOf, cx, inlineMd, parseMinutes, relDay } from '@/lib/util'
 import { Dot, MoonZzz, Popover } from './ui'
-import { shortDay, timingWords } from '@shared/tokens'
+import { parseTokens, shortDay, timingWords } from '@shared/tokens'
 import { rowMeta } from '@/lib/taskMeta'
 import { RepeatPicker } from './RepeatPicker'
 import { describeRepeat } from '@shared/repeat'
@@ -95,8 +95,11 @@ export function TaskRow({
 
   const saveTitle = () => {
     setEditing(false)
-    if (title.trim() && title.trim() !== task.title) void patch({ title: title.trim() })
-    else setTitle(task.title)
+    if (title.trim() && title.trim() !== task.title) {
+      const { taskId, noteRename } = useStore.getState()
+      if (taskId === task.id) noteRename({ id: task.id, file: task.file, line: task.line, title: parseTokens(title.trim(), new Date()).title })
+      void patch({ title: title.trim() })
+    } else setTitle(task.title)
   }
 
   // In the detail pane every control shows, with its value in words; in a row the unset ones wait for hover.

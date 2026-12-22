@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import type { Task } from '@shared/types'
 import { proseInWords, readableDates, shortDay, taskInWords } from '@shared/tokens'
-import { alertSummary, rowMeta } from '../src/lib/taskMeta'
+import { alertSummary, followSelection, rowMeta } from '../src/lib/taskMeta'
 
 const today = new Date(2026, 11, 22, 10)
 const task = (extra: Partial<Task>) => ({ title: 'x', done: false, ...extra }) as Task
@@ -15,6 +15,23 @@ it('shows a task line as title and words, and leaves a plain line as written', (
 it('replaces tokens quoted in prose and leaves ordinary words', () => {
   expect(proseInWords('Added (due:2026-12-21) !urgent @spread, by 5/6 votes, ~2h.', today)).toBe('Added (Due Dec 21) Urgent Spread until due, by 5/6 votes, ~2h.')
   expect(proseInWords('see https://example.com/due:2026-12-21 and hi!low', today)).toBe('see https://example.com/due:2026-12-21 and hi!low')
+})
+
+it('reads habits as words in prose and in a task line', () => {
+  expect(proseInWords('Run 3x/week, swim (2x/w). Keep 3x/weekly and a3x/week', today)).toBe('Run 3× a week, swim (2× a week). Keep 3x/weekly and a3x/week')
+  expect(taskInWords('Run 3x/week ~1h', today)).toBe('Run · ~1h · 3× a week')
+})
+
+it('follows a rename made in the pane and drops a selection whose task is gone', () => {
+  const at = (id: string, line: number, title: string) => task({ id, line, title, file: 'todo.md' })
+  const renamed = { id: 'a#0', file: 'todo.md', line: 1, title: 'b' }
+  expect(followSelection([at('b#0', 1, 'b')], 'a#0', renamed)?.id).toBe('b#0')
+  // the second "a" takes over the first one's id
+  expect(followSelection([at('b#0', 1, 'b'), at('a#0', 2, 'a')], 'a#0', renamed)?.id).toBe('b#0')
+  // before the write comes back
+  expect(followSelection([at('a#0', 1, 'a')], 'a#0', renamed)?.id).toBe('a#0')
+  // removed elsewhere while another task moved onto its line
+  expect(followSelection([at('c#0', 1, 'c')], 'a#0', null)).toBeUndefined()
 })
 
 it('formats short days and the planner messages', () => {

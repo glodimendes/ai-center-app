@@ -270,15 +270,16 @@ export function taskInWords(text: string, today: Date): string {
   return words.length ? [p.title, ...words].filter(Boolean).join(' · ') : text
 }
 
-const PROSE_RE = /(^|[\s(])(?:(due|postpone):(\d{4}-\d{2}-\d{2})|!(urgent|high|medium|low)|@(spread|asap)|repeat:([a-z0-9,:]*[a-z0-9])|tz:([A-Za-z][\w+-]*(?:\/[\w+-]+)*))(?=$|[\s,.;:)])/gi
+const PROSE_RE = /(^|[\s(])(?:(due|postpone):(\d{4}-\d{2}-\d{2})|!(urgent|high|medium|low)|@(spread|asap)|repeat:([a-z0-9,:]*[a-z0-9])|tz:([A-Za-z][\w+-]*(?:\/[\w+-]+)*)|([1-7])x\/(?:week|w))(?=$|[\s,.;:)])/gi
 
 /** Tokens quoted inside free text, replaced where they stand. "by 31/10" is left alone: in prose it is ordinary English. */
 export function proseInWords(text: string, today: Date): string {
-  return text.replace(PROSE_RE, (match, lead: string, key?: string, date?: string, pri?: string, timing?: string, repeat?: string, zone?: string) => {
+  return text.replace(PROSE_RE, (match, lead: string, key?: string, date?: string, pri?: string, timing?: string, repeat?: string, zone?: string, perWeek?: string) => {
     if (date) return `${lead}${key!.toLowerCase() === 'due' ? 'Due' : 'Not before'} ${dayWords(date, today)}`
     if (pri) return lead + priorityWords(pri.toLowerCase() as Priority)
     if (timing) return lead + timingWords(timing.toLowerCase() as Timing)
     if (repeat) return parseRepeat(repeat) ? lead + describeRepeat(repeat) : match
+    if (perWeek) return `${lead}${perWeek}× a week`
     return zone && isZone(zone) ? `${lead}(${zone})` : match
   })
 }
