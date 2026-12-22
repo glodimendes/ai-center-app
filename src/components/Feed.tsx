@@ -14,15 +14,15 @@ export function ProposedTask({ proposal, result }: { proposal: Proposal; result?
   const sections = useStore((st) => st.state)!.vault.sections.map((x) => x.path)
   const openDoc = useStore((st) => st.openDoc)
   const section = defaultSection(sections, heading)
+  const meta = [proposal.source, reviewTime(proposal.createdAt), proposal.source === 'Chat' && 'Nothing happens until you click'].filter(Boolean).join(' · ')
   return (
-    <HomeRow kind="Task" title={inline(proposal.text, proposal.id)} meta={`${proposal.source} · ${reviewTime(proposal.createdAt)}`}>
+    <HomeRow kind="Task" title={inline(proposal.text, proposal.id)} meta={meta}>
       {result ? (
         <>
           <button className="text-accent underline" onClick={() => openDoc(result.path)}>{result.title}</button>
           <ResultActions result={result} />
         </>
       ) : proposal.link && <p className="break-all text-muted">{proposal.link}</p>}
-      {proposal.source === 'Chat' && <p className="text-muted">Nothing happens until you click</p>}
       {proposal.note && <Markdown text={proposal.note} onOpenDoc={openDoc} />}
       <form className="flex flex-wrap items-center gap-2" onSubmit={(event) => {
         event.preventDefault()

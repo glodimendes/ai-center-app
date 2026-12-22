@@ -377,9 +377,10 @@ describe('round 2: the security core', () => {
 
   const hubWith = (over: Partial<ConstructorParameters<typeof AgentHub>[0]>) => new AgentHub({ dataDir: tmp(), binary: 'x', script: 'y', feed: async () => 'ok', mailSource: () => ({ list: () => [], get: () => { throw new Error('none') } }), changed: () => {}, signedIn: () => true, ...over })
   const finish = async (h: AgentHub, id: string) => {
-    for (let i = 0; i < 100 && ['starting', 'running'].includes(h.recent().find((r) => r.id === id)!.status); i++) await new Promise((r) => setTimeout(r, 40))
+    const run = () => h.chatRun?.id === id ? h.chatRun : h.recent().find((r) => r.id === id)!
+    for (let i = 0; i < 100 && ['starting', 'running'].includes(run().status); i++) await new Promise((r) => setTimeout(r, 40))
     await new Promise((r) => setTimeout(r, 100))
-    return h.recent().find((r) => r.id === id)!
+    return run()
   }
 
   it("refuses to start without a login in the agents' own folder, and never falls back to another", () => {
@@ -460,6 +461,19 @@ describe('round 2: the security core', () => {
     expect(JSON.stringify(run)).not.toContain('private-token')
     if (slot === 'morning') expect(readFileSync(join(root, briefFile('2026-12-17')), 'utf8')).toContain('Plan the day.')
     else expect(run.wrapUp).toEqual({ text: 'Recorded work', scope: 'vault' })
+  })
+
+  it('keeps a chat run out of the full daily run history', async () => {
+    const h = hubWith({ claudeBinary: async () => 'stub', launch: () => { throw new Error('stub') } })
+    for (let i = 0; i < 8; i++) await finish(h, h.start('mail-triage'))
+    const dailyRuns = h.recent().map((run) => run.id)
+    expect(dailyRuns).toHaveLength(8)
+
+    const id = h.start('chat', undefined, 'Question')
+    expect(h.chatRun).toMatchObject({ id, status: 'starting' })
+    expect(h.recent().map((run) => run.id)).toEqual(dailyRuns)
+    await finish(h, id)
+    expect(h.recent([id]).map((run) => run.id)).toEqual(dailyRuns)
   })
 
   it('keeps chat read and propose only and stores a repeated task proposal once', async () => {

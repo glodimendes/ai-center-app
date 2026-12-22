@@ -106,6 +106,7 @@ export interface AppState {
   feed: FeedState
   /** The last agent runs (status and every tool call, allowed or denied). */
   agents: AgentRun[]
+  chatRun?: AgentRun
   /** The agents' own Claude login exists (the app-owned config folder). */
   agentsSignedIn: boolean
   gmail: { configured: boolean; connected: boolean; account?: string; fixturesAvailable?: boolean }

@@ -27,7 +27,7 @@ export function AssistantChat({ open, close, view, onBundles }: { open: boolean;
   const log = useRef<HTMLDivElement>(null)
   const state = useStore((s) => s.state)!
   const { day, calMode, openDoc, openCalendar, selectBlock } = useStore()
-  const run = state.agents.find((item) => item.id === runId)
+  const run = state.chatRun?.id === runId ? state.chatRun : undefined
   const home = view === 'brief'
   const date = new Date(day + 'T12:00:00')
   const format = (value: Date) => value.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
@@ -44,7 +44,7 @@ export function AssistantChat({ open, close, view, onBundles }: { open: boolean;
   useEffect(() => {
     if (!run || run.status === 'running' || run.status === 'starting') return
     setTurns((previous) => previous.map((turn, index) => index === previous.length - 1
-      ? { ...turn, answer: run.status === 'done' ? run.summary : undefined, error: run.status === 'done' ? undefined : run.reason ?? run.status, note: run.note, mailIds: run.calls.flatMap((call) => call.tool === 'mail_get' && call.allowed && call.detail ? [call.detail] : []) }
+      ? { ...turn, answer: run.status === 'done' ? run.summary : undefined, error: run.status === 'done' ? (run.summary?.trim() ? undefined : 'The assistant returned no answer.') : run.reason ?? run.status, note: run.note, mailIds: run.calls.flatMap((call) => call.tool === 'mail_get' && call.allowed && call.detail ? [call.detail] : []) }
       : turn))
     setBusy(false)
     setRunId(undefined)

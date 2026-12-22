@@ -604,6 +604,7 @@ export class Controller implements Api {
       cli: this.cli,
       newTaskIds: this.newTaskIds(vault),
       feed: this.feed.feed(),
+      chatRun: this.agents.chatRun,
       agents: this.agents.recent(Object.values(this.assistantRuns).flatMap((slot) => slot.runId ? [slot.runId] : [])).map((run) => run.wrapUp && run.wrapUp.scope !== this.assistantScope() ? { ...run, wrapUp: undefined, summary: undefined } : run),
       agentsSignedIn: this.agentsSignedIn(),
       gmail: { configured: this.gmail.configured, connected: this.gmail.connected, account: this.gmail.account, fixturesAvailable: !app.isPackaged },

@@ -59,6 +59,7 @@ export class AgentHub {
   private assistantScopes = new Map<string, string>()
   private briefsWritten = new Set<string>()
   private mail = new Map<string, SessionMail>()
+  chatRun?: AgentRun
   private runs: AgentRun[] = []
   private active: { runId: string; cancel: () => void } | null = null
 
@@ -281,7 +282,8 @@ export class AgentHub {
     if (assistant) this.assistantScopes.set(session.runId, assistant.scope)
     if (source && !(source instanceof Promise)) this.mail.set(session.runId, new SessionMail(source))
     const run: AgentRun = { id: session.runId, role: role.id, label: role.label, status: 'starting', startedAt: new Date().toISOString(), calls: session.calls, note: mailNote, gmail: (source instanceof Promise || !!gate || mailNote === GMAIL_PREFETCH_NOTE) || undefined }
-    this.runs = [run, ...this.runs].slice(0, KEEP)
+    if (role.id === CHAT_ROLE.id) this.chatRun = run
+    else this.runs = [run, ...this.runs].slice(0, KEEP)
     let cancelled = false
     this.active = { runId: run.id, cancel: () => { cancelled = true; this.sessions.close(session.token) } }
     // The record is best effort: a folder that can't be written must not leave a run half started.
