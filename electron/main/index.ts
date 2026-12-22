@@ -108,6 +108,12 @@ app.whenReady().then(() => {
     if (!main || event.sender !== main.webContents || event.senderFrame !== main.webContents.mainFrame) throw new Error('Use the main app window.')
     return request ? executor.review(request.id, request.action, request.text) : drafts.list().filter((draft) => draft.account === account())
   })
+  ipcMain.handle('mail-discard', (event, id: string) => {
+    if (!main || event.sender !== main.webContents || event.senderFrame !== main.webContents.mainFrame) throw new Error('Use the main app window.')
+    const draft = drafts.list().find((item) => item.id === id && item.account === account())
+    if (!draft) throw new Error('This draft is no longer available.')
+    drafts.consume(draft)
+  })
   ipcMain.handle('mail-confirm', async (event, approval: MailApproval) => {
     if (!main || event.sender !== main.webContents || event.senderFrame !== main.webContents.mainFrame) throw new Error('Use the main app window.')
     await executor.execute(approval)

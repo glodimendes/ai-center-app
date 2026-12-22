@@ -177,6 +177,7 @@ export interface Api {
   /** Adds one of the follow-up tasks a result suggests. */
   feedAddSuggested(path: string, task: string, section: string[]): Promise<void>
   /** Starts an agent run of a role (the mail triage on the test mailbox); returns the run id. */
+  askAssistant(conversation: string): Promise<string>
   runAgent(roleId: string): Promise<string>
   cancelAgent(runId: string): Promise<void>
   /** Opens Terminal to sign in to Claude in the agents' own folder. */
@@ -285,7 +286,7 @@ export type ApiMethod = keyof Api
 
 /** The renderer may call these and nothing else on the controller. Typed so it can't drift from Api. */
 export const API_METHODS: Record<ApiMethod, true> = {
-  getState: true, convertTimes: true, feedAccept: true, feedDismiss: true, feedResult: true, feedAddSuggested: true, runAgent: true, cancelAgent: true, signInAgents: true, connectGmail: true, disconnectGmail: true, saveAssistantWrapUp: true, addRating: true, connectInfo: true, cleanupPreview: true, cleanupRun: true, cleanupUndo: true, installSkill: true, checkSetup: true, applySetup: true, track: true, patchTask: true, addTask: true, deleteTask: true, indentTask: true, addSubtask: true, reorderTask: true,
+  getState: true, convertTimes: true, feedAccept: true, feedDismiss: true, feedResult: true, feedAddSuggested: true, runAgent: true, askAssistant: true, cancelAgent: true, signInAgents: true, connectGmail: true, disconnectGmail: true, saveAssistantWrapUp: true, addRating: true, connectInfo: true, cleanupPreview: true, cleanupRun: true, cleanupUndo: true, installSkill: true, checkSetup: true, applySetup: true, track: true, patchTask: true, addTask: true, deleteTask: true, indentTask: true, addSubtask: true, reorderTask: true,
   completeTask: true, skipOccurrence: true, addInbox: true, inboxToTask: true, removeInbox: true, replan: true, planOption: true,
   applyPlanOption: true, pin: true, unpin: true, logBlock: true, unlog: true, timerStart: true, timerStop: true, timerCancel: true, recordTime: true, planWrapUp: true, applyWrapUp: true, openHomeLayout: true, getBrief: true,   setCalendarVisible: true, setCalendarBusy: true, setEventAvailability: true, createEvent: true, acceptBlocks: true, editEvent: true, deleteEvent: true,
   addTaskToBlock: true, removeTaskFromBlock: true, removeBlock: true, postponeBlock: true, restoreBlock: true, releaseHold: true,

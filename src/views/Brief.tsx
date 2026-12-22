@@ -28,7 +28,7 @@ import { useNow } from '@/components/Timer'
 const panel = 'rounded-xl border border-line bg-panel px-4 py-3 shadow-sm text-[13px]'
 const groupTitle = 'text-xs font-semibold text-muted uppercase tracking-wide'
 
-export function Brief({ onReviewCount }: { onReviewCount: (count: number) => void }) {
+export function Brief({ onReviewCount, onOpenChat }: { onReviewCount: (count: number) => void; onOpenChat: () => void }) {
   const s = useStore((st) => st.state)!
   const { openCalendar, selectBlock, openDoc, go } = useStore()
   const openSettings = useOpenSettings()
@@ -237,7 +237,7 @@ export function Brief({ onReviewCount }: { onReviewCount: (count: number) => voi
         </div>
       </div>
       <div className="border-t border-line bg-panel px-4 py-2">
-        <button disabled className="mx-auto block w-full max-w-[728px] rounded-md bg-sunken px-3 py-2 text-left text-sm text-muted">Ask assistant</button>
+        <button aria-haspopup="dialog" onClick={onOpenChat} className="mx-auto block w-full max-w-[728px] rounded-md bg-sunken px-3 py-2 text-left text-sm text-muted">Ask assistant</button>
       </div>
     </div>
   )

@@ -1,5 +1,7 @@
-import { Fragment, useEffect, useState } from 'react'
-import { AlertTriangle, Bell, BookOpen, House, PanelLeftClose, PanelLeftOpen, FileText, Inbox, ListChecks, Settings as Cog, TrendingUp, Wand2, type LucideProps } from 'lucide-react'
+import type { CalendarBundle } from '@shared/calendar-bundles'
+import { Fragment, useEffect, useRef, useState } from 'react'
+import { AlertTriangle, Bell, BookOpen, House, MessageSquare, PanelLeftClose, PanelLeftOpen, FileText, Inbox, ListChecks, Settings as Cog, TrendingUp, Wand2, type LucideProps } from 'lucide-react'
+import { isChatShortcut } from '@/lib/assistantChat'
 import { api } from '@/lib/api'
 import { bootstrap, useStore, type View } from '@/store/app'
 import { cx } from '@/lib/util'
@@ -8,6 +10,7 @@ import { Toasts } from '@/components/Toasts'
 import { CommandPalette } from '@/components/CommandPalette'
 import { ContextUpdate } from '@/components/ContextUpdate'
 import { Calendar } from '@/views/Calendar'
+import { AssistantChat } from '@/components/AssistantChat'
 import { Brief } from '@/views/Brief'
 import { Tasks } from '@/views/Tasks'
 import { InboxView } from '@/views/Inbox'
@@ -84,6 +87,27 @@ function useSidebar(): [boolean, () => void] {
 export function App() {
   const { state, view, go } = useStore()
   const openSettings = useOpenSettings()
+  const [chatBundles, setChatBundles] = useState<CalendarBundle[]>([])
+  const [chatOpen, setChatOpen] = useState(false)
+  const chatOpener = useRef<HTMLElement | null>(null)
+  const openChat = () => {
+    chatOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    setChatOpen(true)
+  }
+  const closeChat = () => {
+    setChatOpen(false)
+    requestAnimationFrame(() => chatOpener.current?.focus())
+  }
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!isChatShortcut(event)) return
+      event.preventDefault()
+      if (chatOpen) closeChat()
+      else openChat()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [chatOpen])
   const [reviewCount, setReviewCount] = useState(0)
   const setupIncomplete = state && !state.settings.checklistDismissed && checklistSteps(state, openSettings, go).some((step) => !step.done)
   const [palette, setPalette] = useState(false)
@@ -216,6 +240,11 @@ export function App() {
         </div>
         <div className="flex-1" />
         <div className="px-2 pb-3">
+          <button onClick={openChat} aria-haspopup="dialog" title="Ask assistant · ⌘J"
+            className={cx('w-full flex items-center gap-2.5 h-[30px] rounded-md text-muted hover:bg-hover hover:text-ink', rail ? 'justify-center' : 'px-2.5')}>
+            <MessageSquare size={15} />
+            {!rail && <><span className="flex-1 text-left">Ask assistant</span><span className="text-[10px] text-faint">⌘J</span></>}
+          </button>
           <button
             onClick={() => go('settings')}
             title={rail ? 'Settings · ⌘,' : undefined}
@@ -248,8 +277,8 @@ export function App() {
             </button>
           </div>
         )}
-        <div hidden={view !== 'brief'} className={cx(view === 'brief' && 'flex flex-1 min-h-0 flex-col')}><Brief onReviewCount={setReviewCount} /></div>
-        {view === 'calendar' && <Calendar />}
+        <div hidden={view !== 'brief'} className={cx(view === 'brief' && 'flex flex-1 min-h-0 flex-col')}><Brief onReviewCount={setReviewCount} onOpenChat={openChat} /></div>
+        {view === 'calendar' && <Calendar chatBundles={chatOpen ? chatBundles : undefined} />}
         {view === 'tasks' && <Tasks />}
         {view === 'alerts' && <Alerts />}
         {view === 'inbox' && <InboxView />}
@@ -257,6 +286,7 @@ export function App() {
         {view === 'review' && <Review />}
         {view === 'settings' && <Settings />}
       </main>
+      <AssistantChat key={state.vault.vaultPath} open={chatOpen} close={closeChat} view={view} onBundles={setChatBundles} />
       {palette && <CommandPalette onClose={() => setPalette(false)} onUpdateContext={() => (setContextDraft(''), setContextOpen(true))} />}
       {contextOpen && <ContextUpdate initialText={contextDraft} onClose={() => (setContextOpen(false), setContextDraft(''))} />}
       {state.settings.setupDone === false && <Setup />}

@@ -13,7 +13,7 @@ import { FeedService } from '../electron/main/mcp/service'
 import { VaultService } from '../electron/main/vault/service'
 import { createStarterVault } from '../electron/main/vault/starter'
 import { briefFile } from '../shared/paths'
-import { RED_TEAM_ROLE, RED_TEAM_ROLE_ID, ROLES, assistantRole, getRole, mcpToolName } from '../shared/roles'
+import { CHAT_ROLE, RED_TEAM_ROLE, RED_TEAM_ROLE_ID, ROLES, assistantRole, getRole, mcpToolName } from '../shared/roles'
 
 const role = getRole('mail-triage')!
 const now = new Date('2026-12-17T20:00:00Z')
@@ -460,6 +460,42 @@ describe('round 2: the security core', () => {
     expect(JSON.stringify(run)).not.toContain('private-token')
     if (slot === 'morning') expect(readFileSync(join(root, briefFile('2026-12-17')), 'utf8')).toContain('Plan the day.')
     else expect(run.wrapUp).toEqual({ text: 'Recorded work', scope: 'vault' })
+  })
+
+  it('keeps chat read and propose only and stores a repeated task proposal once', async () => {
+    const root = join(tmp(), 'vault')
+    createStarterVault(root)
+    const vault = new VaultService(root, () => false, () => {})
+    cleanup.push(() => void vault.close())
+    const dataDir = tmp()
+    const feed = new FeedService({ dataDir, vault: () => vault, state: async () => { throw new Error('unused') }, idle: async () => {}, changed: () => {} })
+    const h: AgentHub = hubWith({
+      dataDir, feed: feed.call, mailSource: () => null,
+      claudeBinary: async () => 'stub',
+      launch: (spec) => {
+        expect(spec.prompt).toContain('Prior question')
+        expect(spec.role.tools).toEqual(CHAT_ROLE.tools.filter((tool) => !tool.startsWith('mail_') && tool !== 'propose_mail_draft'))
+        const cfg = JSON.parse(readFileSync(spec.args[spec.args.indexOf('--mcp-config') + 1], 'utf8'))
+        const token = cfg.mcpServers['ai-center'].args.find((arg: string) => arg.startsWith('AI_CENTER_SESSION=')).split('=')[1]
+        spec.onArmed({ ok: true, tools: spec.role.tools.map(mcpToolName), plugins: [] })
+        const done = (async () => {
+          for (const tool of ['complete_task', 'delegate_task', 'log_work', 'send_email', 'post_result', 'write_brief']) {
+            await expect(h.dispatch(tool, {}, now, token)).rejects.toThrow('Not allowed')
+          }
+          const task = { source: 'spoof', text: 'A task to review' }
+          await h.dispatch('propose_task', task, now, token)
+          await h.dispatch('propose_task', task, now, token)
+          return { code: 0, text: 'First paragraph.\n\nSecond paragraph.', isError: false, limits: [], attempts: [] }
+        })()
+        return { done, cancel: () => {} }
+      }
+    })
+    const run = await finish(h, h.start('chat', undefined, 'Prior question'))
+    expect(run.summary).toBe('First paragraph.\n\nSecond paragraph.')
+    expect(run.calls.filter((call) => !call.allowed)).toHaveLength(6)
+    const pending = JSON.parse(readFileSync(join(dataDir, 'proposals.json'), 'utf8'))
+    expect(pending).toMatchObject([{ source: 'Chat', text: 'A task to review' }])
+    expect(new AgentHub({ dataDir, binary: '', script: '', feed: feed.call, mailSource: () => null, changed: () => {} }).recent()).toEqual([])
   })
 
   it("runs only in the app-owned folder, without any other login in the environment", async () => {

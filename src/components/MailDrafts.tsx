@@ -1,3 +1,4 @@
+import { reportChatDecision } from '@/lib/assistantChat'
 import { useEffect, useState } from 'react'
 import type { MailAction, MailApproval, MailDraft, MailText } from '@shared/mail-drafts'
 import { reviewTime } from './HomeRow'
@@ -7,23 +8,29 @@ declare global {
   interface Window {
     mailDrafts: {
       list(): Promise<MailDraft[]>
+      discard(id: string): Promise<void>
       review(request: { id: string; action: MailAction; text: MailText }): Promise<MailApproval>
       confirm(approval: MailApproval): Promise<void>
     }
   }
 }
 
-export function MailDrafts({ refresh, account, onCount }: { refresh: unknown; account?: string; onCount: (count: number) => void }) {
+export function MailDrafts({ refresh, account, onCount, chatOnly }: { refresh: unknown; account?: string; onCount?: (count: number) => void; chatOnly?: boolean }) {
   const [drafts, setDrafts] = useState<MailDraft[]>([])
   const [editing, setEditing] = useState<MailDraft>()
   const [approval, setApproval] = useState<MailApproval>()
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const reload = () => window.mailDrafts.list().then(setDrafts).catch((error: Error) => setNotice(error.message))
+  useEffect(() => {
+    const refreshProposals = () => { void reload() }
+    window.addEventListener('review-proposals-changed', refreshProposals)
+    return () => window.removeEventListener('review-proposals-changed', refreshProposals)
+  }, [])
   useEffect(() => { void reload() }, [refresh, account])
 
   const count = drafts.length
-  useEffect(() => { onCount(count) }, [count, onCount])
+  useEffect(() => { onCount?.(count) }, [count, onCount])
 
   async function review(action: MailAction) {
     if (!editing || busy) return
@@ -43,25 +50,44 @@ export function MailDrafts({ refresh, account, onCount }: { refresh: unknown; ac
     setBusy(true)
     try {
       await window.mailDrafts.confirm(shown)
-      setNotice(shown.action === 'send' ? 'Email sent.' : 'Draft saved to Gmail.')
+      const outcome = shown.action === 'send' ? 'Email sent.' : 'Draft saved to Gmail.'
+      setNotice(outcome)
+      reportChatDecision(editing?.source, shown.subject, outcome)
     } catch (error) {
       setNotice((error as Error).message)
     } finally {
       setApproval(undefined)
       setEditing(undefined)
       setBusy(false)
-      await reload()
+      window.dispatchEvent(new Event('review-proposals-changed'))
+    }
+  }
+
+  async function discard() {
+    if (!editing || busy) return
+    setBusy(true)
+    try {
+      await window.mailDrafts.discard(editing.id)
+      setEditing(undefined)
+      setNotice('Draft discarded.')
+      reportChatDecision(editing.source, editing.subject, 'Draft discarded.')
+      window.dispatchEvent(new Event('review-proposals-changed'))
+    } catch (error) {
+      setNotice((error as Error).message)
+    } finally {
+      setBusy(false)
     }
   }
 
   return <>
-    {drafts.map((draft) => (
+    {drafts.filter((item) => !chatOnly || item.source === 'Chat').map((draft) => (
       <div key={draft.id} className="flex items-center gap-3 border-t border-line py-2.5">
         <span className="w-16 shrink-0 text-xs text-muted">Reply</span>
         <span className="flex-1 min-w-0 break-words">
           <span className="block font-medium">{draft.subject}</span>
-          <span className="block text-xs text-muted">Mail triage{draft.createdAt && ` · ${reviewTime(draft.createdAt)}`}</span>
+          <span className="block text-xs text-muted">{draft.source ?? 'Mail triage'}{draft.createdAt && ` · ${reviewTime(draft.createdAt)}`}</span>
         </span>
+        {chatOnly && <span className="text-xs text-muted">Nothing happens until you click</span>}
         <Button onClick={() => { setEditing(draft); setNotice('') }}>Review reply</Button>
       </div>
     ))}
@@ -86,6 +112,7 @@ export function MailDrafts({ refresh, account, onCount }: { refresh: unknown; ac
           </> : <>
             <Button disabled={busy} onClick={() => void review('send')}>Review send</Button>
             <Button disabled={busy} onClick={() => void review('save')}>Review Gmail draft</Button>
+            <Button disabled={busy} onClick={() => void discard()}>Discard</Button>
           </>}
         </div>
       </div>

@@ -1,3 +1,4 @@
+import { reportChatDecision } from '@/lib/assistantChat'
 import { useEffect, useState } from 'react'
 import type { BundleResult, CalendarBundle } from '@shared/calendar-bundles'
 import { HomeRow, reviewTime } from './HomeRow'
@@ -17,14 +18,23 @@ declare global {
 const when = (iso: string) => /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso
   : new Date(iso).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
-export function CalendarBundles({ refresh, onCount }: { refresh: unknown; onCount: (count: number) => void }) {
+export function CalendarBundles({ refresh, onCount, chatOnly, onPending }: { refresh: unknown; onCount?: (count: number) => void; chatOnly?: boolean; onPending?: (bundles: CalendarBundle[]) => void }) {
   const [pending, setPending] = useState<CalendarBundle[]>([])
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const reload = () => window.calendarBundles.list().then(setPending).catch((error: Error) => setNotice(error.message))
+  useEffect(() => {
+    const refreshProposals = () => { void reload() }
+    window.addEventListener('review-proposals-changed', refreshProposals)
+    return () => window.removeEventListener('review-proposals-changed', refreshProposals)
+  }, [])
   useEffect(() => { void reload() }, [refresh])
 
-  useEffect(() => { onCount(pending.length) }, [pending, onCount])
+  useEffect(() => { onCount?.(pending.length) }, [pending, onCount])
+
+  useEffect(() => {
+    onPending?.(pending.filter((bundle) => bundle.source === 'Chat'))
+  }, [pending, onPending])
 
   const decide = async (bundle: CalendarBundle, accept: boolean) => {
     setBusy(true)
@@ -34,15 +44,18 @@ export function CalendarBundles({ refresh, onCount }: { refresh: unknown; onCoun
         const confirmed = bundle.changes.slice(0, result.applied).map(({ change, calendar, before }, index) =>
           `${index + 1}. ${change.action} ${change.action === 'create' ? change.title : before?.title} · ${calendar}`
         )
-        setNotice([`${result.applied} of ${bundle.changes.length} changes confirmed.`, ...confirmed, result.error].filter(Boolean).join('\n'))
+        const outcome = [`${result.applied} of ${bundle.changes.length} changes confirmed.`, ...confirmed, result.error].filter(Boolean).join('\n')
+        setNotice(outcome)
+        reportChatDecision(bundle.source, 'Calendar bundle', outcome)
       } else {
         await window.calendarBundles.reject(bundle.id)
         setNotice('Calendar bundle rejected.')
+        reportChatDecision(bundle.source, 'Calendar bundle', 'Rejected.')
       }
     } catch (error) {
       setNotice((error as Error).message)
     } finally {
-      await reload()
+      window.dispatchEvent(new Event('review-proposals-changed'))
       setBusy(false)
     }
   }
@@ -50,9 +63,10 @@ export function CalendarBundles({ refresh, onCount }: { refresh: unknown; onCoun
   if (!pending.length && !notice) return null
   return (
     <>
-      {pending.map((bundle) => (
+      {pending.filter((item) => !chatOnly || item.source === 'Chat').map((bundle) => (
         <HomeRow key={bundle.id} kind="Calendar" title={bundle.changes.map(({ change, before }) => change.action === 'create' ? change.title : before?.title).filter(Boolean).join(' · ')}
-          meta={['Assistant', `${bundle.changes.length} ${bundle.changes.length === 1 ? 'change' : 'changes'}`, bundle.createdAt && reviewTime(bundle.createdAt)].filter(Boolean).join(' · ')} action="Review changes">
+          meta={[bundle.source ?? 'Assistant', `${bundle.changes.length} ${bundle.changes.length === 1 ? 'change' : 'changes'}`, bundle.createdAt && reviewTime(bundle.createdAt)].filter(Boolean).join(' · ')} action="Review changes">
+          {chatOnly && <p className="text-muted">Nothing happens until you click</p>}
           <ol className="list-decimal pl-5 space-y-2">
             {bundle.changes.map(({ change, calendar, before }, index) => (
               <li key={index}>

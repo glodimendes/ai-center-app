@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { defaultSection, type Proposal, type ResultItem } from '@shared/feed'
+import { reportChatDecision } from '@/lib/assistantChat'
 import { api } from '@/lib/api'
 import { Markdown, inline } from '@/lib/markdown'
 import { act, useStore } from '@/store/app'
@@ -21,15 +22,16 @@ export function ProposedTask({ proposal, result }: { proposal: Proposal; result?
           <ResultActions result={result} />
         </>
       ) : proposal.link && <p className="break-all text-muted">{proposal.link}</p>}
+      {proposal.source === 'Chat' && <p className="text-muted">Nothing happens until you click</p>}
       {proposal.note && <Markdown text={proposal.note} onOpenDoc={openDoc} />}
       <form className="flex flex-wrap items-center gap-2" onSubmit={(event) => {
         event.preventDefault()
-        if (section && text.trim()) void act(api.feedAccept(proposal.id, text, section), `Added to ${section.join(' › ')}`)
+        if (section && text.trim()) void act(api.feedAccept(proposal.id, text, section).then(() => reportChatDecision(proposal.source, text, 'Added to Tasks by your click.')), `Added to ${section.join(' › ')}`)
       }}>
         <input aria-label="Task text" className="flex-1 min-w-40 rounded border border-line bg-panel px-2 py-1" value={text} onChange={(e) => setText(e.target.value)} />
         <SectionSelect sections={sections} value={section} onChange={setHeading} />
         <button className="rounded-md bg-accent-btn px-2.5 py-1 text-white disabled:opacity-40" disabled={!section || !text.trim()}>Accept</button>
-        <Button data-review-dismiss kind="ghost" onClick={(event) => { event.preventDefault(); void act(api.feedDismiss(proposal.id)) }}>Dismiss</Button>
+        <button type="button" data-review-dismiss className="rounded-md px-2.5 py-1 text-muted hover:bg-hover" onClick={() => void act(api.feedDismiss(proposal.id).then(() => reportChatDecision(proposal.source, proposal.text, 'Dismissed.')))}>Dismiss</button>
       </form>
     </HomeRow>
   )

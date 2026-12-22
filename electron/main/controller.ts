@@ -82,6 +82,7 @@ export class Controller implements Api {
     changed: () => this.push()
   })
   private usesGmail(roleId: string) {
+    if (!app.isPackaged && roleId === 'chat') return false
     return roleId !== RED_TEAM_ROLE_ID && (app.isPackaged || this.settings.mailSource === 'gmail')
   }
 
@@ -99,7 +100,7 @@ export class Controller implements Api {
     script: join(app.getAppPath(), 'out/main/mcp-server.js'),
     feed: this.feed.call,
     notifyTriage: (category, path, now) => this.notifications.check(category, now, path),
-    proposeCalendarBundle: (changes) => this.calendarExecutor.propose(changes),
+    proposeCalendarBundle: (changes, source) => this.calendarExecutor.propose(changes, source),
     calendarTargets: () => {
       if (!this.calendarBundleScope()) throw new Error('Connect Google and select Google Calendar first.')
       return {
@@ -114,6 +115,7 @@ export class Controller implements Api {
     },
     proposeMailDraft: (draft) => this.mailDrafts.propose(draft),
     assistantScope: () => this.assistantScope(),
+    chatContext: (date) => this.feed.today(date, false, true),
     assistantContext: (now) => this.feed.today(isoDate(now), true),
     mailSource: (roleId) => {
       const dir = join(app.getPath('userData'), 'mail-fixtures')
@@ -798,6 +800,10 @@ export class Controller implements Api {
     if (app.isPackaged || existsSync(dir) || !existsSync(from)) return
     mkdirSync(dir, { recursive: true })
     for (const f of readdirSync(from)) if (f.endsWith('.json')) copyFileSync(join(from, f), join(dir, f))
+  }
+  async askAssistant(conversation: string) {
+    if (typeof conversation !== 'string' || !conversation.trim() || conversation.length > 24_000) throw new Error('The conversation is too long or empty.')
+    return this.agents.start('chat', undefined, conversation)
   }
   async runAgent(roleId: string) {
     return this.agents.start(roleId)

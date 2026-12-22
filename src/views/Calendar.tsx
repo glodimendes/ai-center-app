@@ -22,7 +22,7 @@ import { Shutdown } from '@/components/Shutdown'
 import { NewSlot, type SlotDraft } from '@/components/NewSlot'
 import { Button, Header, MoreMenu, useEscape } from '@/components/ui'
 
-export function Calendar() {
+export function Calendar({ chatBundles }: { chatBundles?: import('@shared/calendar-bundles').CalendarBundle[] }) {
   const { state, day, setDay, calMode, setCalMode, openCalendar, selectedBlockId, selectBlock, go, planOpen, setPlanOpen } = useStore()
   const s = state!
   const [draft, setDraft] = useState<SlotDraft | null>(null)
@@ -42,8 +42,17 @@ export function Calendar() {
   const days = useMemo(() => rangeDays(calMode, day), [calMode, day])
   const { items, allDay } = useMemo(() => {
     const base = gridItems(s, days)
-    return { ...base, items: [...base.items, ...ghostItems(s, proposed)] }
-  }, [s, days, proposed])
+    const chatItems = (chatBundles ?? []).flatMap((bundle) => bundle.changes.flatMap(({ change, before }, index) => {
+      if (change.action === 'delete' || change.start.length === 10 || !days.includes(change.start.slice(0, 10))) return []
+      return [{
+        id: `ghost:chat:${bundle.id}:${index}`,
+        title: change.action === 'create' ? change.title : before?.title ?? 'Proposed move',
+        start: change.start, end: change.end,
+        color: 'var(--color-accent)', look: 'dashed' as const
+      }]
+    }))
+    return { ...base, items: [...base.items, ...ghostItems(s, proposed), ...chatItems] }
+  }, [s, days, proposed, chatBundles])
   const flags = useMemo(() => dueFlags(s.vault.tasks, days), [s.vault.tasks, days])
   const today = isoDate(new Date())
   const date = parseDate(day)

@@ -54,7 +54,7 @@ export class CalendarExecutor {
     return cal
   }
 
-  async propose(input: unknown) {
+  async propose(input: unknown, source?: 'Chat') {
     const scope = this.scope()
     if (!scope) throw new Error('Connect Google and select Google Calendar first.')
     const changes = parseChanges(input)
@@ -69,7 +69,7 @@ export class CalendarExecutor {
     }
     if (scope !== this.scope()) throw new Error('The calendar connection changed.')
     const id = randomUUID()
-    this.pending.set(id, { scope, bundle: { id, createdAt: new Date().toISOString(), changes: reviewed } })
+    this.pending.set(id, { scope, bundle: { id, ...(source ? { source } : {}), createdAt: new Date().toISOString(), changes: reviewed } })
     return { id }
   }
 

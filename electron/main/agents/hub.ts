@@ -4,8 +4,9 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, linkSync, mkdirSync, renameSync, unlinkSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { localISO } from '@shared/time'
 import type { AgentRun } from '@shared/agents'
-import { RED_TEAM_ROLE, RED_TEAM_ROLE_ID, assistantRole, getRole, type Role } from '@shared/roles'
+import { CHAT_ROLE, RED_TEAM_ROLE, RED_TEAM_ROLE_ID, assistantRole, getRole, type Role } from '@shared/roles'
 import { CONTEXT_MODELS } from '../ai/engines/models'
 import { resolveBinary } from '../ai/engines/process'
 import type { Handle } from '../mcp/bridge'
@@ -21,11 +22,11 @@ const KEEP = 8
 const GMAIL_PREFETCH_NOTE = 'Gmail could not be reached or signed in. Try again later, or reconnect Gmail in Settings → Mail.'
 
 function withoutMail(role: Role): Role {
-  return { ...role, mail: false, tools: role.tools.filter((tool) => !['mail_list', 'mail_get', 'propose_mail_draft', 'post_result', 'propose_task'].includes(tool)) }
+  return { ...role, mail: false, tools: role.tools.filter((tool) => !['mail_list', 'mail_get', 'propose_mail_draft', 'post_result'].includes(tool) && (role.id === 'chat' || tool !== 'propose_task')) }
 }
 
 export interface HubDeps {
-  proposeCalendarBundle?: (changes: unknown) => Promise<{ id: string }>
+  proposeCalendarBundle?: (changes: unknown, source?: 'Chat') => Promise<{ id: string }>
   calendarTargets?: () => unknown
   proposeMailDraft?: (draft: import('@shared/mail-drafts').MailDraft) => void
   dataDir: string
@@ -41,6 +42,7 @@ export interface HubDeps {
   /** What is missing before a run on this source may start (connection, the training checkbox), or null. */
   mailGate?: (roleId: string) => string | null
   assistantScope?: () => string
+  chatContext?: (date: string) => Promise<unknown>
   assistantContext?: (now: Date) => Promise<unknown>
   changed: () => void
   /** Overridable for tests. */
@@ -166,6 +168,7 @@ export class AgentHub {
   }
 
   private save(run: AgentRun) {
+    if (run.role === CHAT_ROLE.id) return
     mkdirSync(this.dir, { recursive: true, mode: 0o700 })
     writeFileSync(join(this.dir, `${run.id}.json`), JSON.stringify(run, null, 1), { mode: 0o600 })
   }
@@ -187,9 +190,9 @@ export class AgentHub {
     const s = auth.session
     const scope = this.assistantScopes.get(s.runId)
     if (scope && scope !== this.deps.assistantScope?.()) throw new Error('The vault changed during the run.')
-    if (s.roleId === 'assistant' && tool === 'calendar_targets') return this.deps.calendarTargets?.()
-    if (s.roleId === 'assistant' && tool === 'propose_calendar_bundle') {
-      const result = await this.deps.proposeCalendarBundle?.((args as { changes?: unknown } | null)?.changes)
+    if (['assistant', 'chat'].includes(s.roleId) && tool === 'calendar_targets') return this.deps.calendarTargets?.()
+    if (['assistant', 'chat'].includes(s.roleId) && tool === 'propose_calendar_bundle') {
+      const result = await this.deps.proposeCalendarBundle?.((args as { changes?: unknown } | null)?.changes, s.roleId === 'chat' ? 'Chat' : undefined)
       this.deps.changed()
       return result
     }
@@ -202,17 +205,24 @@ export class AgentHub {
       const mail = mailbox.get(id)
       const to = (mail.from.match(/<([^<>]+)>$/)?.[1] ?? mail.from).trim()
       const subject = /^re:/i.test(mail.subject) ? mail.subject : `Re: ${mail.subject}`
-      this.deps.proposeMailDraft({ id, account: mailbox.account, to, subject, body: stripUrls(body) })
+      this.deps.proposeMailDraft({ id, account: mailbox.account, to, subject, body: stripUrls(body), source: s.roleId === 'chat' ? 'Chat' : undefined })
       this.deps.changed()
       return { proposed: true }
     }
     if (tool === 'mail_get') {
       const id = String((args as { id?: unknown } | null)?.id ?? '')
       const call = s.calls.at(-1)
+      const mailbox = this.mail.get(s.runId)!
+      const mail = mailbox.get(id)
       if (call) call.detail = id.slice(0, 60)
-      return this.mail.get(s.runId)!.get(id)
+      return mail
     }
     if (s.roleId === 'assistant' && tool === 'get_today') return this.deps.assistantContext?.(now)
+    if (s.roleId === 'chat' && tool === 'get_today' && this.deps.chatContext) {
+      const date = (args as { date?: unknown } | null)?.date
+      if (typeof date === 'string') return this.deps.chatContext(date)
+      return this.deps.chatContext(localISO(now).slice(0, 10))
+    }
     const clean = stripArgs(args)
     if (scope && tool === 'write_brief') {
       if (typeof clean.markdown === 'string') clean.markdown = stripUrls(clean.markdown)
@@ -220,7 +230,7 @@ export class AgentHub {
     }
     const result = await this.deps.feed(tool, {
       ...clean,
-      source: `ai-center/${scope && tool !== 'write_brief' ? 'mail-triage' : s.roleId}`,
+      source: s.roleId === 'chat' ? 'Chat' : `ai-center/${scope && tool !== 'write_brief' ? 'mail-triage' : s.roleId}`,
       ...(tool === 'post_result' ? { kind: 'email' } : {})
     }, now)
     const category = clean.notification_category
@@ -233,8 +243,8 @@ export class AgentHub {
   }
 
   /** Starts a run in the background; the id returns at once and the state changes arrive through `changed`. */
-  start(roleId: string, assistant?: { slot: AssistantSlot; scope: string }): string {
-    let role = assistant ? assistantRole(assistant.slot) : roleId === RED_TEAM_ROLE_ID && this.deps.redTeam ? RED_TEAM_ROLE : getRole(roleId)
+  start(roleId: string, assistant?: { slot: AssistantSlot; scope: string }, chat?: string): string {
+    let role = roleId === CHAT_ROLE.id && chat ? { ...CHAT_ROLE, prompt: CHAT_ROLE.prompt + '\n\n' + chat } : assistant ? assistantRole(assistant.slot) : roleId === RED_TEAM_ROLE_ID && this.deps.redTeam ? RED_TEAM_ROLE : getRole(roleId)
     if (!role) throw new Error('Unknown role.')
     if (this.active) throw new Error('A run is already going. Cancel it or wait.')
     if (!(this.deps.signedIn ?? (() => isSignedIn(this.claudeDir)))()) throw new Error('Sign in first: the agents use their own Claude login (Sign in to Claude for agents).')
@@ -245,7 +255,7 @@ export class AgentHub {
     try {
       source = role.mail && !gate ? this.deps.mailSource(role.id) : null
     } catch (err) {
-      if (!assistant) {
+      if (!assistant && role.id !== CHAT_ROLE.id) {
         this.dropLock(role.id)
         throw err
       }
@@ -253,22 +263,27 @@ export class AgentHub {
     }
     if (role.mail && !source) {
       mailNote ??= 'No mailbox connected.'
-      if (!assistant) {
+      if (!assistant && role.id !== CHAT_ROLE.id) {
         this.dropLock(role.id)
         throw new Error(mailNote)
       }
       role = withoutMail(role)
     }
-    if (source instanceof Promise && this.deps.proposeMailDraft) role = { ...role, tools: [...role.tools, 'propose_mail_draft'] }
+    if (role.id === CHAT_ROLE.id && (!(source instanceof Promise) || !this.deps.proposeMailDraft)) {
+      role = { ...role, tools: role.tools.filter((tool) => tool !== 'propose_mail_draft') }
+    }
+    if (role.id !== CHAT_ROLE.id && source instanceof Promise && this.deps.proposeMailDraft) role = { ...role, tools: [...role.tools, 'propose_mail_draft'] }
     if (assistant && this.deps.proposeCalendarBundle && this.deps.calendarTargets) {
       role = { ...role, tools: [...role.tools, 'calendar_targets', 'propose_calendar_bundle'] }
     }
     const session = this.sessions.create(role, RUN_TIMEOUT_MS + 60_000)
+    if (role.id === CHAT_ROLE.id && this.deps.assistantScope) this.assistantScopes.set(session.runId, this.deps.assistantScope())
     if (assistant) this.assistantScopes.set(session.runId, assistant.scope)
     if (source && !(source instanceof Promise)) this.mail.set(session.runId, new SessionMail(source))
     const run: AgentRun = { id: session.runId, role: role.id, label: role.label, status: 'starting', startedAt: new Date().toISOString(), calls: session.calls, note: mailNote, gmail: (source instanceof Promise || !!gate || mailNote === GMAIL_PREFETCH_NOTE) || undefined }
     this.runs = [run, ...this.runs].slice(0, KEEP)
-    this.active = { runId: run.id, cancel: () => {} }
+    let cancelled = false
+    this.active = { runId: run.id, cancel: () => { cancelled = true; this.sessions.close(session.token) } }
     // The record is best effort: a folder that can't be written must not leave a run half started.
     try {
       this.save(run)
@@ -276,7 +291,7 @@ export class AgentHub {
       console.error('[agents] saving the run record:', (err as Error).message)
     }
     this.deps.changed()
-    void this.execute(run, session, role, source instanceof Promise ? source : undefined, assistant)
+    void this.execute(run, session, role, source instanceof Promise ? source : undefined, assistant, () => cancelled)
     return run.id
   }
 
@@ -298,7 +313,7 @@ export class AgentHub {
     this.active?.cancel()
   }
 
-  private async execute(run: AgentRun, session: Session, role: Role, pending?: Promise<MailSource>, assistant?: { slot: AssistantSlot; scope: string }) {
+  private async execute(run: AgentRun, session: Session, role: Role, pending: Promise<MailSource> | undefined, assistant: { slot: AssistantSlot; scope: string } | undefined, cancelled: () => boolean) {
     let tmp: string | undefined
     try {
       // A snapshot is fetched before the CLI starts, so a failure here releases nothing.
@@ -307,7 +322,7 @@ export class AgentHub {
           this.mail.set(session.runId, new SessionMail(await pending))
         } catch {
           // Provider errors can contain credentials. Only show app-authored text.
-          if (!assistant) throw new Error(GMAIL_PREFETCH_NOTE)
+          if (!assistant && role.id !== CHAT_ROLE.id) throw new Error(GMAIL_PREFETCH_NOTE)
           run.note = GMAIL_PREFETCH_NOTE
           role = withoutMail(role)
           session.tools = [...role.tools]
@@ -326,6 +341,7 @@ export class AgentHub {
       const model = CONTEXT_MODELS.claude
       const args = buildClaudeArgs({ role, model: model.model, effort: model.effort, mcpConfigPath: config, permissionMode: 'dontAsk' })
       const binary = await (this.deps.claudeBinary ?? (() => resolveBinary('claude')))()
+      if (cancelled()) throw new Error('Cancelled.')
       const cwd = join(tmp, 'work')
       mkdirSync(cwd)
       const handle = (this.deps.launch ?? launchClaude)({
@@ -344,12 +360,12 @@ export class AgentHub {
           this.deps.changed()
         }
       })
-      this.active = { runId: run.id, cancel: handle.cancel }
+      this.active = { runId: run.id, cancel: () => { this.sessions.close(session.token); handle.cancel() } }
       const end = await handle.done
       run.status = end.isError ? 'failed' : 'done'
       // What the model or the CLI wrote is shown in the panel: no live links there either.
       if (end.isError) run.reason = stripUrls(end.text.slice(0, 300))
-      run.summary = stripUrls(end.text.split('\n').filter(Boolean).at(-1)?.slice(0, 300) ?? '') || undefined
+      run.summary = role.id === CHAT_ROLE.id ? stripUrls(end.text.slice(0, 16_000)) : stripUrls(end.text.split('\n').filter(Boolean).at(-1)?.slice(0, 300) ?? '') || undefined
       if (!end.isError && assistant?.slot === 'evening') {
         const text = stripUrls(end.text.slice(0, 4000)).trim()
         if (text) run.wrapUp = { text, scope: assistant.scope }
