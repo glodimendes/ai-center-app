@@ -1,3 +1,4 @@
+import { areaHues, areaVars } from '@/lib/areaColor'
 import type { CategoryPref, Preferences } from '@shared/types'
 import { directCategory, resolveCategory } from '@shared/categories'
 import { useStore } from '@/store/app'
@@ -9,6 +10,7 @@ import { cx } from '@/lib/util'
  */
 export function HeadingMap({ prefs, setPrefs }: { prefs: Preferences; setPrefs: (p: Preferences) => void }) {
   const sections = useStore((s) => s.state!.vault.sections)
+  const hues = areaHues(prefs.categories)
   const areas = prefs.categories.filter((c) => c.key !== 'other')
   const names = [...new Set(sections.map((s) => s.path[s.path.length - 1]))]
 
@@ -45,10 +47,10 @@ export function HeadingMap({ prefs, setPrefs }: { prefs: Preferences; setPrefs: 
                     key={c.key}
                     onClick={() => assign(name, on ? null : c.key)}
                     className={cx('h-6 px-2 rounded-full border text-[11px] flex items-center gap-1.5 transition-colors', on ? 'text-white border-transparent' : 'border-line text-muted hover:text-ink')}
-                    style={on ? { background: c.color } : undefined}
+                    style={on ? { background: areaVars(hues.get(c.key))['--a-soft'], color: areaVars(hues.get(c.key))['--a-ink'] } : undefined}
                     title={on ? 'Click again to inherit from the parent heading' : `Assign to ${c.label}`}
                   >
-                    {!on && <span className="w-2 h-2 rounded-full" style={{ background: c.color }} />}
+                    {!on && <span className="w-2 h-2 rounded-full" style={{ background: areaVars(hues.get(c.key))['--a'] }} />}
                     {c.label}
                   </button>
                 )
@@ -56,7 +58,7 @@ export function HeadingMap({ prefs, setPrefs }: { prefs: Preferences; setPrefs: 
             </div>
             {!direct && (
               <span className="text-[11px] text-faint ml-1 flex items-center gap-1 whitespace-nowrap">
-                → <span className="w-2 h-2 rounded-full inline-block" style={{ background: resolvedCat?.color }} /> {resolvedCat?.label ?? 'Other'} {sec.path.length > 1 ? '(inherited)' : '(default)'}
+                → <span className="w-2 h-2 rounded-full inline-block" style={{ background: areaVars(hues.get(resolved))['--a'] }} /> {resolvedCat?.label ?? 'Other'} {sec.path.length > 1 ? '(inherited)' : '(default)'}
               </span>
             )}
           </div>
@@ -69,6 +71,8 @@ export function HeadingMap({ prefs, setPrefs }: { prefs: Preferences; setPrefs: 
 /** Pick container event titles from what's actually in the category's calendar. */
 export function ContainerPicker({ cat, onChange }: { cat: CategoryPref; onChange: (containers: string[]) => void }) {
   const events = useStore((s) => s.state!.events)
+  const categories = useStore((s) => s.state!.vault.preferences.categories)
+  const vars = areaVars(areaHues(categories).get(cat.key))
   const counts = new Map<string, number>()
   for (const e of events) if (e.calendarName === cat.calendar && !e.allDay && !e.plannerBlockId) counts.set(e.title.trim(), (counts.get(e.title.trim()) ?? 0) + 1)
   const titles = [...new Set([...cat.containers, ...[...counts].sort((a, b) => b[1] - a[1]).map(([t]) => t)])].slice(0, 14)
@@ -82,7 +86,7 @@ export function ContainerPicker({ cat, onChange }: { cat: CategoryPref; onChange
             key={t}
             onClick={() => onChange(on ? cat.containers.filter((x) => x !== t) : [...cat.containers, t])}
             className={cx('h-6 px-2 rounded-md border text-[11px]', on ? 'text-white border-transparent' : 'border-line text-muted hover:text-ink')}
-            style={on ? { background: cat.color } : undefined}
+            style={on ? { background: vars['--a-soft'], color: vars['--a-ink'] } : undefined}
           >
             {t}
             {counts.get(t) ? <span className="opacity-60 ml-1">×{counts.get(t)}</span> : null}

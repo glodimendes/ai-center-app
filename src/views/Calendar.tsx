@@ -140,9 +140,9 @@ export function Calendar() {
         <Button kind="ghost" onClick={() => move(1)} title="Next (j)">
           <ChevronRight size={14} />
         </Button>
-        <div className="flex rounded-md border border-line overflow-hidden text-[12px] @max-5xl:hidden">
+        <div className="flex rounded-md border border-line bg-sunken p-0.5 text-[12px] @max-5xl:hidden">
           {MODES.map((m) => (
-            <button key={m.key} onClick={() => setCalMode(m.key)} title={`${m.label} (${m.hotkey})`} className={cx('px-2 h-[26px] whitespace-nowrap', calMode === m.key ? 'bg-accent text-white' : 'text-muted hover:bg-sunken')}>
+            <button key={m.key} onClick={() => setCalMode(m.key)} title={`${m.label} (${m.hotkey})`} className={cx('px-2 h-[22px] rounded-md whitespace-nowrap', calMode === m.key ? 'bg-panel text-ink shadow-xs' : 'text-muted hover:bg-hover')}>
               {m.label}
             </button>
           ))}
@@ -189,14 +189,14 @@ export function Calendar() {
         {paneOpen && <div className="hidden @max-4xl:block absolute inset-0 z-40 bg-black/20" onMouseDown={() => setPaneOpen(false)} />}
         <section
           className={cx(
-            'w-[248px] shrink-0 border-r border-line/50 flex flex-col min-h-0 overflow-y-auto bg-bg',
-            '@max-4xl:absolute @max-4xl:inset-y-0 @max-4xl:left-0 @max-4xl:z-50 @max-4xl:w-[min(300px,92%)] @max-4xl:shadow-2xl',
+            'w-[200px] shrink-0 border-r border-line/50 flex flex-col min-h-0 overflow-y-auto bg-bg',
+            '@max-4xl:absolute @max-4xl:inset-y-0 @max-4xl:left-0 @max-4xl:z-50 @max-4xl:w-[min(300px,92%)] @max-4xl:shadow-pop',
             !sidebar && '@4xl:hidden',
             !paneOpen && '@max-4xl:hidden'
           )}
         >
           <div className="px-3 pt-3">
-            <Button kind="primary" onClick={() => draftOn(day)} title="New event or time block (c)">
+            <Button kind="primary" className="w-full justify-center" onClick={() => draftOn(day)} title="New event or time block (c)">
               <Plus size={14} /> Create
             </Button>
           </div>
@@ -234,8 +234,8 @@ export function Calendar() {
             onDragStart={() => setDragging(true)}
             onDragEnd={() => setDragging(false)}
             className={cx(
-              'w-[300px] shrink-0 border-l border-line/50 flex flex-col min-h-0 bg-bg',
-              '@max-4xl:absolute @max-4xl:inset-y-0 @max-4xl:right-0 @max-4xl:z-30 @max-4xl:w-[min(320px,92%)] @max-4xl:shadow-2xl',
+              'w-[272px] shrink-0 border-l border-line flex flex-col min-h-0 bg-panel-side',
+              '@max-4xl:absolute @max-4xl:inset-y-0 @max-4xl:right-0 @max-4xl:z-30 @max-4xl:w-[min(320px,92%)] @max-4xl:shadow-pop',
               dragging && '@max-4xl:opacity-0 @max-4xl:pointer-events-none'
             )}
           >

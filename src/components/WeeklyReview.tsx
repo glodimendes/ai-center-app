@@ -1,3 +1,4 @@
+import { areaColor } from '@/lib/areaColor'
 import { useState } from 'react'
 import { Archive, CloudUpload, Sparkles } from 'lucide-react'
 import type { Weekday } from '@shared/types'
@@ -97,7 +98,7 @@ export function WeeklyReview({ onClose }: { onClose: () => void }) {
               {[...byArea].map(([k, t]) => (
                 <div key={k} className="contents">
                   <span className="flex items-center gap-1.5 min-w-0">
-                    <Dot color={categoryOf(s, k).color} /> <span className="truncate">{categoryOf(s, k).label}</span>
+                    <Dot color={areaColor(s, k)} /> <span className="truncate">{categoryOf(s, k).label}</span>
                   </span>
                   <span className="text-right">{fmtDuration(t.planned)}</span>
                   <span className={cx('text-right font-medium', t.actual < t.planned && 'text-warn')}>{fmtDuration(t.actual)}</span>
@@ -157,7 +158,7 @@ export function WeeklyReview({ onClose }: { onClose: () => void }) {
               {areas.map((c) => (
                 <div key={c.key} className="contents">
                   <span className="flex items-center gap-1.5 min-w-0">
-                    <Dot color={c.color} /> <span className="truncate">{c.label}</span>
+                    <Dot color={areaColor(s, c.key)} /> <span className="truncate">{c.label}</span>
                   </span>
                   {DAYS.map((d) => (
                     <input

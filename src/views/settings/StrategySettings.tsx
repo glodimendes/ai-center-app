@@ -1,3 +1,4 @@
+import { areaHues, areaVars } from '@/lib/areaColor'
 import type { CategoryPref, Preferences, Weekday } from '@shared/types'
 import { cx } from '@/lib/util'
 
@@ -9,6 +10,7 @@ export function StrategySettings({ prefs, setPrefs }: { prefs: Preferences; setP
   const st = prefs.strategy
   const setSt = (patch: Partial<typeof st>) => setPrefs({ ...prefs, strategy: { ...st, ...patch } })
   const setCat = (key: string, patch: Partial<CategoryPref>) => setPrefs({ ...prefs, categories: prefs.categories.map((c) => (c.key === key ? { ...c, ...patch } : c)) })
+  const hues = areaHues(prefs.categories)
   const areas = prefs.categories.filter((c) => c.key !== 'other')
   const grid = prefs.allocation
   const hours = (key: string, d: Weekday) => grid.hours[key]?.[d] ?? 0
@@ -42,7 +44,7 @@ export function StrategySettings({ prefs, setPrefs }: { prefs: Preferences; setP
           {areas.map((c) => (
             <div key={c.key} className="contents">
               <span className="flex items-center gap-1.5 font-medium">
-                <span className="w-2.5 h-2.5 rounded-full" style={{ background: c.color }} /> {c.label}
+                <span className="w-2.5 h-2.5 rounded-full" style={{ background: areaVars(hues.get(c.key))['--a'] }} /> {c.label}
               </span>
               <Slider value={c.weight ?? 1} min={0.5} max={3} step={0.1} onChange={(v) => setCat(c.key, { weight: v })} compact />
               <div className="flex rounded-md border border-line overflow-hidden w-fit">
@@ -87,14 +89,14 @@ export function StrategySettings({ prefs, setPrefs }: { prefs: Preferences; setP
             {areas.map((c) => (
               <div key={c.key} className="contents">
                 <span className="sticky left-0 z-10 bg-panel self-stretch flex items-center gap-1.5 font-medium min-w-0">
-                  <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: c.color }} /> <span className="truncate">{c.label}</span>
+                  <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: areaVars(hues.get(c.key))['--a'] }} /> <span className="truncate">{c.label}</span>
                 </span>
                 {DAYS.map((d) => {
                   const h = hours(c.key, d)
                   return (
                     <div key={d} className="flex items-center justify-center gap-0.5">
                       <button onClick={() => setHours(c.key, d, h - 0.5)} className="w-5 h-6 rounded text-muted hover:bg-sunken">−</button>
-                      <span className="w-9 h-6 grid place-items-center rounded text-[11.5px] font-medium" style={{ background: h ? c.color + '26' : undefined, color: h ? undefined : 'var(--color-faint)' }}>
+                      <span className="w-9 h-6 grid place-items-center rounded text-[11.5px] font-medium" style={{ background: h ? areaVars(hues.get(c.key))['--a-soft'] : undefined, color: h ? undefined : 'var(--color-faint)' }}>
                         {h ? fmt(h) : '–'}
                       </span>
                       <button onClick={() => setHours(c.key, d, h + 0.5)} className="w-5 h-6 rounded text-muted hover:bg-sunken">+</button>

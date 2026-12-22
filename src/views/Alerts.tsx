@@ -1,3 +1,4 @@
+import { areaColor } from '@/lib/areaColor'
 import { useMemo, useState } from 'react'
 import { AlertTriangle, CalendarClock, CheckCircle2, ChevronDown, ChevronRight, Gauge, Hourglass, ShieldAlert, Timer } from 'lucide-react'
 import type { PlanWarning, Task } from '@shared/types'
@@ -75,20 +76,20 @@ export function Alerts() {
   return (
     <div className="flex-1 min-h-0 flex flex-col">
       <Header title="Alerts" sub={items.length ? `${items.length} to look at` : 'All clear'} />
-      <div className="px-6 @max-3xl:px-3 py-2.5 border-b border-line/50">
+      <div className="px-7 @max-3xl:px-4 py-2.5 border-b border-line/50">
         <div className="flex flex-wrap gap-1">
           <Chip active={!area} onClick={() => setArea(null)}>
             All areas
           </Chip>
           {areas.map((k) => (
             <Chip key={k} active={area === k} onClick={() => setArea(area === k ? null : k)}>
-              <Dot color={categoryOf(s, k).color} /> {categoryOf(s, k).label}
+              <Dot color={areaColor(s, k)} /> {categoryOf(s, k).label}
             </Chip>
           ))}
         </div>
       </div>
       <div className="flex-1 overflow-y-auto">
-        <div className="max-w-4xl mx-auto px-6 @max-3xl:px-3 py-5 flex flex-col gap-6">
+        <div className="max-w-4xl mx-auto px-7 @max-3xl:px-4 py-5 flex flex-col gap-6">
           {!shown.length && (
             <Empty>
               <CheckCircle2 size={22} className="mx-auto mb-2 text-ok" />
@@ -108,7 +109,7 @@ export function Alerts() {
                   <span className="text-[12px] text-faint">{list.length}</span>
                 </button>
                 {!closed && <p className="text-[12px] text-muted mt-0.5 mb-2 pl-[22px]">{g.hint}</p>}
-                {!closed && <div className="mt-2 rounded-2xl border border-line/60 bg-panel divide-y divide-line/50">
+                {!closed && <div className="mt-2 rounded-xl border border-line bg-panel shadow-sm divide-y divide-line/50">
                   {list.map((item, i) =>
                     item.task ? (
                       <div key={item.task.id} className="px-2 py-2">
@@ -146,7 +147,7 @@ export function Alerts() {
                       </div>
                     ) : (
                       <div key={i} className="px-4 py-2.5 flex items-center gap-3">
-                        {item.warnings[0].category && <Dot color={categoryOf(s, item.warnings[0].category).color} />}
+                        {item.warnings[0].category && <Dot color={areaColor(s, item.warnings[0].category)} />}
                         <span className="flex-1 text-[12.5px]">{item.warnings[0].message}</span>
                         {(g.key === 'budget' || g.key === 'training') && <Small onClick={() => go('settings')}>Open Settings</Small>}
                         {g.key === 'conflict' && <Small onClick={() => openCalendar(day, 'week')}>Open week</Small>}
@@ -165,7 +166,7 @@ export function Alerts() {
 
 function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button onClick={onClick} className={cx('flex items-center gap-1.5 px-2 h-6 rounded-full border text-[11.5px]', active ? 'bg-accent text-white border-accent' : 'border-line text-muted hover:bg-sunken')}>
+    <button onClick={onClick} className={cx('flex items-center gap-1.5 px-2 h-6 rounded-full border text-[11.5px]', active ? 'bg-accent text-white border-accent' : 'border-line text-muted hover:bg-hover')}>
       {children}
     </button>
   )
@@ -173,7 +174,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
 
 function Small({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
   return (
-    <button onClick={onClick} className="px-2.5 h-7 rounded-lg text-[12px] text-muted hover:bg-sunken hover:text-ink">
+    <button onClick={onClick} className="px-2.5 h-7 rounded-lg text-[12px] text-muted hover:bg-hover hover:text-ink">
       {children}
     </button>
   )

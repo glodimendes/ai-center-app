@@ -100,7 +100,7 @@ export function PlanPanel({ scope, day, setScope, onPreview, onClose }: Props) {
   const m = proposal?.option.metrics
 
   return (
-    <aside className="w-80 shrink-0 border-l border-line bg-panel flex flex-col min-h-0 @max-6xl:absolute @max-6xl:inset-y-0 @max-6xl:right-0 @max-6xl:z-30 @max-6xl:max-w-[92%] @max-6xl:shadow-2xl">
+    <aside className="w-80 shrink-0 border-l border-line bg-panel-side flex flex-col min-h-0 @max-6xl:absolute @max-6xl:inset-y-0 @max-6xl:right-0 @max-6xl:z-30 @max-6xl:max-w-[92%] @max-6xl:shadow-pop">
       <div className="flex items-center gap-2 px-4 pt-3 pb-2">
         <h2 className="flex-1 text-[14px] font-semibold">Plan</h2>
         <select value={scope} onChange={(e) => setScope(e.target.value as PlanScope)} className="h-7 rounded-md border border-line bg-bg text-[12px]" title="Which days get new blocks">
@@ -119,7 +119,7 @@ export function PlanPanel({ scope, day, setScope, onPreview, onClose }: Props) {
               key={v.key}
               disabled={Boolean(busy)}
               onClick={() => void propose(v.key)}
-              className={cx('px-2 h-6 rounded-full border text-[11.5px] disabled:opacity-40', proposal && !proposal.wish && proposal.option.key === v.key ? 'border-accent bg-accent-soft' : 'border-line text-muted hover:bg-sunken')}
+              className={cx('px-2 h-6 rounded-full border text-[11.5px] disabled:opacity-40', proposal && !proposal.wish && proposal.option.key === v.key ? 'border-accent bg-accent-soft' : 'border-line text-muted hover:bg-hover')}
             >
               {v.label}
             </button>

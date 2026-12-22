@@ -41,7 +41,7 @@ export function TimerControl({ init }: { init?: Partial<Omit<Timer, 'startedAt'>
   const minutes = Math.max(0, Math.floor((now.getTime() - Date.parse(timer.startedAt)) / 60_000))
   return (
     <span className="inline-flex items-center gap-2 min-w-0">
-      <span className="w-2 h-2 rounded-full bg-danger shrink-0" />
+      <span className="w-2 h-2 rounded-full bg-accent ring-2 ring-focus shrink-0" />
       <span className="truncate text-[12.5px]">
         <span className="font-medium tabular-nums">{fmtDuration(minutes)}</span>
         {timer.title && <span className="text-muted"> · {timer.title}</span>}

@@ -14,7 +14,7 @@ export function MailSettings() {
   const lastTriage = s.agents.find((run) => run.gmail)
   const save = () => act(api.saveSettings({ gmailClientId: clientId.trim(), gmailClientSecret: secret.trim(), gmailQuery: query.trim() }))
   return (
-    <section className="rounded-2xl border border-line bg-panel p-5 max-w-2xl">
+    <section className="rounded-xl border border-line bg-panel shadow-sm px-[18px] py-4 max-w-2xl">
       <h2 className="text-[14px] font-semibold">Mail</h2>
       <p className="text-[12.5px] text-muted mt-1">
         The mail-triage agent reads at most 10 unread mails, fetched by the app before the run (sender, subject, date and the first 2,000 characters). It cannot send, reply, label or delete: the app only calls three read tools of Google's Gmail MCP server, and the agent never sees that server.

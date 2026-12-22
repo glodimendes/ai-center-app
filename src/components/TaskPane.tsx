@@ -1,3 +1,4 @@
+import { areaColor } from '@/lib/areaColor'
 import { useMemo, useState } from 'react'
 import { SlidersHorizontal } from 'lucide-react'
 import { isOverdue } from '@shared/deadline'
@@ -53,7 +54,7 @@ export function TaskPane({ day }: { day: string }) {
         <div className="px-4 pb-2 flex flex-wrap gap-x-3 gap-y-1">
           {[...plannedByCat].map(([k, m]) => (
             <span key={k} className="flex items-center gap-1.5 text-[11.5px] text-muted">
-              <Dot color={categoryOf(s, k).color} /> {categoryOf(s, k).label} {fmtDuration(m)}
+              <Dot color={areaColor(s, k)} /> {categoryOf(s, k).label} {fmtDuration(m)}
             </span>
           ))}
         </div>
@@ -69,7 +70,7 @@ export function TaskPane({ day }: { day: string }) {
       <div className="px-3 pb-2 flex flex-col gap-1.5">
         <div className="flex gap-1.5">
           <input value={filter} onChange={(e) => setView({ q: e.target.value })} placeholder="Search tasks…" className="flex-1 min-w-0 h-8 px-3 rounded-lg bg-sunken text-[12.5px] outline-none placeholder:text-faint" />
-          <button onClick={() => setFiltersOpen(!filtersOpen)} title="Sort and filter" className={cx('relative shrink-0 w-8 h-8 grid place-items-center rounded-lg', showFilters ? 'bg-sunken text-ink' : 'text-faint hover:bg-sunken')}>
+          <button onClick={() => setFiltersOpen(!filtersOpen)} title="Sort and filter" className={cx('relative shrink-0 w-8 h-8 grid place-items-center rounded-lg', showFilters ? 'bg-sunken text-ink' : 'text-faint hover:bg-hover')}>
             <SlidersHorizontal size={14} />
             {filtersActive && <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-accent" />}
           </button>
@@ -105,9 +106,9 @@ export function TaskPane({ day }: { day: string }) {
                   <button
                     key={k}
                     onClick={() => setView({ areas: on ? view.areas.filter((x) => x !== k) : [...view.areas, k] })}
-                    className={cx('flex items-center gap-1 px-1.5 h-5 rounded-full border text-[10.5px]', on ? 'border-accent bg-accent-soft text-ink' : 'border-line text-muted hover:bg-sunken')}
+                    className={cx('flex items-center gap-1 px-1.5 h-5 rounded-full border text-[10.5px]', on ? 'border-accent bg-accent-soft text-ink' : 'border-line text-muted hover:bg-hover')}
                   >
-                    <Dot color={categoryOf(s, k).color} /> {categoryOf(s, k).label}
+                    <Dot color={areaColor(s, k)} /> {categoryOf(s, k).label}
                   </button>
                 )
               })}

@@ -121,7 +121,7 @@ function CalendarRow({ name, color, visible, busy, locked, isDefault, onColor, o
   const [open, setOpen] = useState(false)
   const done = (fn: () => void) => () => (setOpen(false), fn())
   return (
-    <div className="relative flex items-center gap-2 px-1 py-1 rounded hover:bg-sunken group">
+    <div className="relative flex items-center gap-2 px-1 py-1 rounded hover:bg-hover group">
       <button
         role="checkbox"
         aria-checked={visible}
@@ -164,7 +164,7 @@ function CalendarRow({ name, color, visible, busy, locked, isDefault, onColor, o
 
 function Item({ children, onClick }: { children: ReactNode; onClick: () => void }) {
   return (
-    <button onClick={onClick} className="w-full px-2 py-1.5 rounded text-left text-[12.5px] hover:bg-sunken">
+    <button onClick={onClick} className="w-full px-2 py-1.5 rounded text-left text-[12.5px] hover:bg-hover">
       {children}
     </button>
   )

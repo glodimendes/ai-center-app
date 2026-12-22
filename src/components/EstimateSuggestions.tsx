@@ -1,10 +1,11 @@
+import { areaColor } from '@/lib/areaColor'
 import { useEffect, useState } from 'react'
 import { Loader2, Sparkles } from 'lucide-react'
 import type { EstimateSuggestion } from '@shared/api'
 import { fmtDuration } from '@shared/time'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
-import { askerName, categoryOf, cx, inlineMd } from '@/lib/util'
+import { askerName, cx, inlineMd } from '@/lib/util'
 import { Button, Dot, Modal } from './ui'
 
 /** Claude Haiku (or Codex, in Settings) suggests estimates for tasks without one; the user ticks what to keep. */
@@ -29,7 +30,7 @@ export function EstimateSuggestions({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal onClose={onClose} width="max-w-2xl">
-      <div className="p-5 flex flex-col gap-3 text-[12.5px]">
+      <div className="p-6 flex flex-col gap-3 text-[12.5px]">
         <div className="flex items-center gap-2">
           <Sparkles size={16} className="text-accent" />
           <div className="text-[15px] font-semibold">Suggested estimates</div>
@@ -51,7 +52,7 @@ export function EstimateSuggestions({ onClose }: { onClose: () => void }) {
             {rows.map((r) => (
               <label key={r.taskId} className={cx('flex items-center gap-2 py-1.5', !r.on && 'opacity-50')}>
                 <input type="checkbox" checked={r.on} onChange={(e) => set(r.taskId, { on: e.target.checked })} />
-                <Dot color={categoryOf(s, r.category).color} />
+                <Dot color={areaColor(s, r.category)} />
                 <span className="flex-1 min-w-0">
                   <span className="block truncate" dangerouslySetInnerHTML={{ __html: inlineMd(r.title) }} />
                   <span className="block text-[11px] text-faint truncate">{r.why || r.section.join(' › ')}</span>
@@ -62,7 +63,7 @@ export function EstimateSuggestions({ onClose }: { onClose: () => void }) {
                   step={15}
                   value={r.minutes}
                   onChange={(e) => set(r.taskId, { minutes: Math.max(15, Number(e.target.value) || 15) })}
-                  className="w-16 h-7 px-1.5 rounded border border-line bg-bg text-right"
+                  className="w-16 h-7 px-1.5 rounded border border-line bg-panel text-right"
                 />
                 <span className="w-14 text-faint whitespace-nowrap">{fmtDuration(r.minutes)}</span>
               </label>

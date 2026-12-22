@@ -56,7 +56,7 @@ export function SyncDialog({ onClose, day }: { onClose: () => void; day?: string
 
   return (
     <Modal onClose={onClose} width="max-w-2xl">
-      <div className="p-5 border-b border-line">
+      <div className="p-6 border-b border-line">
         <h2 className="text-[15px] font-semibold">{day ? `Sync ${dayLabel(day)}` : 'Sync to calendar'}</h2>
         <p className="text-[12px] text-muted mt-0.5">
           {day ? 'Only this day is compared; blocks on other days stay as they are. ' : ''}

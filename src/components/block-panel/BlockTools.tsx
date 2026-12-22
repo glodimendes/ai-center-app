@@ -1,3 +1,4 @@
+import { areaColor } from '@/lib/areaColor'
 import { useEffect, useMemo, useState } from 'react'
 import { Minus, Plus } from 'lucide-react'
 import type { Block, Task } from '@shared/types'
@@ -5,7 +6,7 @@ import { fmtDuration, fmtHM, localISO } from '@shared/time'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
 import { blockMinutes, pinFromBlock } from '@/lib/plan'
-import { categoryOf, inlineMd, parseMinutes } from '@/lib/util'
+import { inlineMd, parseMinutes } from '@/lib/util'
 import { Button, Dot, MoonZzz, Popover } from '../ui'
 import { inDays, postponeChoices } from '../TaskRow'
 
@@ -113,7 +114,7 @@ export function AddTask({ block }: { block: Block }) {
       <div className="max-h-56 overflow-y-auto py-1">
         {options.map((t) => (
           <button key={t.id} onClick={() => add(t)} className="w-full text-left px-2 py-1 hover:bg-sunken flex items-start gap-1.5">
-            <Dot color={categoryOf(state, t.category).color} className="mt-1" />
+            <Dot color={areaColor(state, t.category)} className="mt-1" />
             <span className="flex-1 min-w-0">
               <span className="block text-[12px] truncate" dangerouslySetInnerHTML={{ __html: inlineMd(t.title) }} />
               {t.section.length > 0 && <span className="block text-[10.5px] text-faint truncate">{t.section.join(' › ')}</span>}

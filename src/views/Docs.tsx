@@ -26,7 +26,7 @@ export function Docs() {
 
   return (
     <div className="flex-1 min-h-0 flex">
-      <aside className="w-64 @max-4xl:w-48 shrink-0 border-r border-line/50 flex flex-col min-h-0">
+      <aside className="w-64 @max-4xl:w-48 shrink-0 border-r border-line bg-panel-side flex flex-col min-h-0">
         <div className="drag-region h-14 shrink-0 flex items-end px-3 pb-2">
           <input
             value={query}
@@ -67,7 +67,7 @@ function Group({ title, docs, active, onOpen, collapsible, forceOpen }: { title:
         <button
           key={title + d.path}
           onClick={() => onOpen(d.path)}
-          className={cx('w-full text-left px-2.5 py-1.5 rounded-lg text-[12.5px] truncate', active === d.path ? 'bg-accent-soft text-accent font-medium' : 'hover:bg-sunken')}
+          className={cx('w-full text-left px-2.5 py-1.5 rounded-lg text-[12.5px] truncate', active === d.path ? 'bg-accent-soft text-accent font-medium' : 'hover:bg-hover')}
           title={d.path}
         >
           {d.title}

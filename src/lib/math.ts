@@ -2,7 +2,7 @@ import katex from 'katex'
 import { MATH_INLINE_SOURCE } from './mdparse'
 
 export function renderMath(tex: string, displayMode = false): string {
-  return katex.renderToString(tex, { displayMode, throwOnError: false, trust: false })
+  return katex.renderToString(tex, { displayMode, throwOnError: false, trust: false, maxSize: 10, maxExpand: 1000, strict: 'ignore' })
 }
 
 export function mathText(text: string, plain: (text: string) => string): string {

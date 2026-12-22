@@ -68,7 +68,7 @@ export function ContextUpdate({ onClose, initialText = '' }: { onClose: () => vo
 
   return (
     <Modal onClose={close} width="max-w-2xl">
-      <div className="p-5 border-b border-line flex items-start gap-3">
+      <div className="p-6 border-b border-line flex items-start gap-3">
         <Wand2 size={18} className="text-accent mt-0.5" />
         <div>
           <h2 className="text-[15px] font-semibold">Update context</h2>
@@ -80,7 +80,7 @@ export function ContextUpdate({ onClose, initialText = '' }: { onClose: () => vo
       </div>
 
       {phase === 'write' && (
-        <div className="p-5">
+        <div className="p-6">
           <textarea
             ref={box}
             autoFocus
@@ -89,7 +89,7 @@ export function ContextUpdate({ onClose, initialText = '' }: { onClose: () => vo
             onKeyDown={(e) => e.key === 'Enter' && e.metaKey && submit()}
             rows={5}
             placeholder="e.g. I dropped DMS this semester…"
-            className="w-full px-3 py-2.5 rounded-lg border border-line bg-bg text-[13.5px] leading-relaxed outline-none focus:border-accent resize-none"
+            className="w-full px-3 py-2.5 rounded-lg border border-line bg-panel text-[13.5px] leading-relaxed outline-none focus:border-accent resize-none"
           />
           <div className="flex flex-wrap gap-1.5 mt-2">
             {EXAMPLES.map((ex) => (
@@ -110,7 +110,7 @@ export function ContextUpdate({ onClose, initialText = '' }: { onClose: () => vo
       )}
 
       {phase === 'running' && (
-        <div className="p-5">
+        <div className="p-6">
           <div className="text-[12.5px] bg-sunken rounded-md px-3 py-2 mb-3 italic text-muted">“{text}”</div>
           <div className="flex items-center gap-2 text-[12.5px]">
             <Loader2 size={14} className="animate-spin text-accent" /> Working…
@@ -129,7 +129,7 @@ export function ContextUpdate({ onClose, initialText = '' }: { onClose: () => vo
       )}
 
       {phase === 'error' && (
-        <div className="p-5">
+        <div className="p-6">
           <div className="text-danger text-[12.5px]">{error}</div>
           <p className="text-[12px] text-muted mt-1">Any partial edits were reverted.</p>
           <div className="flex justify-end gap-2 mt-4">

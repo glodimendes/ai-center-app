@@ -1,3 +1,4 @@
+import { areaColor } from '@/lib/areaColor'
 import { useState } from 'react'
 import { Check, ChevronDown, ChevronRight } from 'lucide-react'
 import type { Task } from '@shared/types'
@@ -5,7 +6,7 @@ import { dueDay, dueText, endClock, isOverdue } from '@shared/deadline'
 import { addDays, isoDate, parseDate } from '@shared/time'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
-import { categoryOf, cx, inlineMd } from '@/lib/util'
+import { cx, inlineMd } from '@/lib/util'
 import { Dot } from '@/components/ui'
 
 const fmtDay = (iso: string) => parseDate(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
@@ -77,7 +78,7 @@ function Row({ task, today }: { task: Task; today: string }) {
       <div className="min-w-0 flex-1">
         <div className="text-[13px] break-words leading-snug" dangerouslySetInnerHTML={{ __html: inlineMd(task.title) }} />
         <div className="flex items-center gap-1.5 text-[11px] text-faint min-w-0">
-          <Dot color={categoryOf(s, task.category).color} />
+          <Dot color={areaColor(s, task.category)} />
           <span className="truncate">{task.section.join(' › ')}</span>
         </div>
       </div>

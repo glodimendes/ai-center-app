@@ -1,3 +1,4 @@
+import type { AppState } from '@shared/api'
 import type { CSSProperties } from 'react'
 import { NO_AREA } from '@shared/categories'
 import type { CategoryPref } from '@shared/types'
@@ -32,4 +33,8 @@ export function calendarVars(color: string): ColorVars {
     '--a-soft': 'color-mix(in srgb, var(--cal) 14%, var(--color-panel))',
     '--a-ink': 'color-mix(in srgb, var(--cal) 58%, var(--color-ink))'
   }
+}
+
+export function areaColor(state: AppState, key: string): string {
+  return areaVars(areaHues(state.vault.preferences.categories).get(key))['--a']
 }

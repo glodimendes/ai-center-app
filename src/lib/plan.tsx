@@ -6,8 +6,8 @@ import { diffMin, isoDate, isoWeek, localISO } from '@shared/time'
 import type { AllDayItem, GridItem } from '@/components/TimeGrid'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
-import { areaHues } from './areaColor'
-import { categoryOf, plainTitle } from './util'
+import { areaHues, areaVars } from './areaColor'
+import { calendarColor, categoryOf, plainTitle } from './util'
 
 /** Block kinds a task can be dropped into (not breaks, training or plain calendar events). */
 export const ACCEPTS_TASKS = new Set<Block['kind']>(['container', 'proposed', 'topup', 'pinned'])
@@ -62,7 +62,7 @@ export function gridItems(state: AppState, days: string[]): { items: GridItem[];
     // coming ones in manual planning (with auto planning Sync is about to remove them).
     const gone = e.plannerBlockId && !blockIds.has(e.plannerBlockId) && (state.settings.planning !== 'auto' || e.end.slice(0, 10) < today)
     if (blockEventIds.has(e.id) || (e.plannerBlockId && !gone) || hidden.has(e.calendarName)) continue
-    const color = state.settings.calendarColors?.[e.calendarName] ?? state.calendar.calendars.find((c) => c.id === e.calendarId)?.color ?? '#94a3b8'
+    const color = calendarColor(state, e.calendarName, e.calendarId) ?? areaVars()['--a']
     if (e.allDay) {
       for (const d of days) if (e.start.slice(0, 10) <= d && e.end.slice(0, 10) > d) allDay.push({ day: d, title: e.title, color })
       continue
@@ -76,7 +76,7 @@ export function gridItems(state: AppState, days: string[]): { items: GridItem[];
   for (const b of state.plan.blocks) {
     if (!inDays(b.start, b.end)) continue
     if (b.kind === 'break') {
-      items.push({ id: b.id, start: b.start, end: b.end, title: b.title, color: '#94a3b8', look: 'dashed', dim: true })
+      items.push({ id: b.id, start: b.start, end: b.end, title: b.title, color: areaVars()['--a'], look: 'dashed', dim: true })
       continue
     }
     const cat = categoryOf(state, b.category)
@@ -90,7 +90,7 @@ export function gridItems(state: AppState, days: string[]): { items: GridItem[];
       end: b.end,
       title: blockTitle(b),
       subtitle: tasks.length ? tasks.join(' · ') : b.kind === 'topup' ? `Reserved for ${cat.label.toLowerCase()} budget` : undefined,
-      color: cat.color,
+      color: areaVars(hues.get(cat.key))['--a'],
       hue: hues.get(cat.key),
       look: record ? 'record' : b.kind === 'container' || b.kind === 'pinned' || isSynced(state, b) ? 'solid' : 'dashed',
       draggable: b.kind !== 'container' && !logged,
@@ -103,7 +103,7 @@ export function gridItems(state: AppState, days: string[]): { items: GridItem[];
   // Auto planning only: time kept empty after a removal, so the user sees why nothing is planned there.
   for (const h of state.settings.planning === 'auto' ? heldSlots(state) : []) {
     if (!inDays(h.start, h.end) || new Date(h.end).getTime() <= Date.now()) continue
-    items.push({ id: holdKey(h), start: h.start, end: h.end, title: 'Kept free', subtitle: 'Until you Re-plan', color: '#94a3b8', look: 'dashed', dim: true })
+    items.push({ id: holdKey(h), start: h.start, end: h.end, title: 'Kept free', subtitle: 'Until you Re-plan', color: areaVars()['--a'], look: 'dashed', dim: true })
   }
   return { items, allDay }
 }
@@ -118,7 +118,7 @@ export function ghostItems(state: AppState, blocks: Block[]): GridItem[] {
     end: b.end,
     title: `Proposed: ${b.title}`,
     subtitle: b.chunks.map((c) => taskTitle.get(c.taskId)).filter(Boolean).join(' · ') || undefined,
-    color: categoryOf(state, b.category).color,
+    color: areaVars(hues.get(b.category))['--a'],
     hue: hues.get(b.category),
     look: 'dashed'
   }))

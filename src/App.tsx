@@ -140,11 +140,11 @@ export function App() {
   return (
     <div className="h-full flex">
       {/* The rail fits the macOS window buttons with equal space each side (trafficLightPosition x 12 in electron/main/index.ts). */}
-      <aside className={cx('shrink-0 border-r border-line bg-sunken flex flex-col overflow-y-auto overflow-x-hidden', rail ? 'w-[84px]' : 'w-52')}>
+      <aside className={cx('shrink-0 border-r border-line bg-sidebar flex flex-col overflow-y-auto overflow-x-hidden', rail ? 'w-[84px]' : 'w-[216px]')}>
         <div className="drag-region h-12 shrink-0" />
         <div className={cx('pb-3 flex items-center gap-2 text-[13px] font-semibold', rail ? 'justify-center' : 'px-4')}>
           {rail ? (
-            <button onClick={toggleRail} className="p-1 rounded-md text-muted hover:text-ink hover:bg-panel/60" title="Expand the sidebar">
+            <button onClick={toggleRail} className="p-1 rounded-md text-muted hover:text-ink hover:bg-hover" title="Expand the sidebar">
               <PanelLeftOpen size={15} />
             </button>
           ) : (
@@ -166,15 +166,15 @@ export function App() {
                 (rail ? (
                   <div className="my-1.5 mx-2 border-t border-line/60" />
                 ) : (
-                  <div className={cx('px-2.5 pb-0.5 text-[11px] font-medium text-faint', group === 1 ? 'mt-3 pt-3 border-t border-line/60' : 'mt-3')}>{GROUPS[group]}</div>
+                  <div className={cx('px-2.5 pb-0.5 text-[11px] font-semibold uppercase tracking-wide text-faint', group === 1 ? 'mt-3 pt-3 border-t border-line/60' : 'mt-3')}>{GROUPS[group]}</div>
                 ))}
               <button
                 onClick={() => go(v)}
                 title={rail ? `${label}${count ? ` (${count})` : ''} · ⌘${key}` : undefined}
                 className={cx(
-                  'group relative flex items-center gap-2.5 py-1.5 rounded-md text-left',
+                  'group relative flex items-center gap-2.5 h-[30px] rounded-md text-left',
                   rail ? 'justify-center px-0' : 'px-2.5',
-                  view === v ? 'bg-accent-soft text-accent font-semibold' : 'text-muted hover:bg-panel/60 hover:text-ink'
+                  view === v ? 'bg-panel text-ink font-semibold ring-1 ring-inset ring-line shadow-xs [&>svg]:text-accent' : 'text-muted hover:bg-hover hover:text-ink'
                 )}
               >
                 <Icon size={15} />
@@ -216,7 +216,7 @@ export function App() {
             onClick={() => go('settings')}
             title={rail ? 'Settings · ⌘,' : undefined}
             className={cx(
-              'w-full flex items-center gap-2.5 py-1.5 rounded-md',
+              'w-full flex items-center gap-2.5 h-[30px] rounded-md',
               rail ? 'justify-center' : 'px-2.5',
               view === 'settings' ? 'bg-panel shadow-sm' : 'text-muted hover:text-ink'
             )}

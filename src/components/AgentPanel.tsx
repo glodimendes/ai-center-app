@@ -27,7 +27,7 @@ export function AgentPanel() {
   const denied = (last?.calls.length ?? 0) - allowed
 
   return (
-    <section className="rounded-2xl border border-line bg-panel p-5 min-w-0">
+    <section className="rounded-xl border border-line bg-panel shadow-sm px-[18px] py-4 min-w-0">
       <div className="flex items-center gap-2">
         <span className="grid place-items-center w-7 h-7 rounded-lg bg-accent-soft text-accent">
           <Bot size={14} />
@@ -47,11 +47,24 @@ export function AgentPanel() {
           </Button>
         )}
       </div>
-      <ul className="mt-3 space-y-1 text-[12px]">
+      <ul className="mt-3 divide-y divide-line text-[12px]">
         {ASSISTANT_SLOTS.map(({ id, label }) => {
           const slot = slots[id]
           const run = runs.find((item) => item.id === slot?.runId)
-          return <li key={id}>{label} · {slot ? `${new Date(slot.at).toLocaleString()} · ${run ? LABEL[run.status] : slot.note ?? 'Run details expired'}` : 'No run yet'}{run?.reason ? ` · ${run.reason}` : ''}{run?.note ? ` · Mail skipped: ${run.note}` : ''}</li>
+          const status = run?.status
+          const tone = status === 'done' ? 'bg-ok-soft text-ok' : status === 'failed' ? 'bg-danger-soft text-danger' : 'bg-sunken text-muted'
+          return (
+            <li key={id} className="py-1.5">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span aria-hidden="true" className={cx('size-1.5 shrink-0 rounded-full', status === 'done' ? 'bg-ok' : status === 'failed' ? 'bg-danger' : status === 'running' || status === 'starting' ? 'bg-accent ring-2 ring-focus' : 'bg-line-strong')} />
+                {slot && <span className="text-muted tabular-nums">{new Date(slot.at).toLocaleString()}</span>}
+                <span className="flex-1">{label}</span>
+                <span className={cx('rounded-full px-2 py-0.5 text-[11px]', tone)}>{status ? LABEL[status] : slot ? slot.note ?? 'Run details expired' : 'No run yet'}</span>
+              </div>
+              {run?.reason && <p className="pl-3.5 text-danger">{run.reason}</p>}
+              {run?.note && <p className="pl-3.5 text-muted">Mail skipped: {run.note}</p>}
+            </li>
+          )
         })}
       </ul>
       {runs.filter((run) => run.wrapUp).map((run) => (
@@ -79,7 +92,7 @@ export function AgentPanel() {
             </button>
           )}
           {open && (
-            <ul className="mt-1 flex flex-col gap-0.5 font-mono text-[11.5px]">
+            <ul className="mt-1 flex flex-col gap-0.5 rounded-md bg-sunken p-3 font-mono text-[11.5px]">
               {last.calls.map((c, i) => (
                 <li key={i} className="flex items-start gap-1.5">
                   {c.allowed ? <Check size={12} className="mt-0.5 text-ok shrink-0" /> : <X size={12} className="mt-0.5 text-danger shrink-0" />}

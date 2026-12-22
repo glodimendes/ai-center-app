@@ -1,3 +1,4 @@
+import { areaColor } from '@/lib/areaColor'
 import { useState } from 'react'
 import { isOverdue, dueDay } from '@shared/deadline'
 import type { Task } from '@shared/types'
@@ -39,7 +40,7 @@ export function TaskBoard({ tasks, by, showDone }: { tasks: Task[]; by: GroupBy;
           className={cx('w-64 shrink-0 flex flex-col min-h-0 rounded-xl bg-sunken/60', over === c.key && 'ring-2 ring-accent')}
         >
           <h3 className="flex items-center gap-2 px-3 py-2 text-[12.5px] font-semibold">
-            {c.color && <Dot color={c.color} />} {c.label} <span className="font-normal text-faint">{c.tasks.length}</span>
+            {by === 'area' && <Dot color={areaColor(s, c.key)} />} {c.label} <span className="font-normal text-faint">{c.tasks.length}</span>
           </h3>
           <div className="flex-1 overflow-y-auto px-2 pb-2 flex flex-col gap-1.5">
             {c.tasks.slice(0, SHOWN).map((t) => (
@@ -69,7 +70,7 @@ function Card({ task, movable }: { task: Task; movable: boolean }) {
       >
         <div className={cx('text-[12.5px] [overflow-wrap:anywhere]', statusOf(task) === 'canceled' && 'line-through')} dangerouslySetInnerHTML={{ __html: inlineMd(task.title) }} />
         <div className="mt-1 flex items-center gap-1.5 text-[10.5px] text-faint">
-          <Dot color={cat.color} />
+          <Dot color={areaColor(s, task.category)} />
           <span className="truncate">{parent ? parent.title.replace(/\*\*|`/g, '') : task.section.join(' › ') || cat.label}</span>
           {task.due && <span className={cx('ml-auto shrink-0', isOverdue(task) && !task.done && 'text-danger font-semibold')}>{relDay(dueDay(task))}</span>}
         </div>

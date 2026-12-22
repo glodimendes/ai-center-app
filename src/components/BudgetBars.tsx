@@ -1,3 +1,4 @@
+import { areaColor } from '@/lib/areaColor'
 import { fmtDuration, isoWeek } from '@shared/time'
 import { useStore } from '@/store/app'
 import { blockMinutes } from '@/lib/plan'
@@ -23,7 +24,7 @@ export function BudgetBars({ week, wide }: { week: string; wide?: boolean }) {
         return (
           <div key={c.key} className={wide ? 'min-w-0' : 'w-44 shrink-0'}>
             <div className="flex items-center gap-1.5 text-[11.5px]">
-              <Dot color={c.color} />
+              <Dot color={areaColor(s, c.key)} />
               <span className="font-medium truncate">{c.label}</span>
               <span className="flex-1" />
               <span className="text-muted whitespace-nowrap" title="actual / planned">
@@ -31,8 +32,8 @@ export function BudgetBars({ week, wide }: { week: string; wide?: boolean }) {
               </span>
             </div>
             <div className="relative h-1.5 mt-1 rounded-full bg-sunken overflow-visible">
-              <div className="absolute inset-y-0 left-0 rounded-full opacity-30" style={{ width: pct(planned), background: c.color }} />
-              <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: pct(actual), background: c.color }} />
+              <div className="absolute inset-y-0 left-0 rounded-full opacity-30" style={{ width: pct(planned), background: areaColor(s, c.key) }} />
+              <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: pct(actual), background: areaColor(s, c.key) }} />
               {c.budget?.minHours && <div className="absolute -top-0.5 -bottom-0.5 w-px bg-ink/60" style={{ left: pct(c.budget.minHours * 60) }} title={`Target ${c.budget.minHours}h`} />}
               {c.budget?.maxHours && <div className="absolute -top-0.5 -bottom-0.5 w-px bg-danger" style={{ left: pct(c.budget.maxHours * 60) }} title={`Cap ${c.budget.maxHours}h`} />}
             </div>

@@ -53,19 +53,19 @@ export function MailDrafts({ refresh, account }: { refresh: unknown; account?: s
   return <>
     {drafts.length > 0 && <div className="mt-3 border-t border-line pt-3">
       <h3 className="font-semibold">Mail drafts</h3>
-      {drafts.map((draft) => <div key={draft.id} className="mt-2 flex items-center gap-2">
+      {drafts.map((draft) => <div key={draft.id} className="mt-2 flex items-center gap-2 rounded-lg border border-line bg-raised p-3">
         <span className="flex-1 break-all">{draft.subject}</span>
         <Button onClick={() => { setEditing(draft); setNotice('') }}>Edit reply</Button>
       </div>)}
     </div>}
     {!editing && notice && <p role="status" className="mt-2">{notice}</p>}
     {editing && <Modal onClose={() => { if (!busy) { setApproval(undefined); setEditing(undefined) } }}>
-      <div className="space-y-3 p-5">
+      <div className="space-y-3 p-6">
         <h3 className="font-semibold">{approval ? 'Confirm Gmail action' : 'Edit reply'}</h3>
         {approval && <p>From {approval.account}</p>}
         {(['to', 'subject', 'body'] as const).map((key) => <label key={key} className="block capitalize">
           {key}
-          {approval ? <span className="block whitespace-pre-wrap break-all normal-case">{approval[key]}</span> :
+          {approval ? <span className="block whitespace-pre-wrap break-words normal-case border-l-2 border-line pl-2 text-muted">{approval[key]}</span> :
             <textarea rows={key === 'body' ? 8 : 1} className="block w-full rounded border border-line bg-panel p-2 normal-case"
               value={editing[key]} onChange={(e) => setEditing({ ...editing, [key]: e.target.value })} />}
         </label>)}

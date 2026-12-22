@@ -9,7 +9,7 @@ export function Capture() {
   const [error, setError] = useState('')
   return (
     <div className="h-full p-3">
-      <div className="h-full rounded-2xl bg-panel/95 border border-line shadow-2xl flex items-center gap-3 px-4">
+      <div className="h-full rounded-xl bg-raised border border-line shadow-pop flex items-center gap-3 px-4">
         <Inbox size={18} className="text-accent shrink-0" />
         <input
           autoFocus

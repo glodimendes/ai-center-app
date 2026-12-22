@@ -1,7 +1,8 @@
+import { areaColor } from '@/lib/areaColor'
 import { useState } from 'react'
 import { ArrowRight, Check, Trash2 } from 'lucide-react'
 import type { InboxItem, Task } from '@shared/types'
-import { categoryOf, inlineMd } from '@/lib/util'
+import { inlineMd } from '@/lib/util'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
 import { Button, Dot, Empty, Header } from '@/components/ui'
@@ -58,7 +59,7 @@ function Item({ item }: { item: InboxItem }) {
   const [text, setText] = useState(item.text.replace(/\.$/, ''))
   const [target, setTarget] = useState(sections[0]?.path.join('>') ?? '')
   return (
-    <div className="group py-1.5 px-2 -mx-2 rounded-lg hover:bg-sunken/70">
+    <div className="group py-1.5 px-2 -mx-2 rounded-lg hover:bg-hover/70">
       <div className="flex items-center gap-2">
         <span className="flex-1 min-w-0 break-words text-[13px]">
           {item.text}
@@ -109,7 +110,7 @@ function NewTasks() {
       <p className="text-[11.5px] text-muted mb-2">Added outside the app (e.g. by the meeting-review automation, Codex or an edit in Obsidian; a renamed task shows up here too).</p>
       {tasks.map((t) => (
         <div key={t.id} className="group flex items-center gap-2 py-1 min-w-0">
-          <Dot color={categoryOf(s, t.category).color} />
+          <Dot color={areaColor(s, t.category)} />
           <span className="flex-1 min-w-0">
             <span className="block text-[13px] break-words" dangerouslySetInnerHTML={{ __html: inlineMd(t.title) }} />
             <span className="block text-[11px] text-faint truncate">{t.section.join(' › ')}</span>

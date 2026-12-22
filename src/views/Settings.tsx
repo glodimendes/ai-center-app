@@ -396,7 +396,7 @@ function Card({ title, desc, children }: { title: string; desc?: string; childre
     <section>
       <h2 className="text-[17px] font-semibold">{title}</h2>
       {desc && <p className="text-[13px] text-muted mt-1 mb-4 leading-relaxed">{desc}</p>}
-      <div className="rounded-2xl border border-line bg-panel p-5 @max-3xl:p-3 min-w-0">{children}</div>
+      <div className="rounded-xl border border-line bg-panel shadow-sm px-[18px] py-4 @max-3xl:p-3 min-w-0">{children}</div>
     </section>
   )
 }

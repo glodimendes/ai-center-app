@@ -26,12 +26,13 @@ export function Button({
       onClick={onClick}
       disabled={disabled}
       title={title ?? label}
+      aria-label={label ?? title}
       className={cx(
         'inline-flex shrink-0 items-center gap-1.5 px-2.5 h-7 rounded-md whitespace-nowrap text-[12.5px] font-medium transition-colors disabled:opacity-40',
         kind === 'primary' && 'bg-accent-btn text-white shadow-accent hover:brightness-106',
-        kind === 'default' && 'bg-panel border border-line hover:bg-sunken',
-        kind === 'ghost' && 'text-muted hover:text-ink hover:bg-sunken',
-        kind === 'danger' && 'text-danger hover:bg-danger/10',
+        kind === 'default' && 'bg-panel border border-line shadow-xs hover:bg-hover',
+        kind === 'ghost' && 'text-muted hover:text-ink hover:bg-hover',
+        kind === 'danger' && 'text-danger hover:bg-danger-soft',
         className
       )}
     >
@@ -43,10 +44,10 @@ export function Button({
 
 export function Header({ title, children, sub }: { title: ReactNode; sub?: ReactNode; children?: ReactNode }) {
   return (
-    <header className="drag-region h-14 shrink-0 flex items-center gap-3 px-6 @max-3xl:px-3 border-b border-line/50">
+    <header className="drag-region h-14 shrink-0 flex items-center gap-3 px-7 @max-3xl:px-4 border-b border-line/50">
       <div className="min-w-0 flex-1">
-        <h1 className="text-[16px] font-semibold leading-tight truncate">{title}</h1>
-        {sub && <div className="text-[11.5px] text-muted leading-tight truncate @max-2xl:hidden">{sub}</div>}
+        <h1 className="text-[20px] font-[650] tracking-tight leading-tight truncate">{title}</h1>
+        {sub && <div className="text-[12.5px] text-muted leading-tight truncate @max-2xl:hidden">{sub}</div>}
       </div>
       <div className="no-drag flex shrink-0 items-center gap-2 @max-3xl:gap-1">{children}</div>
     </header>
@@ -78,11 +79,11 @@ export function useEscape(onEscape: () => void, active = true) {
   }, [active])
 }
 
-export function Modal({ children, onClose, width = 'max-w-lg' }: { children: ReactNode; onClose: () => void; width?: string }) {
+export function Modal({ children, onClose, width = 'max-w-[560px]' }: { children: ReactNode; onClose: () => void; width?: string }) {
   useEscape(onClose)
   return (
-    <div data-modal className="fixed inset-0 z-40 bg-black/30 flex items-start justify-center p-4 pt-[min(12vh,6rem)]" onMouseDown={onClose}>
-      <div className={cx('w-full max-h-full overflow-y-auto bg-panel rounded-xl shadow-2xl border border-line', width)} onMouseDown={(e) => e.stopPropagation()}>
+    <div data-modal className="fixed inset-0 z-40 bg-black/30 dark:bg-black/55 backdrop-blur-[2px] flex items-start justify-center p-4 pt-[min(12vh,6rem)]" onMouseDown={onClose}>
+      <div className={cx('w-full max-h-full overflow-y-auto bg-raised rounded-xl shadow-pop surface-enter border border-line', width)} onMouseDown={(e) => e.stopPropagation()}>
         {children}
       </div>
     </div>
@@ -136,7 +137,7 @@ export function Popover({ children, onClose, className, align = 'left' }: { chil
     <>
       <span ref={anchor} hidden />
       {createPortal(
-        <div ref={ref} data-popover style={pos} className={cx('fixed z-50 overflow-y-auto bg-panel border border-line rounded-lg shadow-xl p-2', className)}>
+        <div ref={ref} data-popover style={pos} className={cx('fixed z-50 overflow-y-auto bg-raised border border-line rounded-lg shadow-pop surface-enter p-2 max-w-[calc(100vw-16px)]', className)}>
           {children}
         </div>,
         document.body
@@ -182,7 +183,7 @@ export function MoreMenu({ items }: { items: { label: string; icon?: ReactNode; 
                 setOpen(false)
                 i.onClick()
               }}
-              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] text-left hover:bg-sunken"
+              className="w-full flex items-center gap-2.5 px-2.5 min-h-7 rounded-md text-[12.5px] text-left hover:bg-hover"
             >
               <span className="text-muted">{i.icon}</span>
               {i.label}

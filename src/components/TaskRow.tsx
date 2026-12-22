@@ -1,3 +1,4 @@
+import { areaColor } from '@/lib/areaColor'
 import { dueDay, dueEndMs, dueText, endClock, isOverdue } from '@shared/deadline'
 import { currentZone } from '@shared/zones'
 import { ZoneSelect } from '@/components/ZoneSelect'
@@ -122,7 +123,7 @@ export function TaskRow({
       <button
         onClick={() => (task.done ? patch({ done: false }) : act(api.completeTask(task.id), task.perWeek ? `Session logged (${habitDone + 1}/${task.perWeek} this week)` : undefined))}
         className={cx('w-4 h-4 rounded-full border grid place-items-center shrink-0 transition-colors', task.done ? 'bg-accent border-accent text-white' : 'hover:border-accent')}
-        style={{ borderColor: task.done ? undefined : cat.color }}
+        style={{ borderColor: task.done ? undefined : areaColor(state, task.category) }}
         title={task.done ? 'Reopen' : task.perWeek ? 'Log a session (the habit stays open)' : 'Complete'}
       >
         {task.done && <Check size={10} strokeWidth={3} />}
@@ -152,7 +153,7 @@ export function TaskRow({
         ) : (
           <div
             onDoubleClick={() => setEditing(true)}
-            className={cx('text-[13px]', compact ? 'line-clamp-2 break-words leading-snug' : 'truncate', task.done && 'line-through')}
+            className={cx('text-[13px] overflow-hidden min-w-0', compact ? 'line-clamp-2 break-words leading-snug' : 'truncate', task.done && 'line-through')}
             title={compact ? task.title.replace(/\*\*|`/g, '') : undefined}
             dangerouslySetInnerHTML={{ __html: inlineMd(task.title) }}
           />

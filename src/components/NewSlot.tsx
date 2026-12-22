@@ -1,3 +1,4 @@
+import { areaColor } from '@/lib/areaColor'
 import { useState } from 'react'
 import type { EventRepeat } from '@shared/api'
 import { NO_AREA, noAreaCategory } from '@shared/categories'
@@ -15,7 +16,7 @@ export interface SlotDraft {
   timer?: Timer
 }
 
-const input = 'h-7 px-2 rounded-md border border-line bg-bg text-[12.5px] outline-none focus:border-accent'
+const input = 'h-[30px] px-2 rounded-md border border-line bg-panel text-[12.5px] outline-none focus:border-accent'
 const TYPE_KEY = 'new-slot-type'
 type Kind = 'event' | 'block' | 'log'
 
@@ -170,9 +171,9 @@ export function NewSlot({ draft, onClose }: { draft: SlotDraft; onClose: () => v
                     setBlockCalendar('')
                     if (!titleEdited) setBlockTitle(defaultTitle(c.key))
                   }}
-                  className={cx('flex items-center gap-1.5 px-2 h-6 rounded-full border text-[11.5px]', area === c.key ? 'border-accent bg-accent-soft' : 'border-line text-muted hover:bg-sunken')}
+                  className={cx('flex items-center gap-1.5 px-2 h-6 rounded-full border text-[11.5px]', area === c.key ? 'border-accent bg-accent-soft' : 'border-line text-muted hover:bg-hover')}
                 >
-                  <Dot color={c.color} /> {c.label}
+                  <Dot color={areaColor(state, c.key)} /> {c.label}
                 </button>
               ))}
             </div>

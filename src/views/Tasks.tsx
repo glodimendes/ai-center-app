@@ -1,3 +1,4 @@
+import { areaColor } from '@/lib/areaColor'
 import { useMemo, useState } from 'react'
 import { Check, ChevronDown, ChevronRight, Plus, Sparkles } from 'lucide-react'
 import type { Task } from '@shared/types'
@@ -87,7 +88,7 @@ export function Tasks() {
         )}
         <MoreMenu items={[{ label: showDone ? 'Hide done tasks' : 'Show done tasks', icon: <Check size={14} />, onClick: () => setShowDone(!showDone) }]} />
       </Header>
-      <div className="px-6 @max-3xl:px-3 py-2.5 border-b border-line/50 flex gap-1.5 flex-wrap">
+      <div className="px-7 @max-3xl:px-4 py-2.5 border-b border-line/50 flex gap-1.5 flex-wrap">
         <button onClick={() => setCat(null)} className={cx('px-3 h-7 rounded-full text-[12px]', !cat ? 'bg-accent text-white' : 'bg-sunken text-muted hover:text-ink')}>
           All
         </button>
@@ -100,7 +101,7 @@ export function Tasks() {
               onClick={() => setCat(cat === c.key ? null : c.key)}
               className={cx('px-3 h-7 rounded-full text-[12px] flex items-center gap-1.5', cat === c.key ? 'bg-accent-soft text-accent font-medium' : 'bg-sunken text-muted hover:text-ink')}
             >
-              <Dot color={c.color} /> {c.label} <span className="text-faint">{n}</span>
+              <Dot color={areaColor(s, c.key)} /> {c.label} <span className="text-faint">{n}</span>
             </button>
           )
         })}
@@ -165,7 +166,7 @@ export function Tasks() {
                     {isCollapsed ? <ChevronRight size={13} className="text-faint" /> : <ChevronDown size={13} className="text-faint" />}
                     <span className={cx('font-semibold', depth ? 'text-[12.5px]' : 'text-[13.5px]')}>{sec.path[sec.path.length - 1]}</span>
                   </button>
-                  <Dot color={c.color} className="ml-1" />
+                  <Dot color={areaColor(s, c.key)} className="ml-1" />
                   <span className="text-[11px] text-faint">{roots.filter((t) => !t.done).length || ''}</span>
                   <Eta tasks={s.vault.tasks.filter((t) => t.section.join('>') === key || t.section.join('>').startsWith(key + '>'))} />
                   <button onClick={() => setAdding(key)} className="ml-1 text-faint hover:text-ink opacity-0 group-hover:opacity-100" title="Add task here">

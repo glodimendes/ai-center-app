@@ -1,9 +1,10 @@
+import { areaColor } from '@/lib/areaColor'
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight, ClipboardCheck } from 'lucide-react'
 import { addDays, fmtDuration, isoDate, isoWeek, parseDate, weekStart } from '@shared/time'
 import { summarizeBaseline } from '@shared/ratings'
 import { useStore } from '@/store/app'
-import { categoryOf, cx, inlineMd } from '@/lib/util'
+import { cx, inlineMd } from '@/lib/util'
 import { BudgetBars } from '@/components/BudgetBars'
 import { PrioritiesPanel } from '@/components/PrioritiesPanel'
 import { Button, Dot, Header } from '@/components/ui'
@@ -68,7 +69,7 @@ export function Review() {
                 <span className="w-24 shrink-0 whitespace-nowrap text-muted">
                   {parseDate(l.date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })} {l.start.slice(11, 16)}
                 </span>
-                <Dot color={categoryOf(s, l.category).color} />
+                <Dot color={areaColor(s, l.category)} />
                 <span className="flex-1 min-w-0 truncate">
                   {l.title}
                   {l.note && <span className="text-muted">: {l.note}</span>}

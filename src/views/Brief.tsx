@@ -177,7 +177,7 @@ export function Brief() {
 
 function Card({ title, icon, source, children }: { title: string; icon: ReactNode; source?: string; children: ReactNode }) {
   return (
-    <section className="rounded-2xl border border-line bg-panel p-5 min-w-0">
+    <section className="rounded-xl border border-line bg-panel shadow-sm px-[18px] py-4 min-w-0">
       <div className="flex items-center gap-2 mb-4">
         <span className="grid place-items-center w-7 h-7 rounded-lg bg-accent-soft text-accent">{icon}</span>
         <h2 className="text-[14px] font-semibold flex-1 min-w-0 truncate">{title}</h2>

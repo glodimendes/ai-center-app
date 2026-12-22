@@ -45,7 +45,7 @@ export function Agenda({ days, items, allDay, flags, selectedId, onSelect, onOpe
               </div>
             ))}
             {r.timed.map((i) => (
-              <button key={i.id} onClick={() => onSelect(i.id)} className={cx('flex items-center gap-3 px-2 py-0.5 rounded text-left text-[12.5px]', selectedId === i.id ? 'bg-accent-soft' : 'hover:bg-sunken')}>
+              <button key={i.id} onClick={() => onSelect(i.id)} className={cx('flex items-center gap-3 px-2 py-0.5 rounded text-left text-[12.5px]', selectedId === i.id ? 'bg-accent-soft' : 'hover:bg-hover')}>
                 <span className="w-2 h-2 rounded-full shrink-0" style={{ ...(i.calendarEvent ? calendarVars(i.color) : areaVars(i.hue)), background: 'var(--a)' }} />
                 <span className="w-24 shrink-0 text-muted tabular-nums">
                   {i.start.slice(11, 16)}–{i.end.slice(11, 16)}

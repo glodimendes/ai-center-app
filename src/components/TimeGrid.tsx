@@ -55,7 +55,7 @@ interface Props {
   dayBadges?: Record<string, string[]>
 }
 
-const HOUR_PX = 52
+const HOUR_PX = 48
 /** Width of one hour column when there are several zones. */
 const ZONE_PX = 48
 /** Below this, day columns stop shrinking and the week scrolls sideways. */
@@ -235,7 +235,7 @@ export function TimeGrid({ days, items, allDay = [], flags, startHour = 0, endHo
                     <div className={cx('text-[12px] ', i === todayIdx ? 'text-accent font-semibold' : 'text-muted')}>
                       {date.toLocaleDateString(undefined, { weekday: 'short' })}
                     </div>
-                    <div className={cx('text-[15px] font-semibold', i === todayIdx && 'text-accent')}>{date.getDate()}</div>
+                    <div className={cx('mx-auto grid size-[30px] place-items-center text-[16px] font-semibold', i === todayIdx && 'rounded-full bg-[image:var(--gradient-accent)] text-white')}>{date.getDate()}</div>
                     {[...(dayBadges?.[d] ?? []), ...shifted(d)].map((b) => (
                       <div key={b} className="mx-1 truncate text-[10px] text-warn" title={b}>
                         {b}
@@ -286,7 +286,7 @@ export function TimeGrid({ days, items, allDay = [], flags, startHour = 0, endHo
           </div>
           <div ref={cols} className="flex-1 flex relative">
             {hours.map((h) => (
-              <div key={h} className="absolute left-0 right-0 border-t border-line/70" style={{ top: (h - startHour) * HOUR_PX }} />
+              <div key={h} className="absolute left-0 right-0 border-t border-grid" style={{ top: (h - startHour) * HOUR_PX }} />
             ))}
             {days.map((d, di) => {
               const dayItems = items.filter((it) => it.start.slice(0, 10) === d || (new Date(it.start) < parseDate(d) && new Date(it.end) > parseDate(d)))
@@ -297,7 +297,7 @@ export function TimeGrid({ days, items, allDay = [], flags, startHour = 0, endHo
               return (
                 <div
                   key={d}
-                  className={cx('flex-1 min-w-0 relative border-l border-line/70', di === todayIdx && days.length > 1 && 'bg-accent-soft/30')}
+                  className={cx('flex-1 min-w-0 relative border-l border-grid', di === todayIdx ? 'bg-today-col' : [0, 6].includes(new Date(d + 'T12:00:00').getDay()) && 'bg-weekend')}
                   onMouseDown={(e) => e.target === e.currentTarget && onSelect?.(null)}
                   onPointerDown={(e) => startDraw(e, di)}
                   style={onCreate ? { cursor: 'crosshair' } : undefined}
@@ -360,11 +360,11 @@ export function TimeGrid({ days, items, allDay = [], flags, startHour = 0, endHo
                         onPointerDown={(e) => (p.draggable ? startDrag(e, p) : undefined)}
                         onClick={() => !p.draggable && onSelect?.(p.id)}
                         className={cx(
-                          'absolute rounded-md px-1.5 py-1 overflow-hidden text-[11.5px] leading-tight border',
+                          'absolute rounded-slot px-[7px] py-1 overflow-hidden text-[11.5px] leading-tight border',
                           p.draggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
-                          (p.look === 'outline' || p.look === 'record') && 'bg-panel',
                           p.look === 'dashed' && 'border-dashed',
-                          selectedId === p.id && 'ring-2 ring-accent z-10',
+                          p.look === 'solid' && 'shadow-xs',
+                          selectedId === p.id && 'ring-2 ring-accent shadow-pop z-10',
                           dropOn === p.id && 'ring-2 ring-accent ring-offset-1 z-20',
                           dragging && 'z-20 shadow-lg opacity-90',
                           p.dim && 'opacity-55'
@@ -376,19 +376,19 @@ export function TimeGrid({ days, items, allDay = [], flags, startHour = 0, endHo
                           width: `calc(${width}% - 4px)`,
                           transform: dragging && drag.dDay ? `translateX(${drag.dDay * 100 * p.cols}%)` : undefined,
                           ...(p.calendarEvent ? calendarVars(p.color) : areaVars(p.hue)),
-                          background: p.look === 'record' ? undefined : 'var(--a-soft)',
+                          background: p.look === 'record' ? 'repeating-linear-gradient(135deg, var(--a-soft) 0 6px, color-mix(in srgb, var(--a) 22%, var(--a-soft)) 6px 8px)' : p.id.startsWith('ghost:') ? 'var(--color-accent-soft)' : 'var(--a-soft)',
                           color: 'var(--a-ink)',
-                          borderColor: 'color-mix(in srgb, var(--a) 28%, var(--color-panel))',
-                          borderLeft: p.calendarEvent ? undefined : '3px solid var(--a)'
+                          borderColor: p.id.startsWith('ghost:') ? 'var(--color-accent)' : 'color-mix(in srgb, var(--a) 28%, var(--color-panel))',
+                          borderLeft: p.calendarEvent || p.look === 'record' || p.id.startsWith('ghost:') ? undefined : '3px solid var(--a)'
                         }}
                       >
                         <div className="flex items-start gap-1">
-                          <div className={cx('font-medium truncate flex-1', p.done && 'line-through text-muted')}>{p.title}</div>
+                          <div className={cx('font-semibold truncate flex-1', p.done && 'line-through text-muted')}>{p.title}</div>
                           {p.badge}
                         </div>
                         {p.height > 30 && (
                           <div className="text-muted text-[10.5px]">
-                            {fmtHM(minutesOfDay(new Date(p.start)))}–{fmtHM((minutesOfDay(new Date(p.end)) + (dragging && drag.resize ? drag.dy : 0) + 1440) % 1440)}
+                            {fmtHM(minutesOfDay(new Date(p.start)))}–{fmtHM((minutesOfDay(new Date(p.end)) + (dragging && drag.resize ? drag.dy : 0) + 1440) % 1440)}{p.look === 'record' && ' · logged'}
                           </div>
                         )}
                         {p.height > 46 && p.subtitle && <div className="text-muted text-[10.5px] mt-0.5 line-clamp-3">{p.subtitle}</div>}
@@ -399,8 +399,8 @@ export function TimeGrid({ days, items, allDay = [], flags, startHour = 0, endHo
                     )
                   })}
                   {di === todayIdx && nowTop > 0 && (
-                    <div className="absolute left-0 right-0 h-px bg-danger z-10 pointer-events-none" style={{ top: nowTop }}>
-                      <div className="absolute -left-1 -top-1 w-2 h-2 rounded-full bg-danger" />
+                    <div className="absolute left-0 right-0 h-0.5 bg-[image:var(--gradient-accent)] z-10 pointer-events-none" style={{ top: nowTop }}>
+                      <div className="absolute -left-1 -top-1 size-2.5 rounded-full bg-accent ring-[3px] ring-bg" />
                     </div>
                   )}
                 </div>

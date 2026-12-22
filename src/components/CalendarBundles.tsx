@@ -49,7 +49,7 @@ export function CalendarBundles({ refresh }: { refresh: unknown }) {
     <section className="space-y-3">
       <h3 className="font-semibold">Calendar proposals</h3>
       {pending.map((bundle) => (
-        <div key={bundle.id} className="rounded-md border border-line p-3 space-y-2">
+        <div key={bundle.id} className="rounded-lg border border-line bg-raised p-3 space-y-2">
           <ol className="list-decimal pl-5 space-y-2">
             {bundle.changes.map(({ change, calendar, before }, index) => (
               <li key={index}>

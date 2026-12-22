@@ -87,7 +87,7 @@ export function SetupChecklist() {
   const left = steps.filter((x) => !x.done).length
   if (!left) return null
   return (
-    <section className="rounded-2xl border border-line bg-panel p-5 @max-3xl:p-3">
+    <section className="rounded-xl border border-line bg-panel shadow-sm px-[18px] py-4 @max-3xl:p-3">
       <div className="flex items-center gap-2 mb-3">
         <span className="grid place-items-center w-7 h-7 rounded-lg bg-accent-soft text-accent">
           <Wrench size={14} />

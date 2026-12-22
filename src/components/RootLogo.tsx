@@ -1,8 +1,7 @@
-import mark from '../../docs/design/ui-rework/logo/logo-c.svg?raw'
+import fullMark from '../../docs/design/ui-rework/logo/logo-c.svg?raw'
+import smallMark from '../../docs/design/ui-rework/logo/logo-c-small.svg?raw'
 
-// The checked-in mark supplies the paths. Use the interface accent in both themes.
-const svg = mark.replace(/(stroke|fill)="(?:#[\da-f]+)"/gi, '$1="currentColor"')
-
-export function RootLogo() {
-  return <span aria-hidden="true" className="block size-[18px] shrink-0 text-accent [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: svg }} />
+export function RootLogo({ size = 18 }: { size?: number }) {
+  const svg = (size >= 32 ? fullMark : smallMark).replace(/fill="(?:#[\da-f]+)"/gi, 'fill="currentColor"')
+  return <span aria-hidden="true" style={{ width: size, height: size }} className="block shrink-0 text-accent [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: svg }} />
 }

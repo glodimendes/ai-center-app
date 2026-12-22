@@ -1,3 +1,4 @@
+import { areaColor } from '@/lib/areaColor'
 import { useState } from 'react'
 import { Check, Loader2, Moon, Sparkles } from 'lucide-react'
 import type { Block, LogStatus, Task } from '@shared/types'
@@ -6,7 +7,7 @@ import { addDays, fmtDuration, fmtHM, isoDate, minutesOfDay } from '@shared/time
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
 import { blockMinutes, blockTitle, logFor, pinFromBlock } from '@/lib/plan'
-import { askerName, categoryOf, cx, inlineMd } from '@/lib/util'
+import { askerName, cx, inlineMd } from '@/lib/util'
 import { Button, Dot, Modal } from './ui'
 
 const hm = (iso: string) => fmtHM(minutesOfDay(new Date(iso)))
@@ -74,7 +75,7 @@ export function Shutdown({ onClose }: { onClose: () => void }) {
                   <span className="w-24 shrink-0 text-muted whitespace-nowrap">
                     {hm(b.start)}–{hm(b.end)}
                   </span>
-                  <Dot color={b.kind === 'break' ? 'var(--color-faint)' : categoryOf(s, b.category).color} className="mt-1.5" />
+                  <Dot color={b.kind === 'break' ? 'var(--color-faint)' : areaColor(s, b.category)} className="mt-1.5" />
                   <span className="min-w-0">
                     <span className="font-medium">{blockTitle(b)}</span>
                     {b.chunks.length > 0 && <span className="text-muted">: {b.chunks.map((c) => title(c.taskId).replace(/\*\*|`/g, '')).join(' · ')}</span>}
@@ -145,7 +146,7 @@ function InOwnWords() {
                 <span className="w-24 shrink-0 text-muted whitespace-nowrap">
                   {hm(e.start)}–{hm(e.end)}
                 </span>
-                <Dot color={categoryOf(s, e.category).color} />
+                <Dot color={areaColor(s, e.category)} />
                 <span className="flex-1 min-w-32">
                   <span className="font-medium">{e.title}</span>
                   {task && <span className="text-faint"> · {task.title.replace(/\*\*|`/g, '')}</span>}
@@ -201,7 +202,7 @@ function LogRow({ block }: { block: Block }) {
       <span className="w-24 shrink-0 text-muted whitespace-nowrap">
         {hm(block.start)}–{hm(block.end)}
       </span>
-      <Dot color={categoryOf(s, block.category).color} />
+      <Dot color={areaColor(s, block.category)} />
       <span className="flex-1 min-w-32 truncate font-medium" title={blockTitle(block)}>
         {blockTitle(block)}
       </span>
@@ -231,7 +232,7 @@ function LeftoverRow({ task }: { task: Task }) {
   const postpone = (n: number) => act(api.patchTask(task.id, { postponed: inDays(n) }), `Not before ${inDays(n)}`)
   return (
     <div className="flex flex-wrap items-center gap-2 py-1.5">
-      <Dot color={categoryOf(s, task.category).color} />
+      <Dot color={areaColor(s, task.category)} />
       <span className={cx('flex-1 min-w-32 truncate', done && 'line-through text-muted')} dangerouslySetInnerHTML={{ __html: inlineMd(task.title) }} />
       <Button kind="ghost" disabled={done} onClick={() => void act(api.completeTask(task.id)).then(() => setDone(true))} title={task.perWeek ? 'Log a session' : 'It got done after all'}>
         <Check size={13} /> Done

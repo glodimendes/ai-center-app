@@ -1,5 +1,6 @@
+import { RootLogo } from './RootLogo'
 import { useState } from 'react'
-import { Check, FolderOpen, Sparkles, X } from 'lucide-react'
+import { Check, FolderOpen, X } from 'lucide-react'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
 import { cx } from '@/lib/util'
@@ -31,7 +32,7 @@ export function Setup() {
     <Modal onClose={() => finish()} width="max-w-xl">
       <div className="p-6 space-y-5">
         <div className="flex items-start gap-3">
-          <Sparkles size={20} className="text-accent mt-0.5" />
+          <RootLogo size={32} />
           <div className="flex-1">
             <h2 className="text-[16px] font-semibold">Welcome to AI Center</h2>
             <p className="text-[12.5px] text-muted mt-0.5">A planner over your notes and calendars that your AI tools can report to. Three quick choices; change any of them later in Settings. A checklist on Home walks you through the rest.</p>

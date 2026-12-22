@@ -1,3 +1,4 @@
+import { areaColor } from '@/lib/areaColor'
 import { useEffect, useMemo, useState } from 'react'
 import { Check, Minus, Pin, PinOff, Plus, Trash2, X } from 'lucide-react'
 import type { Block, LogStatus, Task } from '@shared/types'
@@ -68,7 +69,7 @@ export function BlockPanel() {
 
 function Shell({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
   return (
-    <aside className="w-80 shrink-0 border-l border-line bg-panel overflow-y-auto @max-6xl:absolute @max-6xl:inset-y-0 @max-6xl:right-0 @max-6xl:z-30 @max-6xl:max-w-[92%] @max-6xl:shadow-2xl">
+    <aside className="w-80 shrink-0 border-l border-line bg-panel-side overflow-y-auto @max-6xl:absolute @max-6xl:inset-y-0 @max-6xl:right-0 @max-6xl:z-30 @max-6xl:max-w-[92%] @max-6xl:shadow-pop">
       <div className="flex justify-end p-2">
         <Button kind="ghost" onClick={onClose} title="Close">
           <X size={14} />
@@ -200,7 +201,7 @@ function BlockDetail({ block, onClose }: { block: Block; onClose: () => void }) 
   return (
     <Shell onClose={onClose}>
       <div className="flex items-center gap-2 text-[11.5px] text-muted">
-        <Dot color={cat.color} /> {cat.label}
+        <Dot color={areaColor(state, block.category)} /> {cat.label}
         <span>·</span>
         <span>{record ? 'Logged time' : block.calendarName}</span>
       </div>
@@ -300,7 +301,7 @@ function BlockDetail({ block, onClose }: { block: Block; onClose: () => void }) 
             <button
               key={s}
               onClick={() => setStatus(s)}
-              className={cx('flex-1 h-7 rounded-md border text-[12px] capitalize', status === s ? 'bg-accent text-white border-accent' : 'border-line hover:bg-sunken')}
+              className={cx('flex-1 h-7 rounded-md border text-[12px] capitalize', status === s ? 'bg-accent text-white border-accent' : 'border-line hover:bg-hover')}
             >
               {s}
             </button>
@@ -330,7 +331,7 @@ function BlockDetail({ block, onClose }: { block: Block; onClose: () => void }) 
             </div>
             <div className="flex gap-1 mt-2">
               {[0.5, 0.75, 1, 1.25, 1.5].map((f) => (
-                <button key={f} onClick={() => setActual(String(Math.round((planned * f) / 5) * 5))} className="px-1.5 h-6 rounded border border-line text-[11px] text-muted hover:bg-sunken">
+                <button key={f} onClick={() => setActual(String(Math.round((planned * f) / 5) * 5))} className="px-1.5 h-6 rounded border border-line text-[11px] text-muted hover:bg-hover">
                   {fmtDuration(Math.round((planned * f) / 5) * 5)}
                 </button>
               ))}

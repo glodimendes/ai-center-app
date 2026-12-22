@@ -1,3 +1,4 @@
+import { areaColor } from '@/lib/areaColor'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Check, ChevronDown, ChevronRight, FileText, Inbox, Plus, X } from 'lucide-react'
 import { RateBar } from './Rate'
@@ -7,7 +8,7 @@ import { dueDay, endClock, isOverdue } from '@shared/deadline'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
 import { Markdown } from '@/lib/markdown'
-import { categoryOf, cx, inlineMd, relDay } from '@/lib/util'
+import { cx, inlineMd, relDay } from '@/lib/util'
 import { Button, Dot } from '@/components/ui'
 
 type Item = { key: string; primary: () => void; remove: () => void }
@@ -66,7 +67,7 @@ export function Feed({ due = [], results, card }: { due?: Task[]; results: Resul
   const bySource = [...new Set(results.map((r) => r.source))].map((source) => ({ source, list: results.filter((r) => r.source === source) }))
 
   return (
-    <section className="rounded-2xl border border-line bg-panel p-5 min-w-0">
+    <section className="rounded-xl border border-line bg-panel shadow-sm px-[18px] py-4 min-w-0">
       <div className="flex items-center gap-2 mb-3">
         <span className="grid place-items-center w-7 h-7 rounded-lg bg-accent-soft text-accent">
           <Inbox size={14} />
@@ -95,8 +96,8 @@ export function Feed({ due = [], results, card }: { due?: Task[]; results: Resul
           </div>
           <div className="text-[11px] text-faint break-words">
             {[p.source, p.link].filter(Boolean).join(' · ')}
-            {p.note && <Markdown text={p.note} onOpenDoc={openDoc} />}
           </div>
+          {p.note && <div className="mt-1 min-w-0 text-muted"><Markdown text={p.note} onOpenDoc={openDoc} /></div>}
         </Row>
       ))}
 
@@ -104,7 +105,7 @@ export function Feed({ due = [], results, card }: { due?: Task[]; results: Resul
         <div key={g.source}>
           {!card && <Label>{g.source}</Label>}
           {g.list.map((r) => (
-            <Row key={r.path} on={cursor === r.path}>
+            <Row key={r.path} on={cursor === r.path} result>
               <div className="flex items-center gap-2">
                 <button onClick={() => toggle(r.path)} className="flex-1 min-w-0 flex items-center gap-1.5 text-left text-[13px] font-medium">
                   {open.has(r.path) ? <ChevronDown size={13} className="shrink-0" /> : <ChevronRight size={13} className="shrink-0" />}
@@ -152,7 +153,7 @@ export function Feed({ due = [], results, card }: { due?: Task[]; results: Resul
       {due.map((t) => (
         <Row key={t.id} on={cursor === `due ${t.id}`}>
           <div className="flex items-center gap-2 text-[13px]">
-            <Dot color={categoryOf(s, t.category).color} />
+            <Dot color={areaColor(s, t.category)} />
             <button onClick={() => go('tasks')} className="flex-1 min-w-0 truncate text-left" dangerouslySetInnerHTML={{ __html: inlineMd(t.title) }} />
             <span className={cx('text-[10.5px] whitespace-nowrap', isOverdue(t) ? 'text-danger' : 'text-faint')}>{`${relDay(dueDay(t))} ${endClock(t)}`.trim()}</span>
             <Button onClick={() => act(api.completeTask(t.id))}>
@@ -166,7 +167,7 @@ export function Feed({ due = [], results, card }: { due?: Task[]; results: Resul
       {fresh.map((t) => (
         <Row key={t.id} on={cursor === t.id}>
           <div className="flex items-center gap-2 text-[13px]">
-            <Dot color={categoryOf(s, t.category).color} />
+            <Dot color={areaColor(s, t.category)} />
             <span className="flex-1 truncate" dangerouslySetInnerHTML={{ __html: inlineMd(t.title) }} />
             <span className="text-[10.5px] text-faint truncate">{t.due ? relDay(dueDay(t)) : t.section.at(-1)}</span>
             <Button kind="ghost" onClick={() => act(api.acknowledgeTasks([t.id]))}>
@@ -181,8 +182,8 @@ export function Feed({ due = [], results, card }: { due?: Task[]; results: Resul
 
 const Label = ({ children }: { children: ReactNode }) => <div className="text-[11px] uppercase tracking-wide font-semibold text-faint mt-3 mb-1">{children}</div>
 
-const Row = ({ on, children }: { on: boolean; children: ReactNode }) => (
-  <div ref={on ? (el) => void el?.scrollIntoView({ block: 'nearest' }) : undefined} className={cx('flex flex-col gap-1 rounded-lg px-2 py-1.5 -mx-2', on && 'bg-accent-soft')}>
+const Row = ({ on, children, result }: { on: boolean; children: ReactNode; result?: boolean }) => (
+  <div ref={on ? (el) => void el?.scrollIntoView({ block: 'nearest' }) : undefined} className={cx('flex flex-col relative overflow-hidden gap-2 rounded-lg border border-line bg-raised px-3.5 py-3 my-2', on && 'ring-1 ring-accent', result && 'before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-[image:var(--gradient-accent)]')}>
     {children}
   </div>
 )
