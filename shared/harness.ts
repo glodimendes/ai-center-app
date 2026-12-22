@@ -21,3 +21,30 @@ export type HarnessSnapshot =
   | { connection: 'absent' }
   | { connection: 'limited'; reason: HarnessLimit }
   | { connection: 'ok'; runs: HarnessRun[] }
+
+/** App-local: which thread belongs to which task. Nothing writes these yet. */
+export interface RunLink {
+  projectId: string
+  taskId: string
+  threadId: string
+}
+
+export interface LinkedRun {
+  taskId: string
+  threadId: string
+  run?: HarnessRun
+  /** The list was read and the thread isn't in it, as of `asOf`. Without `run` or this, nothing is known yet. */
+  missing: boolean
+}
+
+export interface RunsView {
+  projectId: string
+  connection: 'loading' | HarnessSnapshot['connection']
+  reason?: HarnessLimit
+  /** When `runs` were last read; kept through later failures. */
+  asOf?: string
+  /** `runs` may no longer be true. */
+  stale: boolean
+  runs: HarnessRun[]
+  links: LinkedRun[]
+}

@@ -1,0 +1,7 @@
+[
+  { "projectId": "project-a", "taskId": "task-1", "threadId": "t-running" },
+  { "projectId": "project-a", "taskId": "task-1", "threadId": "t-completed" },
+  { "projectId": "project-a", "taskId": "task-2", "threadId": "t-gone" },
+  { "projectId": "project-a", "taskId": "task-3", "threadId": "t-other" },
+  { "projectId": "project-b", "taskId": "task-1", "threadId": "t-other" }
+]
