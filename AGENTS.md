@@ -4,7 +4,7 @@ Read this first, then `README.md` (what the app is, install, safety), `docs/plan
 
 ## What this is
 
-AI Center (formerly AI Center Planner) is a macOS Electron app: **feed → day plan → log** over the user's Markdown knowledge base ("the vault", any folder, typically an Obsidian vault under git) and their calendars (macOS Calendar by default, Google directly as an option). The app runs its own assistant (scheduled runs and a chat, both Claude Code with only AI Center's tools) and a few one-shot AI features; outside tools (AionUI, Claude Code, Codex) reach it through its MCP server.
+AI Center (formerly AI Center Planner) is a macOS Electron app: **feed → day plan → log** over the user's Markdown knowledge base ("the vault", any folder, typically an Obsidian vault under git) and their calendars (Google directly by default for a new setup, or macOS Calendar). The app runs its own assistant (scheduled runs and a chat, both Claude Code with only AI Center's tools) and a few one-shot AI features; outside tools (AionUI, Claude Code, Codex) reach it through its MCP server.
 
 The UI is in English. Task text is whatever language the user writes, and it must be kept verbatim.
 
