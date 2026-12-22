@@ -5,9 +5,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { AppState } from '@shared/api'
 import { isProjectResult } from '@shared/dashboard'
 import { dueText, isOverdue } from '@shared/deadline'
-import { PROJECTS_DIR, TODOS_FILE } from '@shared/paths'
+import { PROJECTS_DIR, TODOS_FILE, archiveFile } from '@shared/paths'
 import { VaultService } from '../electron/main/vault/service'
-import { deadlines, loggedMinutes, nextActions, projectTasks } from '../src/lib/dashboard'
+import { deadlines, nextActions, progress, projectProposals, projectTasks, weeklyMinutes } from '../src/lib/dashboard'
 
 const spec = { headings: ['sample'], area: 'work' }
 // Tests run in Europe/Zurich.
@@ -75,13 +75,45 @@ describe('project dashboard view', () => {
     expect(dueText(list[0])).toBe('2026-12-22, ends 16:00 here')
   })
 
-  it('takes every area when none is named, and sums the time logged on the project\'s tasks', () => {
-    const { tasks } = state().vault
-    expect(titles(projectTasks(tasks, { headings: ['sample'] }))).toContain('Wrong area')
-    const id = (title: string) => tasks.find((t) => t.title === title)!.id
-    const log = (taskIds: string[], actualMin: number, status = 'done') => ({ taskIds, actualMin, status })
-    const weeks = { w: { log: [log([id('Finished')], 30), log([id('Urgent one'), id('Elsewhere')], 45, 'partial'), log([id('Elsewhere')], 60), log([id('Parent')], 90, 'skipped')] } }
-    expect(loggedMinutes(weeks as never, tasks, spec)).toBe(75)
+  it('takes every area when none is named', () => {
+    expect(titles(projectTasks(state().vault.tasks, { headings: ['sample'] }))).toContain('Wrong area')
+  })
+
+  it('counts checked tasks of all, archived ones included and canceled ones not', () => {
+    put(`${PROJECTS_DIR}/sample.md`, '# Sample\n')
+    put(TODOS_FILE, TODOS.replace('- [ ] Urgent one', '- [-] Dropped\n- [ ] Urgent one'))
+    put(archiveFile('2026'), '# Done tasks 2026\n\n## 2026-12-14 (2026-W51)\n\n### Work › Sample\n\n- [x] Old one\n  - [x] Old part\n- [-] Old dropped\n\n### Work › Other\n\n- [x] Not ours\n')
+    const { archived } = service().dashboards().projects[0]
+    expect(progress(state().vault.tasks, spec, archived)).toEqual({ done: 3, total: 9 })
+    expect(progress([], spec, [])).toEqual({ done: 0, total: 0 })
+  })
+
+  it('sums logged time for this week and the 4 before, keeping tasks that were archived', () => {
+    put(`${PROJECTS_DIR}/sample.md`, '# Sample\n')
+    const before = state().vault.tasks
+    const id = (title: string) => before.find((t) => t.title === title)!.id
+    const log = (taskIds: string[], actualMin: number, start = '2026-12-22T09:00:00', status = 'done') => ({ taskIds, actualMin, start, status })
+    const weeks = { w: { log: [
+      log([id('Finished')], 30, '2026-12-14T09:00:00'),
+      log([id('Urgent one'), id('Elsewhere')], 45, '2026-12-22T09:00:00', 'partial'),
+      log([id('Elsewhere')], 60),
+      log([id('Parent')], 90, '2026-12-22T09:00:00', 'skipped'),
+      log([id('Parent')], 15, '2026-11-20T09:00:00'),
+      log([id('Parent')], 500, '2026-11-15T09:00:00')
+    ] } }
+    service().archiveDone(new Date(2026, 11, 22))
+    const { archived } = service().dashboards().projects[0]
+    const rows = weeklyMinutes(weeks as never, state().vault.tasks, spec, archived, new Date(2026, 11, 22, 12))
+    expect(rows.map((r) => r.monday)).toEqual(['2026-12-21', '2026-12-14', '2026-12-07', '2026-11-30', '2026-11-23'])
+    expect(rows.map((r) => r.minutes)).toEqual([45, 30, 0, 0, 0])
+  })
+
+  it('shows only the pending proposals meant for the project', () => {
+    const proposal = (text: string, heading?: string, source = 'tool') => ({ id: text, vault, source, text, heading, createdAt: '2026-12-22T10:00:00' })
+    const all = [proposal('full', 'Work › Sample'), proposal('name', 'sample'), proposal('source', undefined, 'Sample'), proposal('other area', 'Personal › Sample'), proposal('other', 'Other'), proposal('none')]
+    const { sections } = state().vault
+    expect(projectProposals(all, sections, { ...spec, id: 'sample' }).map((p) => p.text)).toEqual(['full', 'name', 'source'])
+    expect(projectProposals([], sections, { ...spec, id: 'sample' })).toEqual([])
   })
 
   it('lists each project with its latest results, matched by ref alone', () => {

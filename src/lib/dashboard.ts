@@ -1,27 +1,52 @@
 // What a project dashboard shows, from the tasks already loaded. Read-only.
 import { dueEndMs } from '@shared/deadline'
 import type { AppState } from '@shared/api'
-import { slugOf, type ProjectDashboard } from '@shared/dashboard'
-import { isoDate } from '@shared/time'
-import type { Task, WeekData } from '@shared/types'
+import { inProject, slugOf, type ProjectDashboard } from '@shared/dashboard'
+import type { Proposal } from '@shared/feed'
+import { addDays, isoDate, weekStart } from '@shared/time'
+import type { Section, Task, WeekData } from '@shared/types'
 import { SORTS } from './taskSort'
 
 type Scope = Pick<ProjectDashboard, 'headings' | 'area'>
 
-/** A project's tasks, done ones too: under one of its headings, and in its area when the spec names one. */
-function allTasks(tasks: Task[], project: Scope): Task[] {
-  return tasks.filter((t) => (!project.area || t.category === project.area) && t.section.some((h) => project.headings.includes(slugOf(h))))
-}
+const allTasks = (tasks: Task[], project: Scope) => tasks.filter((t) => inProject(t, project))
 
 export const projectTasks = (tasks: Task[], project: Scope) => allTasks(tasks, project).filter((t) => !t.done)
 
-/** Minutes logged on the project's tasks in the weekly files. A block shared with other work counts whole. */
-export function loggedMinutes(weeks: Record<string, WeekData>, tasks: Task[], project: Scope): number {
-  const ids = new Set(allTasks(tasks, project).map((t) => t.id))
-  return Object.values(weeks)
-    .flatMap((w) => w.log)
-    .filter((l) => l.status !== 'skipped' && l.taskIds?.some((id) => ids.has(id)))
-    .reduce((sum, l) => sum + l.actualMin, 0)
+type Archived = ProjectDashboard['archived']
+
+/** Checked and all tasks of the project, archived ones included; canceled tasks count in neither. */
+export function progress(tasks: Task[], project: Scope, archived: Archived): { done: number; total: number } {
+  const all = [...allTasks(tasks, project), ...(archived ?? [])].filter((t) => t.status !== 'canceled')
+  return { done: all.filter((t) => t.status === 'done').length, total: all.length }
+}
+
+/**
+ * Minutes logged on the project's tasks in this week and the 4 before it, newest first, by each week's Monday.
+ * A block shared with other work counts whole.
+ */
+export function weeklyMinutes(weeks: Record<string, WeekData>, tasks: Task[], project: Scope, archived: Archived, now = new Date()): { monday: string; minutes: number }[] {
+  const ids = new Set([...allTasks(tasks, project), ...(archived ?? [])].map((t) => t.id))
+  const out = [0, 1, 2, 3, 4].map((n) => ({ monday: isoDate(addDays(weekStart(now), -7 * n)), minutes: 0 }))
+  for (const l of Object.values(weeks).flatMap((w) => w.log)) {
+    if (l.status === 'skipped' || !l.taskIds?.some((id) => ids.has(id))) continue
+    const monday = isoDate(weekStart(new Date(l.start)))
+    const week = out.find((w) => w.monday === monday)
+    if (week) week.minutes += l.actualMin
+  }
+  return out
+}
+
+/** Pending proposals for the project: suggested for one of its headings, or sent under its name. */
+export function projectProposals(proposals: Proposal[], sections: Section[], project: Scope & Pick<ProjectDashboard, 'id'>): Proposal[] {
+  return proposals.filter((p) => {
+    if (slugOf(p.source) === slugOf(project.id)) return true
+    const want = p.heading?.trim().toLowerCase()
+    if (!want) return false
+    // The section Accept would preselect; a heading that isn't in the task file yet is read as written.
+    const section = sections.find((s) => s.path.join(' › ').toLowerCase() === want) ?? sections.find((s) => s.path.at(-1)!.toLowerCase() === want)
+    return section ? inProject({ section: section.path, category: section.category }, project) : !project.area && p.heading!.split('›').some((h) => project.headings.includes(slugOf(h)))
+  })
 }
 
 /** Open tasks with nothing open below them and not postponed, most pressing first. */

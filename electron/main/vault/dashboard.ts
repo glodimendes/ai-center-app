@@ -2,11 +2,15 @@ import { closeSync, constants, fstatSync, openSync, readSync, readdirSync, realp
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { load } from 'js-yaml'
 import { DEFAULT_WIDGETS, MAX_DASHBOARD_BYTES, checkDashboard, isProjectId, slugOf, type DashboardRead, type ProjectDashboard } from '@shared/dashboard'
-import { PREFERENCES_FILE, PROJECTS_DIR, dashboardFile } from '@shared/paths'
+import { resolveCategory } from '@shared/categories'
+import { ARCHIVE_DIR, PREFERENCES_FILE, PROJECTS_DIR, TODOS_FILE, dashboardFile } from '@shared/paths'
+import type { CategoryPref, Task } from '@shared/types'
+import { parseTasks, taskId } from './parser'
 import { DEFAULT_PREFERENCES, parsePreferences } from './preferences'
 
 const MAX_PREFERENCES_BYTES = 1024 * 1024
 const MAX_HUB_BYTES = 1024 * 1024
+const MAX_ARCHIVE_BYTES = 4 * 1024 * 1024
 // The frontmatter between two --- lines; what follows is the user's notes.
 const FRONT_RE = /^\uFEFF?---\r?\n(?:([\s\S]*?)\r?\n)??(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/
 // macOS O_NOFOLLOW_ANY (not in Node's constants): no part of the path may be a link, so a folder swapped for one
@@ -94,8 +98,35 @@ function projectIds(vault: string): string[] {
   }
 }
 
-/** Every project's dashboard, without its results. */
-export function readProjects(vault: string): Omit<ProjectDashboard, 'results'>[] {
+/** The archived tasks, as they were in the task file: its heading path and id. Null when a file can't be read. */
+export function readArchive(vault: string, categories: CategoryPref[]): Task[] | null {
+  let names: string[]
+  try {
+    const dir = realInside(vault, ARCHIVE_DIR)
+    if (dir === null) return null
+    names = readdirSync(dir).filter((f) => /^done-\d{4}\.md$/.test(f)).sort()
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'ENOENT' ? [] : null
+  }
+  const seen = new Map<string, number>()
+  const out: Task[] = []
+  for (const name of names) {
+    const text = readInside(vault, `${ARCHIVE_DIR}/${name}`, MAX_ARCHIVE_BYTES)
+    if (typeof text !== 'string') return null
+    // The archive keeps each task's headings as one "### A › B" line.
+    for (const t of parseTasks(text, TODOS_FILE, categories, new Date()).tasks) {
+      const path = t.section.at(-1)?.split(' › ') ?? []
+      const key = `${path.join('>')}|${t.title.toLowerCase()}`
+      const n = seen.get(key) ?? 0
+      seen.set(key, n + 1)
+      out.push({ ...t, id: taskId(TODOS_FILE, path, t.title, n), section: path, category: resolveCategory(path, categories) })
+    }
+  }
+  return out
+}
+
+/** Every project's dashboard, without its results and archived tasks. */
+export function readProjects(vault: string): Omit<ProjectDashboard, 'results' | 'archived'>[] {
   return projectIds(vault).map((id) => {
     const { title, headings } = hubOf(vault, id)
     const read = readDashboard(vault, id)

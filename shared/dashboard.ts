@@ -2,6 +2,8 @@
 // dashboard file (shared/paths.ts, the user's own, read-only for the app) narrows or reorders it. A small fixed
 // schema, so it can only choose among what the app already knows how to show (no queries, paths, links or markup).
 
+import type { TaskStatus } from './types'
+
 export const DASHBOARD_WIDGETS = ['next-actions', 'deadlines', 'progress', 'time', 'results', 'proposals'] as const
 export type DashboardWidget = (typeof DASHBOARD_WIDGETS)[number]
 export const DEFAULT_WIDGETS: DashboardWidget[] = ['next-actions', 'deadlines', 'results', 'time']
@@ -38,6 +40,8 @@ export interface ProjectDashboard {
   problem?: string
   /** The latest results posted for the project, newest first. */
   results: { path: string; title: string; source: string; created: string }[]
+  /** Its tasks already moved to the archive, under the ids they had in the task file. Null: the archive couldn't be read. */
+  archived: { id: string; status?: TaskStatus }[] | null
 }
 
 /** Every project in the vault, with when it was read (ISO, UTC) and when the task list last changed. */
@@ -52,6 +56,10 @@ export const isProjectId = (id: string) => /^[^./\\\p{Cc}][^/\\\p{Cc}]{0,99}$/u.
 
 /** How headings and project names are compared: case, Markdown marks and punctuation don't count. */
 export const slugOf = (text: string) => text.normalize('NFC').toLowerCase().replace(/[*`]/g, '').replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-|-$/g, '')
+
+/** Under one of the project's headings, and in its area when the spec names one. */
+export const inProject = (at: { section: string[]; category: string }, project: { headings: string[]; area?: string }) =>
+  (!project.area || at.category === project.area) && at.section.some((h) => project.headings.includes(slugOf(h)))
 
 /** A result belongs to a project when its ref is the project id, or starts with it and ":" or "/". The source doesn't count. */
 export function isProjectResult(result: { ref?: string }, id: string): boolean {

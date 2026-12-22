@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { DashboardList, DashboardWidget, ProjectDashboard } from '@shared/dashboard'
 import { dueText, isOverdue } from '@shared/deadline'
 import { fmtDuration } from '@shared/time'
 import { PROJECTS_DIR, dashboardFile } from '@shared/paths'
 import { act, useStore } from '@/store/app'
 import { api } from '@/lib/api'
-import { deadlines, loggedMinutes, nextActions, projectTasks } from '@/lib/dashboard'
+import { deadlines, nextActions, progress, projectProposals, projectTasks, weeklyMinutes } from '@/lib/dashboard'
 import { categoryOf, cx } from '@/lib/util'
 import { Button, Header } from '@/components/ui'
 
@@ -35,50 +35,82 @@ export function Dashboards() {
       </Header>
       <div className="flex-1 min-h-0 overflow-y-auto px-7 @max-3xl:px-4 py-4 space-y-6">
         {list && !list.projects.length && <p className="text-muted">No projects yet. Each note directly in {PROJECTS_DIR}/ gets a dashboard.</p>}
-        {list?.projects.map((p) => <Project key={p.id} project={p} />)}
+        {list?.projects.map((p) => <Project key={p.id} project={p} asOf={when(list.readAt)} />)}
       </div>
     </div>
   )
 }
 
-function Project({ project }: { project: ProjectDashboard }) {
+function Project({ project, asOf }: { project: ProjectDashboard; asOf: string }) {
   const s = useStore((st) => st.state)!
   const area = project.area ? categoryOf(s, project.area).label : undefined
   const empty = !projectTasks(s.vault.tasks, project).length
-  const later = project.widgets.filter((w) => w === 'progress' || w === 'proposals')
-  const title = (text: string) => <h3 className="text-[12px] font-semibold uppercase tracking-wide text-faint">{text}</h3>
+  const none = `No open tasks under a heading for “${project.label}”${area ? ` in ${area}` : ''}.`
+  const line = (text: string) => <p className="py-1 text-muted break-words">{text}</p>
+  const box = (w: DashboardWidget, title: string, body: ReactNode) => (
+    <div key={w}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <h3 className="text-[12px] font-semibold uppercase tracking-wide text-faint">{title}</h3>
+        <span className="text-xs text-faint">data as of {asOf}</span>
+      </div>
+      {body}
+    </div>
+  )
   const widget = (w: DashboardWidget) => {
     if (w === 'results')
-      return (
-        <div key={w}>
-          {title('Latest results')}
-          {!project.results.length && <p className="py-1 text-muted">No results for this project.</p>}
+      return box(w, 'Latest results', !project.results.length ? line('No results for this project.') : (
+        <ul>
+          {project.results.map((r) => (
+            <li key={r.path} className="flex items-start gap-3 border-t border-line py-1.5">
+              <span className="min-w-0 flex-1 break-words">{r.title}</span>
+              <span className="shrink-0 text-xs text-muted">{r.source} · {r.created.slice(0, 10)}</span>
+            </li>
+          ))}
+        </ul>
+      ))
+    if (w === 'progress') {
+      const { done, total } = progress(s.vault.tasks, project, project.archived)
+      return box(w, 'Progress', (
+        <>
+          {line(total ? `${done} of ${total} tasks checked` : 'No tasks to count.')}
+          {total > 0 && <progress className="block w-full h-1.5 accent-accent-btn" value={done} max={total} aria-label="Tasks checked" />}
+          {!project.archived && <p className="text-xs text-warn">The task archive can't be read, so archived tasks aren't counted.</p>}
+        </>
+      ))
+    }
+    if (w === 'time') {
+      const weeks = weeklyMinutes(s.vault.weeks, s.vault.tasks, project, project.archived)
+      return box(w, 'Logged time', !weeks.some((x) => x.minutes) ? line('No time logged this week or the 4 weeks before.') : (
+        <ul>
+          {weeks.map((x, i) => (
+            <li key={x.monday} className="flex items-start gap-3 border-t border-line py-1.5">
+              <span className="min-w-0 flex-1">{i ? `Week of ${x.monday}` : 'This week'}</span>
+              <span className="shrink-0 text-muted">{fmtDuration(x.minutes)}</span>
+            </li>
+          ))}
+        </ul>
+      ))
+    }
+    if (w === 'proposals') {
+      const list = projectProposals(s.feed.proposals, s.vault.sections, project)
+      return box(w, 'Proposed tasks', !list.length ? line('No proposed tasks waiting for this project.') : (
+        <>
           <ul>
-            {project.results.map((r) => (
-              <li key={r.path} className="flex items-start gap-3 border-t border-line py-1.5">
-                <span className="min-w-0 flex-1 break-words">{r.title}</span>
-                <span className="shrink-0 text-xs text-muted">{r.source} · {r.created.slice(0, 10)}</span>
+            {list.slice(0, LIMIT).map((p) => (
+              <li key={p.id} className="flex items-start gap-3 border-t border-line py-1.5">
+                <span className="min-w-0 flex-1 break-words">{p.text}</span>
+                <span className="shrink-0 text-xs text-muted">{p.source} · {p.createdAt.slice(0, 10)}</span>
               </li>
             ))}
           </ul>
-        </div>
-      )
-    if (w === 'time') {
-      const minutes = loggedMinutes(s.vault.weeks, s.vault.tasks, project)
-      return (
-        <div key={w}>
-          {title('Logged time')}
-          <p className="py-1 text-muted">{minutes ? `${fmtDuration(minutes)} on this project's tasks` : 'No time logged.'}</p>
-        </div>
-      )
+          <p className="text-xs text-faint">{list.length > LIMIT ? `${list.length - LIMIT} more. ` : ''}Accept or clear them on Home.</p>
+        </>
+      ))
     }
-    if ((w !== 'next-actions' && w !== 'deadlines') || empty) return null
     const next = w === 'next-actions'
     const tasks = next ? nextActions(s, project) : deadlines(s.vault.tasks, project)
-    return (
-      <div key={w}>
-        {title(next ? 'Next actions' : 'Deadlines')}
-        {!tasks.length && <p className="py-1 text-muted">{next ? 'Nothing to do now.' : 'No deadlines.'}</p>}
+    return box(w, next ? 'Next actions' : 'Deadlines', !tasks.length ? line(empty ? none : next ? 'Nothing to do now.' : 'No deadlines.') : (
+      <>
         <ul>
           {tasks.slice(0, LIMIT).map((t) => (
             <li key={t.id} className="flex items-start gap-3 border-t border-line py-1.5">
@@ -88,8 +120,8 @@ function Project({ project }: { project: ProjectDashboard }) {
           ))}
         </ul>
         {tasks.length > LIMIT && <p className="text-xs text-faint">{tasks.length - LIMIT} more in Tasks.</p>}
-      </div>
-    )
+      </>
+    ))
   }
   return (
     <section className="space-y-2">
@@ -99,9 +131,7 @@ function Project({ project }: { project: ProjectDashboard }) {
           {dashboardFile(project.id)} isn't used, so this is the default. {project.problem}
         </p>
       )}
-      {empty && <p className="text-muted">No open tasks under a heading for “{project.label}”{area ? ` in ${area}` : ''}.</p>}
       {project.widgets.map(widget)}
-      {later.length > 0 && <p className="text-xs text-faint">Not shown yet: {later.join(', ')}.</p>}
     </section>
   )
 }

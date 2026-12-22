@@ -34,7 +34,9 @@ A project's tasks are those under a heading named like the project, at any depth
 |---|---|---|
 | `next-actions` | Open tasks with no open subtasks and not postponed, by priority, then deadline | yes |
 | `deadlines` | Open tasks with a deadline of their own, soonest first, in the deadline's time zone; past ones are marked overdue | yes |
+| `progress` | Checked tasks of all tasks, subtasks and tasks already in the archive (`tasks/archive/`) included; canceled ones count in neither | no |
 | `results` | The 5 latest posted results (not dismissed) whose `ref` is the project's file name, or starts with it and `:` or `/`; the source doesn't count | yes |
-| `time` | Time logged in the weekly files on the project's tasks, done ones included; skipped blocks don't count | yes |
+| `time` | Time logged in the weekly files on the project's tasks, done and archived ones included, for this week and each of the 4 before it; skipped blocks don't count | yes |
+| `proposals` | Proposed tasks still waiting for Accept, suggested for one of the project's headings or sent with the project's name as source; accepting stays on Home | no |
 
-Each task list shows 10 tasks. Task text appears as written. `progress` and `proposals` are accepted but not shown yet. The screen shows when it read the files and when the task list last changed, and reads again when the vault changes; after editing only a project file, press Refresh.
+Each task list shows 10 entries. Task text appears as written. Each widget says when its data was read. The screen shows when it read the files and when the task list last changed, and reads again when the vault changes; after editing only a project file, press Refresh.

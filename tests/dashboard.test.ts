@@ -96,7 +96,7 @@ describe('project dashboard specs', () => {
     put(join(vault, 'projects/sample/history.md'), '# The Sample: history\n')
     put(join(vault, 'projects/README.md'), '# Projects\n')
     const list = new VaultService(vault, () => false, () => {}).dashboards().projects
-    expect(list).toEqual([{ id: 'sample', label: 'The Sample', headings: ['sample', 'the-sample'], area: undefined, widgets: ['next-actions', 'deadlines', 'results', 'time'], results: [] }])
+    expect(list).toEqual([{ id: 'sample', label: 'The Sample', headings: ['sample', 'the-sample'], area: undefined, widgets: ['next-actions', 'deadlines', 'results', 'time'], results: [], archived: [] }])
   })
 
   it('takes the spec from the sample project, and falls back to the default when it is malformed', () => {
