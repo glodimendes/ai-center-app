@@ -20,6 +20,12 @@ export interface Drag {
   resize: boolean
 }
 
+/** A plain click on empty time asks for an hour from the half hour clicked, inside the same day. */
+export function clickSlot(minute: number): { from: number; to: number } {
+  const from = Math.max(0, Math.min(23 * 60, Math.floor(minute / 30) * 30))
+  return { from, to: Math.min(24 * 60 - 15, from + 60) }
+}
+
 /** Follows a drag that started on an item: a click selects it, a drag moves it (or, from its bottom edge, resizes it). */
 export function dragItem(
   target: PointerSource,

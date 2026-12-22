@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, ChevronLeft, ChevronRight, CloudUpload, ListChecks, Moon, PanelLeft, Plus, RefreshCw, Sparkles, X } from 'lucide-react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { AlertTriangle, ChevronDown, ChevronLeft, ChevronRight, CloudUpload, ListChecks, MoreHorizontal, Moon, Plus, RefreshCw, Sparkles, X } from 'lucide-react'
 import { useSaved } from '@/lib/useSaved'
 import { isoDate, isoWeek, parseDate } from '@shared/time'
 import type { Block } from '@shared/types'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
-import { MODES, dueFlags, rangeDays, rangeTitle, shiftDate, type CalMode, type PlanScope } from '@/lib/calendar'
+import { MODES, dueFlags, rangeDays, rangeTitle, shiftDate, shortRangeTitle, type CalMode, type PlanScope } from '@/lib/calendar'
 import { ghostItems, gridItems, moveEvent, pinForTask, pinFromBlock } from '@/lib/plan'
 import { cx } from '@/lib/util'
 import { TimeGrid } from '@/components/TimeGrid'
@@ -20,7 +20,7 @@ import { PlanPanel } from '@/components/PlanPanel'
 import { SyncDialog } from '@/components/SyncDialog'
 import { Shutdown } from '@/components/Shutdown'
 import { NewSlot, type SlotDraft } from '@/components/NewSlot'
-import { Button, Header, Segmented, MoreMenu, useEscape } from '@/components/ui'
+import { Button, Header, Popover, Segmented } from '@/components/ui'
 
 export function Calendar({ chatBundles }: { chatBundles?: import('@shared/calendar-bundles').CalendarBundle[] }) {
   const { state, day, setDay, calMode, setCalMode, openCalendar, selectedBlockId, selectBlock, go, planOpen, setPlanOpen } = useStore()
@@ -28,13 +28,9 @@ export function Calendar({ chatBundles }: { chatBundles?: import('@shared/calend
   const [draft, setDraft] = useState<SlotDraft | null>(null)
   const [sync, setSync] = useState(false)
   const [wrapUp, setWrapUp] = useState(false)
-  // As in Google Calendar: calendars on the left, tasks in a panel on the right; either can be put away.
-  const [sidebar, setSidebar] = useSaved('calendar-sidebar', true)
+  // The grid has the width to itself; the task drawer is for placing several tasks in one sitting.
   const [tasksOpen, setTasksOpen] = useSaved('calendar-tasks', false)
-  // Narrow windows: the left pane is a drawer over the calendar.
-  const [paneOpen, setPaneOpen] = useState(false)
   const [dragging, setDragging] = useState(false)
-  useEscape(() => setPaneOpen(false), paneOpen)
   const [scope, setScope] = useState<PlanScope>('week')
   const [proposed, setProposed] = useState<Block[]>([])
   const manual = s.settings.planning !== 'auto'
@@ -117,42 +113,43 @@ export function Calendar({ chatBundles }: { chatBundles?: import('@shared/calend
     }
   }
 
+  const commands = [
+    { label: 'Compare with the calendar…', icon: <CloudUpload size={14} />, onClick: () => setSync(true), hidden: !manual || !s.calendar.connected },
+    { label: 'Wrap up the day', icon: <Moon size={14} />, onClick: () => setWrapUp(true), hidden: !(calMode === 'day' && day === today) },
+    { label: 'Refresh calendar', icon: <RefreshCw size={14} />, onClick: () => void act(api.refreshCalendar()) }
+  ]
+
   const warnings = s.plan.warnings.length
-  const rules = (s.plan.ruleDays ?? []).filter((r) => r.day === day).map((r) => r.label)
   const badges: Record<string, string[]> = {}
   for (const r of s.plan.ruleDays ?? []) (badges[r.day] ??= []).push(r.label)
   const sub =
     calMode === 'day'
-      ? [date.toLocaleDateString(undefined, { weekday: 'long' }), ...rules].join(' · ')
+      ? date.toLocaleDateString(undefined, { weekday: 'long' })
       : calMode === 'week'
         ? `Week ${isoWeek(date).split('-W')[1]}`
         : undefined
 
   return (
     <div className="on-window flex-1 min-h-0 flex flex-col">
-      <Header title={rangeTitle(calMode, day)} sub={sub}>
-        <Button kind="ghost" onClick={() => setPaneOpen(!paneOpen)} className={cx('@4xl:hidden', paneOpen && 'bg-sunken')} title="Show calendars">
-          <PanelLeft size={14} />
-        </Button>
-        <span className="hidden @4xl:flex">
-          <Button kind="ghost" onClick={() => setSidebar(!sidebar)} title={sidebar ? 'Hide the sidebar' : 'Show the sidebar'}>
-            <PanelLeft size={14} />
-          </Button>
-        </span>
-        {!sidebar && (
-          <Button onClick={() => draftOn(day)} title="New event or time block (c)">
-            <Plus size={14} />
-          </Button>
-        )}
-        <Button onClick={() => setDay(today)}>Today</Button>
-        <Button kind="ghost" onClick={() => move(-1)} title="Previous (k)">
-          <ChevronLeft size={14} />
-        </Button>
-        <Button kind="ghost" onClick={() => move(1)} title="Next (j)">
-          <ChevronRight size={14} />
-        </Button>
-        <Segmented label="Calendar view" className="@max-5xl:hidden" value={calMode} onChange={setCalMode} options={MODES.map((m) => ({ key: m.key, label: m.label, title: `${m.label} (${m.hotkey})` }))} />
-        <select value={calMode} onChange={(e) => setCalMode(e.target.value as CalMode)} className="@5xl:hidden h-7 rounded-md bg-sunken px-1 text-[12px]">
+      <Header
+        title={<DatePicker day={day} days={days} calMode={calMode} onPick={(d) => openCalendar(d, calMode === 'month' || calMode === 'agenda' ? 'day' : calMode)} />}
+        sub={sub}
+        nav={
+          <>
+            <Button kind="ghost" onClick={() => move(-1)} title="Previous (k)">
+              <ChevronLeft size={14} />
+            </Button>
+            <Button onClick={() => setDay(today)} title="Go to today (t)">
+              Today
+            </Button>
+            <Button kind="ghost" onClick={() => move(1)} title="Next (j)">
+              <ChevronRight size={14} />
+            </Button>
+          </>
+        }
+      >
+        <Segmented label="Calendar view" className="@max-4xl:hidden" value={calMode} onChange={setCalMode} options={MODES.map((m) => ({ key: m.key, label: m.label, title: `${m.label} (${m.hotkey})` }))} />
+        <select aria-label="Calendar view" value={calMode} onChange={(e) => setCalMode(e.target.value as CalMode)} className="@4xl:hidden h-7 rounded-md bg-sunken px-1 text-[12px]">
           {MODES.map((m) => (
             <option key={m.key} value={m.key}>
               {m.label}
@@ -160,57 +157,36 @@ export function Calendar({ chatBundles }: { chatBundles?: import('@shared/calend
           ))}
         </select>
         {warnings > 0 && (
-          <Button kind="ghost" onClick={() => go('alerts')} className="text-warn" title="Open Alerts">
+          <Button kind="ghost" onClick={() => go('alerts')} className="text-warn @max-xl:hidden" title="Open Alerts">
             <AlertTriangle size={13} /> {warnings}
           </Button>
         )}
-        <Button kind={planOpen ? 'primary' : 'default'} onClick={() => setPlanOpen(!planOpen)} label="Plan" title="Plan on request: your usual way, or say how">
-          <Sparkles size={13} />
-        </Button>
-        <Button kind={tasksShown ? 'primary' : 'default'} onClick={toggleTasks} label="Tasks" title={tasksShown ? 'Close the tasks' : 'Open the tasks beside the calendar'}>
-          <ListChecks size={13} />
-        </Button>
         {!manual && (
           <Button onClick={() => setSync(true)} disabled={!s.calendar.connected} label="Sync" title={s.calendar.connected ? 'Review and push planned blocks to your calendar' : 'Connect your calendar in Settings'}>
             <CloudUpload size={13} />
           </Button>
         )}
-        <MoreMenu
-          items={[
-            { label: 'Compare with the calendar…', icon: <CloudUpload size={14} />, onClick: () => setSync(true), hidden: !manual || !s.calendar.connected },
-            { label: 'Wrap up the day', icon: <Moon size={14} />, onClick: () => setWrapUp(true), hidden: !(calMode === 'day' && day === today) },
-            { label: 'Refresh calendar', icon: <RefreshCw size={14} />, onClick: () => void act(api.refreshCalendar()) }
-          ]}
-        />
+        <CalendarMenu commands={[...commands, { label: tasksShown ? 'Close the task drawer' : 'Open the task drawer', icon: <ListChecks size={14} />, onClick: toggleTasks }]} />
+        <Button kind={planOpen ? 'primary' : 'default'} onClick={() => setPlanOpen(!planOpen)} label="Plan" title="Plan on request: your usual way, or say how">
+          <Sparkles size={13} />
+        </Button>
+        <span className="flex @max-4xl:hidden">
+          <Button kind={tasksShown ? 'primary' : 'default'} onClick={toggleTasks} title={tasksShown ? 'Close the task drawer' : 'Task drawer: place several tasks by dragging'}>
+            <ListChecks size={14} />
+          </Button>
+        </span>
+        <Button kind="primary" onClick={() => draftOn(day)} title="New event or time block (c)">
+          <Plus size={14} /> New
+        </Button>
       </Header>
 
       {calMode === 'week' && (
-        <div className="border-b border-line/50 px-6 @max-3xl:px-3 py-2.5">
+        <div className="border-b border-line/50 px-6 @max-3xl:px-3 py-2.5 empty:hidden">
           <BudgetBars week={isoWeek(date)} />
         </div>
       )}
 
       <div className="relative flex-1 min-h-0 flex">
-        {paneOpen && <div className="hidden @max-4xl:block absolute inset-0 z-40 bg-black/20" onMouseDown={() => setPaneOpen(false)} />}
-        <section
-          className={cx(
-            'w-[200px] shrink-0 border-r border-line/50 flex flex-col min-h-0 overflow-y-auto bg-bg',
-            '@max-4xl:absolute @max-4xl:inset-y-0 @max-4xl:left-0 @max-4xl:z-50 @max-4xl:w-[min(300px,92%)] @max-4xl:shadow-pop',
-            !sidebar && '@4xl:hidden',
-            !paneOpen && '@max-4xl:hidden'
-          )}
-        >
-          <div className="px-3 pt-3">
-            <Button kind="primary" className="w-full justify-center" onClick={() => draftOn(day)} title="New event or time block (c)">
-              <Plus size={14} /> Create
-            </Button>
-          </div>
-          <div className="px-3 py-3 shrink-0">
-            <MiniMonth selected={day} range={days} onPick={(d) => openCalendar(d, calMode === 'month' || calMode === 'agenda' ? 'day' : calMode)} />
-          </div>
-          <CalendarList />
-        </section>
-
         {calMode === 'month' ? (
           <MonthGrid days={days} month={day} items={items} allDay={allDay} flags={flags} selectedId={selectedBlockId} onSelect={select} onOpenDay={(d) => openCalendar(d, 'day')} onCreate={draftOn} />
         ) : calMode === 'agenda' ? (
@@ -228,6 +204,8 @@ export function Calendar({ chatBundles }: { chatBundles?: import('@shared/calend
             dayBadges={badges}
             onMove={onMove}
             onCreate={(start, end) => setDraft({ start, end })}
+            onSlot={planOpen ? undefined : (start, end) => setDraft({ start, end, kind: 'block' })}
+            slot={draft && !draft.timer ? draft : null}
             onDropTask={onDropTask}
             onDropTaskOnBlock={(taskId, blockId) => act(api.addTaskToBlock(blockId, taskId), 'Added to block')}
           />
@@ -257,6 +235,63 @@ export function Calendar({ chatBundles }: { chatBundles?: import('@shared/calend
       {draft && <NewSlot draft={draft} onClose={() => setDraft(null)} />}
       {sync && <SyncDialog day={calMode === 'day' ? day : undefined} onClose={() => setSync(false)} />}
       {wrapUp && <Shutdown onClose={() => setWrapUp(false)} />}
+    </div>
+  )
+}
+
+/** The range on screen; a click opens a month to jump around in. */
+function DatePicker({ day, days, calMode, onPick }: { day: string; days: string[]; calMode: CalMode; onPick: (day: string) => void }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <span className="relative inline-flex no-drag">
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} title="Pick a date" className="flex items-center gap-1 rounded-md px-1 -mx-1 hover:bg-hover">
+        <span className="whitespace-nowrap @max-4xl:hidden">{rangeTitle(calMode, day)}</span>
+        <span className="whitespace-nowrap @4xl:hidden">{shortRangeTitle(calMode, day)}</span>
+      </button>
+      {open && (
+        <Popover onClose={() => setOpen(false)} className="w-[220px] font-normal">
+          <MiniMonth selected={day} range={days} onPick={(d) => (setOpen(false), onPick(d))} />
+        </Popover>
+      )}
+    </span>
+  )
+}
+
+/** One menu for the calendar sources and the commands used now and then. */
+function CalendarMenu({ commands }: { commands: { label: string; icon: ReactNode; onClick: () => void; hidden?: boolean }[] }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="relative">
+      <Button kind="ghost" onClick={() => setOpen(!open)} title="Calendars and more">
+        <span className="flex items-center gap-1 @max-4xl:hidden">
+          Calendars <ChevronDown size={13} />
+        </span>
+        <MoreHorizontal size={15} className="@4xl:hidden" />
+      </Button>
+      {open && (
+        <Popover onClose={() => setOpen(false)} align="right" className="w-64">
+          <div className="-mx-2">
+            <CalendarList />
+          </div>
+          <div className="border-t border-line pt-1">
+            {commands
+              .filter((c) => !c.hidden)
+              .map((c) => (
+                <button
+                  key={c.label}
+                  onClick={() => {
+                    setOpen(false)
+                    c.onClick()
+                  }}
+                  className="w-full flex items-center gap-2.5 px-2.5 min-h-7 rounded-md text-[12.5px] text-left hover:bg-hover"
+                >
+                  <span className="text-muted">{c.icon}</span>
+                  {c.label}
+                </button>
+              ))}
+          </div>
+        </Popover>
+      )}
     </div>
   )
 }

@@ -20,6 +20,8 @@
   /* the toolbar and the views that are one white sheet (calendar, docs) */
   --color-window: #ffffff;
   --color-seg: #ffffff;
+  /* planned work on the time grid: neutral, so calendar events keep the colour */
+  --color-block: #f1f1f4;
   --color-sidebar: #e9e9ec;
   --color-hover: rgba(0,0,0,.045);
   --color-line-strong: #c9c9cf;
@@ -91,6 +93,7 @@
   --color-raised: #2e2e31;
   --color-window: #1e1e20;
   --color-seg: #4a4a4f;
+  --color-block: #2c2c2f;
   --color-sidebar: #2a2a2d;
   --color-hover: rgba(255,255,255,.06);
   --color-line-strong: #4a4a4f;

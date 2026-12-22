@@ -89,6 +89,7 @@ export function gridItems(state: AppState, days: string[]): { items: GridItem[];
       acceptsTasks: ACCEPTS_TASKS.has(b.kind) && !logged && new Date(b.end).getTime() > Date.now(),
       dim: Boolean(logged) && !record,
       done: Boolean(logged) && logged!.status !== 'skipped',
+      logged: Boolean(logged) && logged!.status !== 'skipped',
       badge: logged ? <span className="text-[10px] text-ok font-semibold">{logged.status === 'skipped' ? 'skip' : '✓'}</span> : undefined
     })
   }

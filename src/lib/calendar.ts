@@ -57,6 +57,19 @@ export function rangeTitle(mode: CalMode, date: string, locale?: string): string
   return a.getFullYear() === b.getFullYear() ? `${short(a)} – ${short(b)} ${b.getFullYear()}` : `${short(a)} ${a.getFullYear()} – ${short(b)} ${b.getFullYear()}`
 }
 
+/** The title where there is little room: the days themselves, short enough not to be cut off. */
+export function shortRangeTitle(mode: CalMode, date: string, locale?: string): string {
+  const d = parseDate(date)
+  const day = (x: Date) => x.toLocaleDateString(locale, { day: 'numeric', month: 'short' })
+  if (mode === 'day') return day(d)
+  if (mode === 'month') return d.toLocaleDateString(locale, { month: 'short', year: 'numeric' })
+  const days = rangeDays(mode, date)
+  const a = parseDate(days[0])
+  const b = parseDate(days[days.length - 1])
+  // Across New Year a formatted range would spell out both years.
+  return a.getFullYear() === b.getFullYear() ? new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).formatRange(a, b) : `${day(a)} – ${day(b)}`
+}
+
 /** Which days a planning request fills. */
 export type PlanScope = 'day' | 'week' | 'next'
 

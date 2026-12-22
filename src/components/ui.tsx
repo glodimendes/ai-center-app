@@ -23,6 +23,8 @@ export function Button({
 }) {
   return (
     <button
+      // Not a submit button: in a form, Enter must reach Save, not the Cancel beside it.
+      type="button"
       onClick={onClick}
       disabled={disabled}
       title={title ?? label}
@@ -44,13 +46,19 @@ export function Button({
 }
 
 /** The window toolbar: one per view. Buttons in it are borderless grey (see Button). */
-export function Header({ title, children, sub }: { title: ReactNode; sub?: ReactNode; children?: ReactNode }) {
+export function Header({ title, children, sub, nav }: { title: ReactNode; sub?: ReactNode; children?: ReactNode; /** Controls that belong to the title (date navigation): they follow it, and the title is never cut off. */ nav?: ReactNode }) {
   return (
     <header className="drag-region h-[52px] shrink-0 flex items-center gap-3 pl-[18px] pr-3.5 border-b border-line bg-window">
-      <div className="min-w-0 flex-1 flex items-baseline gap-2">
+      <div className={cx('flex items-baseline gap-2', nav ? 'shrink-0' : 'min-w-0 flex-1')}>
         <h1 className="min-w-0 truncate text-[15px] font-bold leading-tight">{title}</h1>
-        {sub && <div className="min-w-0 shrink-[9999] truncate text-[12px] text-faint @max-2xl:hidden">{sub}</div>}
+        {sub && <div className={cx('min-w-0 shrink-[9999] truncate text-[12px] text-faint', nav ? '@max-5xl:hidden' : '@max-2xl:hidden')}>{sub}</div>}
       </div>
+      {nav && (
+        <>
+          <div className="toolbar no-drag flex shrink-0 items-center gap-1">{nav}</div>
+          <div className="flex-1" />
+        </>
+      )}
       <div className="toolbar no-drag flex shrink-0 items-center gap-2 @max-3xl:gap-1">{children}</div>
     </header>
   )

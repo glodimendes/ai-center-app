@@ -119,7 +119,7 @@ src/                    React 19 + Tailwind 4 + zustand
   views/                Brief (Home), Calendar (day, 3 days, week, month, agenda), Tasks, Alerts, Inbox, Docs, Review,
                         Settings (+ settings/*: areas, strategy, heading map, DayRules, time zones, Connect AI tools), Capture
   components/           TimeGrid (own grid: drag, resize, draw), MonthGrid, Agenda, MiniMonth, TaskPane, DueFlag,
-                        CalendarFilter (CalendarList), NewSlot (event | time block), PlanPanel (planning on request and
+                        CalendarFilter (CalendarList), NewSlot (event | time block, with TaskPicker), PlanPanel (planning on request and
                         its conversation), BlockPanel (+ block-panel/: event editing, block tools), TaskRow, TaskBoard,
                         RepeatPicker, SyncDialog, DocEditor (Milkdown), WeeklyReview (Review → "Review & plan the week"),
                         Shutdown (Calendar → Wrap up), EstimateSuggestions (Tasks), Feed, NowNext, Timer, ContextUpdate, Setup (first
