@@ -13,9 +13,8 @@ export const TASKS_DIR = 'tasks'
 export const PROMPTS_DIR = 'prompts'
 export const DECISIONS_DIR = 'decisions'
 export const REFERENCES_DIR = 'references'
-/** Optional, the user's files: one dashboard spec per project (shared/dashboard.ts). The app only reads them. */
-export const DASHBOARDS_DIR = `${PROJECTS_DIR}/dashboards`
-export const dashboardFile = (project: string) => `${DASHBOARDS_DIR}/${project}.yaml`
+/** Optional, the user's file: a project's dashboard spec (shared/dashboard.ts), a part of its hub. The app only reads it. */
+export const dashboardFile = (project: string) => `${PROJECTS_DIR}/${project}/dashboard.md`
 
 // Rules every assistant follows (read by Update context)
 export const RULES_FILE = `${WORKFLOWS_DIR}/assistant-file-update-rules.md`

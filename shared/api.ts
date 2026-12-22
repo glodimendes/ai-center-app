@@ -266,7 +266,7 @@ export interface Api {
   /** Removes a date rule (e.g. from a wish) from a week. */
   removeWeekRule(week: string, ruleId: string): Promise<void>
   // docs
-  /** The project dashboard specs in the vault. Read-only. */
+  /** Every project's dashboard. Read-only. */
   dashboards(): Promise<import('./dashboard').DashboardList>
   listDocs(): Promise<DocInfo[]>
   readDoc(path: string): Promise<DocContent>

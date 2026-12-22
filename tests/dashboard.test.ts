@@ -25,7 +25,7 @@ vi.mock('node:fs', async (original) => {
   }
 })
 
-const SPEC = 'version: 1\nproject: Sample\narea: work\nwidgets: [next-actions, deadlines]\n'
+const SPEC = '---\nversion: 1\nproject: Sample\narea: work\nwidgets: [next-actions, deadlines]\n---\n'
 
 describe('project dashboard specs', () => {
   let dir: string
@@ -50,8 +50,8 @@ describe('project dashboard specs', () => {
 
   it('reads a spec, and the documented example', () => {
     spec(SPEC)
-    expect(read()).toEqual({ status: 'ok', spec: { version: 1, label: 'Sample', area: 'work', widgets: ['next-actions', 'deadlines'] } })
-    spec(readFileSync(join(__dirname, '../docs/dashboard.md'), 'utf8').match(/```yaml\n([\s\S]*?)```/)![1])
+    expect(read()).toEqual({ status: 'ok', spec: { version: 1, project: 'Sample', area: 'work', widgets: ['next-actions', 'deadlines'] } })
+    spec(readFileSync(join(__dirname, '../docs/dashboard.md'), 'utf8').match(/```markdown\n([\s\S]*?)```/)![1])
     expect(read().status).toBe('ok')
   })
 
@@ -61,9 +61,12 @@ describe('project dashboard specs', () => {
 
   it.each([
     ['empty', ''],
-    ['not YAML', 'widgets: ['],
-    ['not a mapping', '- next-actions'],
-    ['unknown setting', `${SPEC}script: x`],
+    ['no frontmatter', 'version: 1'],
+    ['unclosed frontmatter', '---\nversion: 1\n'],
+    ['empty frontmatter', '---\n---\n'],
+    ['not YAML', '---\nwidgets: [\n---\n'],
+    ['not a mapping', '---\n- next-actions\n---\n'],
+    ['unknown setting', SPEC.replace('version: 1', 'version: 1\nscript: x')],
     ['wrong version', SPEC.replace('version: 1', 'version: 2')],
     ['no label', SPEC.replace('project: Sample', 'project: " "')],
     ['two-line label', SPEC.replace('project: Sample', 'project: "a\\nb"')],
@@ -78,19 +81,42 @@ describe('project dashboard specs', () => {
     expect(read().status).toBe('invalid')
   })
 
+  it('gives every hub a default dashboard with no file, and never counts a part as a project', () => {
+    put(join(vault, 'projects/sample.md'), '# The Sample\n')
+    put(join(vault, 'projects/sample/history.md'), '# The Sample: history\n')
+    put(join(vault, 'projects/README.md'), '# Projects\n')
+    const list = new VaultService(vault, () => false, () => {}).dashboards().projects
+    expect(list).toEqual([{ id: 'sample', label: 'The Sample', headings: ['sample', 'the-sample'], area: undefined, widgets: ['next-actions', 'deadlines', 'results', 'time'], results: [] }])
+  })
+
+  it('takes the spec from the sample project, and falls back to the default when it is malformed', () => {
+    for (const rel of ['projects/garden.md', dashboardFile('garden')]) put(join(vault, rel), readFileSync(join(__dirname, 'sample', rel), 'utf8'))
+    const only = () => new VaultService(vault, () => false, () => {}).dashboards().projects[0]
+    expect(only()).toMatchObject({ label: 'Garden', headings: ['garden'], area: 'work', widgets: ['deadlines', 'next-actions'] })
+    expect(only().problem).toBeUndefined()
+    put(join(vault, dashboardFile('garden')), '---\nversion: 2\n---\n')
+    expect(only()).toMatchObject({ label: 'Sample Garden', headings: ['garden', 'sample-garden'], widgets: ['next-actions', 'deadlines', 'results', 'time'], problem: 'version must be 1.' })
+  })
+
+  it('lists no projects from a folder that leaves the vault', () => {
+    put(join(dir, 'outside/sample.md'), '# Sample\n')
+    link(join(dir, 'outside'), join(vault, 'projects'))
+    expect(new VaultService(vault, () => false, () => {}).dashboards().projects).toEqual([])
+  })
+
   it('refuses a folder in the file\'s place', () => {
     mkdirSync(join(vault, dashboardFile('sample')), { recursive: true })
     expect(read().status).toBe('invalid')
   })
 
   it('refuses ids that are paths', () => {
-    put(join(dir, 'outside.yaml'), SPEC)
-    for (const id of ['../../../outside', 'a/b', '..', '.hidden', '']) expect(read(id)).toEqual({ status: 'out_of_scope' })
+    put(join(dir, 'outside/dashboard.md'), SPEC)
+    for (const id of ['../../outside', 'a/b', 'a\\b', '..', '.hidden', '']) expect(read(id)).toEqual({ status: 'out_of_scope' })
   })
 
   it('refuses a file or folder link that leaves the vault', () => {
     // A sibling whose name starts like the vault's is still outside.
-    const outside = join(dir, 'vault-other', 'sample.yaml')
+    const outside = join(dir, 'vault-other', 'dashboard.md')
     put(outside, SPEC)
     link(outside, join(vault, dashboardFile('sample')))
     expect(read()).toEqual({ status: 'out_of_scope' })
@@ -109,7 +135,7 @@ describe('project dashboard specs', () => {
 
   it.runIf(process.platform === 'darwin')('refuses a folder swapped for an outside link after the check', () => {
     spec(SPEC)
-    put(join(dir, 'outside/sample.yaml'), SPEC)
+    put(join(dir, 'outside/dashboard.md'), SPEC)
     const folder = dirname(join(vault, dashboardFile('sample')))
     race.beforeOpen = () => {
       renameSync(folder, join(dir, 'moved'))
@@ -125,8 +151,8 @@ describe('project dashboard specs', () => {
   })
 
   it('follows a link inside the vault, also when the vault itself is linked', () => {
-    put(join(vault, 'kept/spec.yaml'), SPEC)
-    link(join(vault, 'kept/spec.yaml'), join(vault, dashboardFile('sample')))
+    put(join(vault, 'kept/spec.md'), SPEC)
+    link(join(vault, 'kept/spec.md'), join(vault, dashboardFile('sample')))
     link(vault, join(dir, 'alias'))
     vault = join(dir, 'alias')
     expect(read().status).toBe('ok')

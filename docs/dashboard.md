@@ -1,35 +1,40 @@
-# Project dashboard specs
+# Project dashboards
 
 Provisional (step 3). Open the screen with ⌘K → “Project dashboards”. It is read-only and uses no AI.
 
-A spec is an optional file of your own, `projects/dashboards/<project>.yaml`. The app only reads it: it never creates, changes or commits it, and no AI writes it for you.
+Every note directly in `projects/` is a project and gets a default dashboard; files in the folders beside those notes are their parts, not projects. To change a project's default, add `projects/<project>/dashboard.md`, a file of your own. The app only reads it: it never creates, changes or commits it, and no AI writes it for you.
 
-```yaml
+```markdown
+---
 version: 1
 project: Thesis
 area: work
 widgets:
   - next-actions
   - deadlines
-  - progress
+---
+
+Free notes. The app ignores everything below the settings.
 ```
 
 | Setting | Value |
 |---|---|
-| `version` | `1` |
-| `project` | The label: one line, at most 80 characters |
-| `area` | The key of one of your areas (Settings → Areas; kept in `tasks/planner/preferences.md`) |
-| `widgets` | One or more of `next-actions`, `deadlines`, `progress`, `time`, `results`, `proposals`, each once |
+| `version` | `1` (required) |
+| `project` | The label and the todo heading to look under: one line, at most 80 characters |
+| `area` | Only tasks of this area: the key of one of your areas (Settings → Areas; kept in `tasks/planner/preferences.md`) |
+| `widgets` | Which widgets, in this order: `next-actions`, `deadlines`, `progress`, `time`, `results`, `proposals`, each at most once |
 
-All four settings are required and no others are accepted. A file that breaks a rule, is not valid YAML or is over 16 KiB is refused as a whole. The project id (the file name) starts with a letter or digit, has at most 64 characters and no path separators. A link that leads outside the vault is not read.
+No other settings are accepted. A file that has no settings between `---` lines, breaks a rule, is not valid YAML or is over 16 KiB is not used: the screen says why and shows the default. A link that leads outside the vault is not read.
 
 ## What the screen shows
 
-A project's tasks are the open tasks in its `area` that sit under a heading named like `project` (case and bold ignored), at any depth.
+A project's tasks are those under a heading named like the project, at any depth: by default the note's file name or its `# ` title, otherwise `project`. Case, bold and punctuation are ignored. Without `area`, every area counts.
 
-| Widget | Content |
-|---|---|
-| `next-actions` | Tasks with no open subtasks and not postponed, by priority, then deadline |
-| `deadlines` | Tasks with a deadline of their own, soonest first, in the deadline's time zone; past ones are marked overdue |
+| Widget | Content | In the default |
+|---|---|---|
+| `next-actions` | Open tasks with no open subtasks and not postponed, by priority, then deadline | yes |
+| `deadlines` | Open tasks with a deadline of their own, soonest first, in the deadline's time zone; past ones are marked overdue | yes |
+| `results` | The 5 latest posted results (not dismissed) whose `ref` is the project's file name, or starts with it and `:` or `/`, or whose source is that name | yes |
+| `time` | Time logged in the weekly files on the project's tasks, done ones included; skipped blocks don't count | yes |
 
-Each list shows 10 tasks. Task text appears as written. The other widgets are accepted but not shown yet. A spec that fails a check is listed with the reason. The screen shows when it read the files and when the task list last changed, and reads again when the vault changes; after editing only a spec, press Refresh.
+Each task list shows 10 tasks. Task text appears as written. `progress` and `proposals` are accepted but not shown yet. The screen shows when it read the files and when the task list last changed, and reads again when the vault changes; after editing only a project file, press Refresh.
