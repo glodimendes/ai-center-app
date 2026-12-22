@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { shortRangeTitle } from '../src/lib/calendar'
-import { clickSlot } from '../src/lib/gridDrag'
+import { compactRange, shortRangeTitle } from '../src/lib/calendar'
+import { clickSlot, drawItem } from '../src/lib/gridDrag'
 import { gridTone } from '../src/lib/gridTone'
 import { blockDestination, slotCandidates, slotProblems, type SlotFields } from '../src/lib/slotPicker'
 import type { CalendarInfo, Task } from '../shared/types'
@@ -20,6 +20,34 @@ describe('calendar layout helpers', () => {
     expect(clickSlot(10 * 60 + 25)).toEqual({ from: 600, to: 660 })
     expect(clickSlot(10 * 60 + 30)).toEqual({ from: 630, to: 690 })
     expect(clickSlot(23 * 60 + 50)).toEqual({ from: 1380, to: 1425 })
+  })
+
+  it('tells a click from a draw by how far the pointer travelled, not by the snapped ends', () => {
+    const press = (moves: number[]) => {
+      const on: Record<string, (e: { button: number; clientX: number; clientY: number }) => void> = {}
+      const at = (clientY: number) => ({ button: 0, clientX: 50, clientY })
+      const said: string[] = []
+      // One pixel per minute from 0:00, snapped to quarters: 10:07 and 10:08 are either side of a boundary.
+      drawItem({ addEventListener: (type, fn) => (on[type] = fn), removeEventListener: (type) => delete on[type] }, at(607), {
+        snap: 15,
+        minuteAt: (y) => Math.round(y / 15) * 15,
+        preview: (d) => d && said.push('preview'),
+        draw: (from, to) => said.push(`draw ${from}-${to}`),
+        click: () => said.push('click')
+      })
+      for (const y of moves) on.pointermove(at(y))
+      on.pointerup(at(moves.at(-1) ?? 607))
+      return said
+    }
+    expect(press([608])).toEqual(['click'])
+    expect(press([630])).toEqual(['preview', 'draw 600-630'])
+    // A drag that ends where it began is neither.
+    expect(press([630, 607])).toEqual(['preview', 'preview'])
+  })
+
+  it('writes a range compactly', () => {
+    expect(compactRange(9 * 60, 10 * 60 + 45)).toBe('9–10:45')
+    expect(compactRange(10 * 60 + 5, 11 * 60)).toBe('10:05–11')
   })
 
   it('paints proposals, events, open time and work apart', () => {

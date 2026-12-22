@@ -16,6 +16,12 @@ export const MODES: { key: CalMode; label: string; hotkey: string }[] = [
 
 export const AGENDA_DAYS = 14
 
+/** "9–10:45": a range for a narrow block, from minutes of the day. */
+export function compactRange(from: number, to: number): string {
+  const short = (min: number) => `${Math.floor(min / 60)}${min % 60 ? `:${String(min % 60).padStart(2, '0')}` : ''}`
+  return `${short(from)}–${short(to)}`
+}
+
 const run = (from: Date, n: number) => Array.from({ length: n }, (_, i) => isoDate(addDays(from, i)))
 
 /** The six Monday-first weeks that show the month of `date`. */

@@ -59,6 +59,35 @@ export function dragItem(
   target.addEventListener('pointerup', onUp)
 }
 
+/**
+ * Follows a press on empty time. The pointer's travel decides between a click and a draw before the snapped ends are read:
+ * a still click near a snap boundary can change them by a jitter of one pixel.
+ */
+export function drawItem(
+  target: PointerSource,
+  from: Pointer,
+  o: { snap: number; minuteAt: (clientY: number) => number; preview: (d: { a: number; b: number } | null) => void; draw: (from: number, to: number) => void; click: () => void }
+) {
+  const a = o.minuteAt(from.clientY)
+  let b = a
+  let moved = false
+  const onMove = (ev: Pointer) => {
+    if (Math.abs(ev.clientY - from.clientY) > 3 || Math.abs(ev.clientX - from.clientX) > 3) moved = true
+    if (!moved) return
+    b = o.minuteAt(ev.clientY)
+    o.preview({ a, b })
+  }
+  const onUp = () => {
+    target.removeEventListener('pointermove', onMove)
+    target.removeEventListener('pointerup', onUp)
+    o.preview(null)
+    if (!moved) return o.click()
+    if (Math.abs(b - a) >= o.snap) o.draw(Math.min(a, b), Math.max(a, b))
+  }
+  target.addEventListener('pointermove', onMove)
+  target.addEventListener('pointerup', onUp)
+}
+
 /** A drag on something locked says why instead of doing nothing. */
 export function refuseDrag(target: PointerSource, from: Pointer, reason: string, say: (reason: string) => void) {
   if (from.button !== 0) return

@@ -7,7 +7,8 @@ import type { Task } from '@shared/types'
 import { useStore } from '@/store/app'
 import { cx } from '@/lib/util'
 import { DueFlag } from './DueFlag'
-import { clickSlot, dragItem, refuseDrag } from '@/lib/gridDrag'
+import { clickSlot, dragItem, drawItem, refuseDrag } from '@/lib/gridDrag'
+import { compactRange } from '@/lib/calendar'
 import { gridTone } from '@/lib/gridTone'
 import { Plus } from 'lucide-react'
 
@@ -183,33 +184,22 @@ export function TimeGrid({ days, items, allDay = [], flags, startHour = 0, endHo
     // A click that puts a selection or a popover away does nothing else.
     const busy = Boolean(selectedId) || Boolean(document.querySelector('[data-popover]'))
     const raw = ((e.clientY - cols.current!.getBoundingClientRect().top) / HOUR_PX) * 60 + startHour * 60
-    const from = { x: e.clientX, y: e.clientY }
-    let moved = false
-    const a = minuteAt(e.clientY)
-    let b = a
     const at = (min: number) => {
       const d = parseDate(days[di])
       d.setMinutes(min)
       return localISO(d)
     }
-    const onMoveEv = (ev: PointerEvent) => {
-      if (Math.abs(ev.clientX - from.x) > 3 || Math.abs(ev.clientY - from.y) > 3) moved = true
-      b = minuteAt(ev.clientY)
-      setDrawing({ day: di, a, b })
-    }
-    const onUp = () => {
-      window.removeEventListener('pointermove', onMoveEv)
-      window.removeEventListener('pointerup', onUp)
-      setDrawing(null)
-      const s = Math.min(a, b)
-      const en = Math.max(a, b)
-      if (en - s >= SNAP) return onCreate(at(s), at(en))
-      if (moved || busy || !onSlot) return
-      const c = clickSlot(raw)
-      onSlot(at(c.from), at(c.to))
-    }
-    window.addEventListener('pointermove', onMoveEv)
-    window.addEventListener('pointerup', onUp)
+    drawItem(window, e, {
+      snap: SNAP,
+      minuteAt,
+      preview: (d) => setDrawing(d && { day: di, ...d }),
+      draw: (s, en) => onCreate(at(s), at(en)),
+      click: () => {
+        if (busy || !onSlot) return
+        const c = clickSlot(raw)
+        onSlot(at(c.from), at(c.to))
+      }
+    })
   }
 
   const todayIdx = days.indexOf(localISO(now).slice(0, 10))
@@ -344,7 +334,9 @@ export function TimeGrid({ days, items, allDay = [], flags, startHour = 0, endHo
                     const grow = dragging && drag.resize ? (drag.dy / 60) * HOUR_PX : 0
                     const width = 100 / p.cols
                     const tone = gridTone(p)
-                    const time = `${fmtHM(minutesOfDay(new Date(p.start)))}–${fmtHM((minutesOfDay(new Date(p.end)) + (dragging && drag.resize ? drag.dy : 0) + 1440) % 1440)}${p.logged ? ' logged' : ''}`
+                    const from = minutesOfDay(new Date(p.start))
+                    const to = (minutesOfDay(new Date(p.end)) + (dragging && drag.resize ? drag.dy : 0) + 1440) % 1440
+                    const time = `${fmtHM(from)}–${fmtHM(to)}${p.logged ? ' logged' : ''}`
                     const takes = Boolean(p.acceptsTasks && onDropTaskOnBlock)
                     const isTask = (e: React.DragEvent) => takes && e.dataTransfer.types.includes('application/x-task')
                     return (
@@ -395,13 +387,16 @@ export function TimeGrid({ days, items, allDay = [], flags, startHour = 0, endHo
                                 : { background: 'var(--color-block)', borderColor: p.look === 'dashed' ? 'var(--color-line-strong)' : 'transparent', borderLeft: '3px solid var(--a)' })
                         }}
                       >
-                        <div className="flex items-start gap-1">
-                          <div className="font-semibold truncate flex-1 min-w-0">
-                            {p.logged && <span className="text-ok">✓ </span>}
-                            {p.title}
-                          </div>
-                          {/* A short block has one line: the time keeps its place and the title gives way. */}
-                          {p.logged && p.height <= 30 && <span className="shrink-0 text-[10.5px] text-ok">{time}</span>}
+                        <div className="@container flex items-start gap-1">
+                          {/* The check never shrinks. On a short block's one line the title gives way first. */}
+                          {p.logged && <span className="shrink-0 font-semibold text-ok">✓</span>}
+                          <div className="font-semibold truncate flex-1 min-w-0">{p.title}</div>
+                          {p.logged && p.height <= 30 && (
+                            <span className="shrink-0 text-[10.5px] text-ok">
+                              {compactRange(from, to)}
+                              <span className="hidden @min-[180px]:inline"> logged</span>
+                            </span>
+                          )}
                           {!p.logged && p.badge}
                         </div>
                         {p.height > 30 && <div className={cx('text-[10.5px] truncate', p.logged ? 'text-ok' : 'text-muted')}>{time}</div>}
