@@ -3,6 +3,9 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PREFERENCES_FILE, TODOS_FILE, dashboardFile } from '@shared/paths'
+import { inProject } from '@shared/dashboard'
+import { parseTasks } from '../electron/main/vault/parser'
+import { DEFAULT_PREFERENCES } from '../electron/main/vault/preferences'
 import { VaultService } from '../electron/main/vault/service'
 
 // Lets a test change the files between two steps of one read.
@@ -68,7 +71,7 @@ describe('project dashboard specs', () => {
       [[], ['Heading Work › Workshop is also claimed by garden.']]
     ])
     claim('garden', 'Workshop')
-    expect(list().map((p) => [p.headings, p.headingProblems])).toEqual([[['work›workshop'], undefined], [[], undefined]])
+    expect(list().map((p) => [p.headings, p.headingProblems])).toEqual([[['work›workshop'], undefined], [[], ['Heading Work › Workshop is shown on garden.']]])
   })
 
   it('takes any heading a spec names, as a name or a full path, in place of the note\'s name and title', () => {
@@ -76,7 +79,7 @@ describe('project dashboard specs', () => {
     put(join(vault, 'projects/training.md'), '# Training\n')
     todos('Thesis', '**TRAINING**', 'Bachelor Thesis')
     claim('bachelor-thesis', 'Work › Thesis', 'training')
-    expect(list().map((p) => [p.headings, p.headingProblems])).toEqual([[['work›thesis', 'work›training'], undefined], [[], undefined]])
+    expect(list().map((p) => [p.headings, p.headingProblems])).toEqual([[['work›thesis', 'work›training'], undefined], [[], ['Heading Work › **TRAINING** is shown on bachelor-thesis.']]])
   })
 
   it('shows a heading two specs name on neither, and says which are missing', () => {
@@ -87,8 +90,44 @@ describe('project dashboard specs', () => {
     const [garden, shed, workshop] = list()
     expect(garden).toMatchObject({ headings: [], headingProblems: ['Heading Nowhere is not in your task list.', 'Heading Work › Shed is also claimed by workshop.'] })
     expect(shed).toMatchObject({ headings: [] })
-    expect(shed.headingProblems).toBeUndefined()
+    expect(shed.headingProblems).toEqual(['Heading Work › Shed is also claimed by garden, workshop.'])
     expect(workshop).toMatchObject({ headings: ['work›tools'], headingProblems: ['Heading Work › Shed is also claimed by garden.'] })
+  })
+
+  // Which projects each task shows on, by task title.
+  const shownOn = (markdown: string) => {
+    put(join(vault, TODOS_FILE), markdown)
+    const service = new VaultService(vault, () => false, () => {})
+    const projects = service.dashboards().projects
+    const tasks = parseTasks(markdown, TODOS_FILE, DEFAULT_PREFERENCES.categories, new Date()).tasks
+    return { projects, tasks: Object.fromEntries(tasks.map((t) => [t.title, projects.filter((p) => inProject(t, p)).map((p) => p.id)])) }
+  }
+  const NESTED = '## Work\n\n- [ ] Top\n\n### Launch\n\n- [ ] Mid\n\n#### Build\n\n- [ ] Deep\n'
+
+  it('gives a task to the innermost claimed heading, three levels deep', () => {
+    for (const id of ['a', 'b']) put(join(vault, `projects/${id}.md`), `# ${id}\n`)
+    claim('a', 'Work')
+    claim('b', 'Work › Launch')
+    const { projects, tasks } = shownOn(NESTED)
+    expect(tasks).toEqual({ Top: ['a'], Mid: ['b'], Deep: ['b'] })
+    expect(projects.map((p) => p.headingProblems)).toEqual([['Heading Work › Launch is shown on b.'], undefined])
+  })
+
+  it('shows a disputed heading on no project, not on the one that owns the heading above', () => {
+    for (const id of ['a', 'c']) put(join(vault, `projects/${id}.md`), `# ${id}\n`)
+    claim('a', 'Work', 'Launch')
+    claim('c', 'Launch')
+    const { projects, tasks } = shownOn(NESTED)
+    expect(tasks).toEqual({ Top: ['a'], Mid: [], Deep: [] })
+    expect(projects.map((p) => p.headingProblems)).toEqual([['Heading Work › Launch is also claimed by c.'], ['Heading Work › Launch is also claimed by a.']])
+  })
+
+  it('tells the project above when others dispute a heading under it', () => {
+    for (const id of ['a', 'b', 'c']) put(join(vault, `projects/${id}.md`), `# ${id}\n`)
+    claim('a', 'Work')
+    claim('b', 'Launch')
+    claim('c', 'Launch')
+    expect(shownOn(NESTED).projects[0].headingProblems).toEqual(['Heading Work › Launch is claimed by b, c, so it is shown on none.'])
   })
 
   it('is absent without a file', () => {

@@ -42,6 +42,8 @@ export interface ProjectDashboard {
   label: string
   /** The todo headings that are this project's own, each as its `headingKey`. */
   headings: string[]
+  /** Claimed headings that aren't: another project's, or disputed. One nested under its own stays out of it. */
+  taken?: string[]
   area?: string
   widgets: DashboardWidget[]
   /** Why the project's spec is not used; the default is shown instead. */
@@ -74,9 +76,16 @@ export const slugOf = (text: string) => text.normalize('NFC').toLowerCase().repl
 /** A heading path as ownership compares it. */
 export const headingKey = (path: string[]) => path.map(slugOf).join('›')
 
-/** Under one of the project's headings, at any depth, and in its area when the spec names one. */
-export const inProject = (at: { section: string[]; category: string }, project: { headings: string[]; area?: string }) =>
-  (!project.area || at.category === project.area) && at.section.some((_, i) => project.headings.includes(headingKey(at.section.slice(0, i + 1))))
+/** Under one of the project's headings, at any depth, and in its area when the spec names one. The innermost claimed heading decides. */
+export function inProject(at: { section: string[]; category: string }, project: { headings: string[]; taken?: string[]; area?: string }): boolean {
+  if (project.area && at.category !== project.area) return false
+  for (let i = at.section.length; i > 0; i--) {
+    const key = headingKey(at.section.slice(0, i))
+    if (project.headings.includes(key)) return true
+    if (project.taken?.includes(key)) return false
+  }
+  return false
+}
 
 /** The one project a result's ref points to: the longest id that is the ref, or that it continues with ":" or "/". */
 export function resultProject(ref: string | undefined, ids: string[]): string | undefined {

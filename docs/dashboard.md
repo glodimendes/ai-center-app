@@ -131,7 +131,7 @@ Each heading belongs to at most one project:
 - Named in the `headings` of two or more, or matched by the name or title of two or more: shown on none of them, and each says who else claims it.
 - A name in `headings` that is not in your task list gets a line saying so.
 
-A heading under another project's heading is also shown there, as part of it.
+A task belongs where its innermost claimed heading does. With one project on `Work` and another on `Work › Launch`, tasks under Launch show only on the second; if two projects claim Launch, they show on neither, not on the `Work` project. A heading with no claim of its own goes with the one above it. A project that loses a heading to another's `headings` gets a line saying so.
 
 | Widget | Content | In the default |
 |---|---|---|

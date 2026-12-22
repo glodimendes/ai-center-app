@@ -156,6 +156,7 @@ interface Heading {
 /**
  * Every project's dashboard, without its results and tasks. Each heading goes to at most one project: the one whose
  * `headings` name it, else the one whose note's name or title matches it. Two claims of the same kind: neither.
+ * A task belongs where its innermost claimed heading does (`inProject`).
  */
 export function readProjects(vault: string, current: Heading[], archived: Heading[]): Omit<ProjectDashboard, 'results' | 'archived' | 'timeIds'>[] {
   const projects = projectIds(vault).map((id) => {
@@ -179,6 +180,7 @@ export function readProjects(vault: string, current: Heading[], archived: Headin
   })
   // The task list first, so a warning shows the heading as it is written there now.
   const seen = new Set<string>()
+  const claimed = new Map<string, { path: string[]; claimants: typeof projects; explicit: boolean }>()
   for (const h of [...current, ...archived]) {
     // Two areas can't share a path: its first part decides the area.
     const key = headingKey(h.path)
@@ -187,10 +189,26 @@ export function readProjects(vault: string, current: Heading[], archived: Headin
     const all = projects.filter((p) => p.claims(h))
     const explicit = all.filter((p) => p.explicit)
     const claimants = explicit.length ? explicit : all
-    if (claimants.length === 1) claimants[0].dashboard.headings.push(key)
-    else {
-      for (const p of claimants) p.headingProblems.push(`Heading ${h.path.join(' › ')} is also claimed by ${claimants.filter((o) => o !== p).map((o) => o.id).join(', ')}.`)
+    if (!claimants.length) continue
+    claimed.set(key, { path: h.path, claimants, explicit: !!explicit.length })
+    const name = h.path.join(' › ')
+    if (claimants.length === 1) {
+      claimants[0].dashboard.headings.push(key)
+      for (const p of all) if (p !== claimants[0]) p.headingProblems.push(`Heading ${name} is shown on ${claimants[0].id}.`)
+    } else {
+      for (const p of all) p.headingProblems.push(`Heading ${name} is also claimed by ${claimants.filter((o) => o !== p).map((o) => o.id).join(', ')}.`)
     }
   }
-  return projects.map(({ dashboard, headingProblems }) => ({ ...dashboard, ...(headingProblems.length ? { headingProblems: [...new Set(headingProblems)] } : {}) }))
+  // An explicit claim under another project's heading takes that part away from it: say so there too.
+  for (const { path, claimants, explicit } of claimed.values()) {
+    if (!explicit) continue
+    let above
+    for (let i = path.length - 1; i > 0 && !above; i--) above = claimed.get(headingKey(path.slice(0, i)))
+    if (above?.claimants.length !== 1 || claimants.includes(above.claimants[0])) continue
+    above.claimants[0].headingProblems.push(claimants.length === 1 ? `Heading ${path.join(' › ')} is shown on ${claimants[0].id}.` : `Heading ${path.join(' › ')} is claimed by ${claimants.map((p) => p.id).join(', ')}, so it is shown on none.`)
+  }
+  return projects.map(({ dashboard, headingProblems }) => {
+    const taken = [...claimed.keys()].filter((key) => !dashboard.headings.includes(key))
+    return { ...dashboard, ...(taken.length ? { taken } : {}), ...(headingProblems.length ? { headingProblems: [...new Set(headingProblems)] } : {}) }
+  })
 }
