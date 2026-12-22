@@ -12,7 +12,7 @@ import { VaultService } from '../electron/main/vault/service'
 const { app } = vi.hoisted(() => ({ app: { isPackaged: true, getPath: vi.fn() } }))
 vi.mock('electron', () => ({ app }))
 
-it('reads copies of installed-format data without rewriting them', () => {
+it.each([false, true])('reads installed-format data (legacy Google credentials: %s) without rewriting it', (hasLegacyGoogleCredentials) => {
   const root = mkdtempSync(join(tmpdir(), 'planner-compatibility-'))
   const vaultPath = join(root, 'vault')
   const data = join(root, 'data')
@@ -22,7 +22,10 @@ it('reads copies of installed-format data without rewriting them', () => {
   const synced = { block: { eventId: 'event', calendarId: 'planner', start: plan.blocks[0].start, end: plan.blocks[0].end } }
   const timer = { startedAt, category: 'General', title: 'Read notes', taskIds: ['known'] }
   const proposals = [{ id: 'proposal', vault: vaultPath, text: 'Review notes', source: 'fixture', created: startedAt }]
-  const oldSettings = { vaultPath, autoCommit: false, calendarProvider: 'google', hiddenCalendars: ['hidden'], googleClientId: 'fixture-id', googleClientSecret: 'fixture-secret' }
+  const oldSettings = {
+    vaultPath, autoCommit: false, calendarProvider: 'macos', hiddenCalendars: ['hidden'],
+    ...(hasLegacyGoogleCredentials ? { googleClientId: 'fixture-id', googleClientSecret: 'fixture-secret' } : {})
+  }
   const json = (value: unknown) => JSON.stringify(value, null, 2) + '\n'
   const usageFile = join(data, 'metrics', `${date}.jsonl`)
   const files = new Map([
@@ -50,6 +53,8 @@ it('reads copies of installed-format data without rewriting them', () => {
     expect(settings.notifications).toBeUndefined()
     expect(settings.assistantSchedule).toBeUndefined()
     expect(settings.gmailClientId).toBeUndefined()
+    expect(settings.gmailClientSecret).toBeUndefined()
+    expect(settings.gmailTrainingOff).toBeUndefined()
 
     // Exercise the actual loaders without startup scheduling, watchers, or network activity.
     const loaders = Object.assign(Object.create(Controller.prototype), {
@@ -86,7 +91,7 @@ it('keeps macOS sync records isolated when switching to Google and back', async 
     const end = '2026-12-22T13:00:00'
     const synced = { block: { eventId: 'mac-event', calendarId: 'overlapping-cal-id', start, end } }
     const file = join(dir, 'sync-state.json')
-    writeFileSync(file, JSON.stringify({ vaultPath: dir, synced }))
+    writeFileSync(file, JSON.stringify({ vaultPath: dir, synced, dismissed: ['previously-deleted'] }))
     const preferences = { protectedCalendars: [], syncDays: 7 }
     const dismissBlock = vi.fn()
     const unpin = vi.fn()
@@ -98,6 +103,7 @@ it('keeps macOS sync records isolated when switching to Google and back', async 
       mac: { kind: 'macos' },
       syncStateFile: () => file,
       calendarGeneration: 0,
+      events: [{ id: 'mac-event', calendarId: calendar.id, plannerBlockId: 'block', start, end }],
       push: vi.fn(),
       refreshCalendar: vi.fn(),
       pullRemote: vi.fn(),
@@ -105,9 +111,16 @@ it('keeps macOS sync records isolated when switching to Google and back', async 
       currentPlan: () => ({ blocks: [{ id: 'block', start, end, title: 'Legacy block', kind: 'pinned', calendarName: 'Work', chunks: [] }] })
     })
     controller.loadSyncState()
+    expect(controller.readSyncState()).toEqual({ macos: { vaultPath: dir, synced, dismissed: ['previously-deleted'] } })
     expect(controller.synced).toEqual(synced)
+    expect(controller.dismissed).toEqual(['previously-deleted'])
+    controller.adoptCalendarEdits(new Date('2026-12-21T00:00:00Z'), new Date('2026-12-24T00:00:00Z'), [calendar.id])
+    expect(dismissBlock).not.toHaveBeenCalled()
+    expect(unpin).not.toHaveBeenCalled()
     await controller.saveSettings({ calendarProvider: 'google' })
     expect(controller.synced).toEqual({})
+    expect(controller.dismissed).toEqual([])
+    expect(controller.otherProviderBlocks).toEqual(new Set(['block']))
     controller.calendar.calendars = [calendar]
     controller.adoptCalendarEdits(new Date('2026-12-21T00:00:00Z'), new Date('2026-12-24T00:00:00Z'), [calendar.id])
     expect(dismissBlock).not.toHaveBeenCalled()
@@ -119,6 +132,7 @@ it('keeps macOS sync records isolated when switching to Google and back', async 
     }
     await controller.saveSettings({ calendarProvider: 'macos' })
     expect(controller.synced).toEqual(synced)
+    expect(controller.dismissed).toEqual(['previously-deleted'])
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
