@@ -82,6 +82,8 @@ export function Calendar({ chatBundles }: { chatBundles?: import('@shared/calend
       const el = document.activeElement as HTMLElement | null
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return
       if (document.querySelector('[data-modal], [data-popover]')) return
+      // The docked chat's buttons keep focus: calendar keys must not fire there.
+      if (el?.closest('[aria-label="Assistant chat"]')) return
       const mode = MODES.find((m) => m.hotkey === e.key)
       if (mode) setCalMode(mode.key)
       else if (e.key === 't') setDay(today)

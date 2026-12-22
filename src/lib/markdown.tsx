@@ -32,7 +32,7 @@ export function inline(text: string, key = '', opts: MdOptions = {}): ReactNode[
     else if (t.startsWith('`')) out.push(<code key={k} className="px-1 py-0.5 rounded bg-sunken text-[0.9em] font-mono">{t.slice(1, -1)}</code>)
     else if (t.startsWith('[[')) {
       const name = t.slice(2, -2).split('|')[0].trim()
-      out.push(doc(t.slice(2, -2).split('|').pop()!.trim(), /\.\w+$/.test(name) ? name : `${name}.md`, k))
+      out.push(doc(t.slice(2, -2).split('|').pop()!.trim(), /\.\w+$/.test(name) && !/^(task|event|mail):/.test(name) ? name : `${name}.md`, k))
     } else if (t.startsWith('[')) {
       const [, label, url] = t.match(/\[([^\]]+)\]\(([^)]+)\)/)!
       if (/^https?:\/\//.test(url)) out.push(<a key={k} href={url} target="_blank" rel="noreferrer" className="text-accent underline underline-offset-2">{label}</a>)

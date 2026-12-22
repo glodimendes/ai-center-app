@@ -28,7 +28,7 @@ function withoutMail(role: Role): Role {
 export interface HubDeps {
   proposeCalendarBundle?: (changes: unknown, source?: 'Chat') => Promise<{ id: string }>
   calendarTargets?: () => unknown
-  proposeMailDraft?: (draft: import('@shared/mail-drafts').MailDraft) => void
+  proposeMailDraft?: (draft: import('@shared/mail-drafts').MailDraft) => boolean
   dataDir: string
   /** The app's own binary and MCP server script: what the temp MCP config starts. */
   binary: string
@@ -206,7 +206,8 @@ export class AgentHub {
       const mail = mailbox.get(id)
       const to = (mail.from.match(/<([^<>]+)>$/)?.[1] ?? mail.from).trim()
       const subject = /^re:/i.test(mail.subject) ? mail.subject : `Re: ${mail.subject}`
-      this.deps.proposeMailDraft({ id, account: mailbox.account, to, subject, body: stripUrls(body), source: s.roleId === 'chat' ? 'Chat' : undefined })
+      // Tell the model the truth, so it never claims a draft the user won't see.
+      if (!this.deps.proposeMailDraft({ id, account: mailbox.account, to, subject, body: stripUrls(body), source: s.roleId === 'chat' ? 'Chat' : undefined })) return { proposed: false, reason: 'This email already has a reply draft (pending or already handled). Tell the user; nothing new was proposed.' }
       this.deps.changed()
       return { proposed: true }
     }

@@ -21,9 +21,12 @@ export class MailDrafts {
     return this.read().filter((entry) => !entry.attempted)
   }
 
-  propose(draft: MailDraft) {
+  /** False when this mail already has a draft (pending, sent, saved or discarded): one draft per mail, never a silent second one. */
+  propose(draft: MailDraft): boolean {
     const entries = this.read()
-    if (!entries.some(({ id, account }) => id === draft.id && account === draft.account)) this.write([...entries, { ...draft, createdAt: new Date().toISOString() }])
+    if (entries.some(({ id, account }) => id === draft.id && account === draft.account)) return false
+    this.write([...entries, { ...draft, createdAt: new Date().toISOString() }])
+    return true
   }
 
   consume(draft: MailDraft) {
