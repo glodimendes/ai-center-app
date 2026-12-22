@@ -61,7 +61,7 @@ export function AgentPanel({ now, expanded, onToggle }: { now: Date; expanded: b
             </Button>
           ) : (
             <Button kind="primary" onClick={() => void act(api.runAgent('mail-triage'))}>
-              <Play size={12} /> {latestRun?.note ? 'Retry mail triage' : 'Run mail triage'}
+              <Play size={12} /> {latestRun?.note ? 'Retry mail triage only' : 'Run mail triage only'}
             </Button>
           )}
         </div>

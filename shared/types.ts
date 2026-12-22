@@ -385,7 +385,6 @@ export interface Settings {
   askEngine: ContextEngine
   /** Scheduled agent runs by role (shared/schedule.ts). Runs only while the app is open. */
   assistantSchedule?: import('./schedule').AssistantSchedule
-  agentSchedules?: Record<string, import('./schedule').AgentSchedule>
   calendarProvider: 'macos' | 'google'
   /** 'manual' (default): time is planned only when asked. 'auto': the planner places tasks on its own, and Sync writes them. */
   planning?: 'manual' | 'auto'
@@ -403,8 +402,6 @@ export interface Settings {
   calendarColors?: Record<string, string>
   /** Per-event "busy"/"free" overrides, keyed by `${calendarId}:${eventId}`. */
   eventAvailability: Record<string, 'busy' | 'free'>
-  googleClientId?: string
-  googleClientSecret?: string
   /** Google OAuth client for assistant features. Existing calendar sync has its own sign-in. */
   gmailClientId?: string
   gmailClientSecret?: string

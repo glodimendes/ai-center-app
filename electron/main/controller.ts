@@ -41,6 +41,7 @@ import { needsFullPlan, planningDay } from './scheduler/cadence'
 import { PLAN_VARIANTS, applyVariant, planMetrics } from './scheduler/variants'
 import { appearanceOf } from '@shared/appearance'
 import { loadSettings, saveSettings } from './settings'
+import { hasOldGoogleSignIn, removeOldGoogleToken, withoutOldGoogleKeys } from './legacy-google'
 import { applyCleanup, scanCleanup, undoCleanup, type Held } from './cleanup'
 import { cleanupKey, retentionOf, type CleanupPreview } from '@shared/cleanup'
 import { ContextSession } from './context/session'
@@ -622,14 +623,14 @@ export class Controller implements Api {
       planVariant: { ...this.variant, label: PLAN_VARIANTS.find((x) => x.key === this.variant.key)?.label ?? 'Balanced' },
       events: this.events,
       calendar: { ...this.calendar, provider: this.cal.kind, connected: this.cal.connected, configured: this.cal.configured },
-      settings: { ...this.settings, googleClientSecret: this.settings.googleClientSecret ? '••••••' : undefined, gmailClientSecret: this.settings.gmailClientSecret ? '••••••' : undefined },
+      settings: { ...withoutOldGoogleKeys(this.settings), gmailClientSecret: this.settings.gmailClientSecret ? '••••••' : undefined },
       cli: this.cli,
       newTaskIds: this.newTaskIds(vault),
       feed: this.feed.feed(),
       chatRun: this.agents.chatRun,
       agents: this.agents.recent(Object.values(this.assistantRuns).flatMap((slot) => slot.runId ? [slot.runId] : [])).map((run) => run.wrapUp && run.wrapUp.scope !== this.assistantScope() ? { ...run, wrapUp: undefined, summary: undefined } : run),
       agentsSignedIn: this.agentsSignedIn(),
-      gmail: { configured: this.gmailConfigured, connected: this.gmail.connected, account: this.gmail.account, fixturesAvailable: !app.isPackaged },
+      gmail: { configured: this.gmailConfigured, connected: this.gmail.connected, account: this.gmail.account, fixturesAvailable: !app.isPackaged, oldSignIn: hasOldGoogleSignIn(app.getPath('userData'), this.settings) },
       assistantRuns: this.assistantRuns,
       timer: this.timer,
       home: parseHome(this.vault.read(HOME_LAYOUT_FILE)),
@@ -921,6 +922,19 @@ export class Controller implements Api {
     this.push()
   }
 
+  /** Removes the separate Calendar sign-in of earlier versions, once Google has answered over the shared one. */
+  async cleanupOldGoogle() {
+    try {
+      await this.executor.call('calendars')
+    } catch (err) {
+      throw new Error(`Nothing was deleted: the Google connection did not answer. ${(err as Error).message}`)
+    }
+    removeOldGoogleToken(app.getPath('userData'))
+    this.settings = withoutOldGoogleKeys(this.settings)
+    saveSettings(this.settings)
+    this.push()
+  }
+
   async addRating(rating: Rating) {
     this.mutate(() => this.vault.addRating(rating))
   }
@@ -1086,7 +1100,6 @@ export class Controller implements Api {
 
   async saveSettings(patch: Partial<Settings>) {
     const next = { ...this.settings, ...patch }
-    if (patch.googleClientSecret === '••••••') next.googleClientSecret = this.settings.googleClientSecret
     if (!app.isPackaged) next.vaultPath = this.settings.vaultPath
     const vaultChanged = next.vaultPath !== this.settings.vaultPath
     const providerChanged = next.calendarProvider !== this.settings.calendarProvider

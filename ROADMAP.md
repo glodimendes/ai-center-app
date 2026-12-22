@@ -1,63 +1,20 @@
 # Roadmap
 
-Open decisions, next steps and known limits. Last revised 2026-12-14. For how the code is organised and the rules for working on it, see `AGENTS.md`.
+The plan, open decisions, next steps and known limits. Last revised 2026-12-21. For how the code is organised and the rules for working on it, see `AGENTS.md`.
 
-## Direction (2026-12)
+## Plan (five steps, 2026-12-21)
 
-AI Center becomes **feed → day plan → log**, plus **one MCP server** that every outside AI tool (AionUI, Claude Code, Codex) uses to read context and to post results, tasks and logs. AI work happens in those tools; the app shows the results, not every step. All AI-made writes go through the app's own line-local code.
+The maintainer chose the simplest setup that runs soonest. Earlier directions are in `docs/history.md`.
 
-| Reference | Taken | Left out |
-|---|---|---|
-| Macro | One ranked feed to triage; outside agents and CLIs connected through MCP; results linked to tasks; a Google-Calendar-style calendar; task statuses and a board | Mail client, chat, docs, CRM, team collaboration, guests, booking links |
-| Woday | Mac-native and local; morning summary; quick launcher; MCP | Its own notes editor (Obsidian stays the main notes app) |
-| Motion | Structure suggested from priorities and deadlines | Auto-placement as the default |
-
-**Decided:** Home is feed first, then the day plan. Results and logs from MCP land directly; proposed tasks wait for a click. The daily brief moves to an outside scheduled task that writes it through MCP. Schedule changes by prompt work in the app and through MCP, both with a reviewed diff. Time can be logged by drawing a block afterwards, by a timer, by a free-text wrap-up (reviewed) and by agents. Email is triage only. The built-in agent hub is removed (after a restore tag) once MCP and the feed replace it. Audience: the maintainer first, code stays generic.
-
-**Long-term goals (maintainer, 2026-12-11):** a setup anyone can download from GitHub, with instructions for connecting the remaining tools; the functions run on one or several orchestrated AI subscriptions and/or APIs; as much as possible automated, so the user only decides the bigger things while agents or teams handle repetitive and scoped work; an orchestrating agent can propose a new agent when none fits.
-
-**How this fits the design:** orchestration lives in outside tools (AionUI teams, Claude Code, Codex); the app stays the feed, plan and log, with the MCP server as its only door; no AI path completes a task or writes a calendar; proposals wait for a click.
-
-**Direction restart (2026-12-11):** the earlier phases and rules above are being re-examined from a clean slate. Phase 0 settles the vision, goals and structure, with research on existing assistants, candidate architectures, safety and terms, and cost. Findings so far: compose existing tools instead of building a new agent runtime; build the day-plan workflow and an approval broker for irreversible actions (outbox, one-time approval, a sender tool that alone holds credentials, audit log); decide the front door after a short check of phone and always-on use. No build phase is planned until the structure is approved.
-
-**Settled (2026-12-14, plan in the maintainer's vault):** AI Center becomes a single app that runs the agents itself. This replaces "orchestration lives in outside tools" above.
-- **Assistant and roles:** a proactive assistant within user-set rules; a general leader and project leaders with specialists, as vault configuration.
-- **Agents:** Codex over ACP; Claude as the direct Claude Code CLI with its own config folder.
-- **Models:** API, other CLI and local models later, behind provider spend limits.
-- **Enforcement:** AI Center's MCP server checks each session's role on every call. An executor alone holds the send and calendar credentials and acts only on a click on the exact action or a calendar bundle (at most 10).
-- **Mail:** Gmail read-only for testing and the pilot, read in a lean Linux VM.
-- **Messaging:** drafts only.
-- **Order:** T1 (agent-runner test on made-up data) → T2 (mail VM) → slice 1 (assistant) → slice 2 (mail, models, pilot) → slice 3 (leaders, proactivity) → stage 2 (sending, calendar, phone) → stage 3 (always-on, local or hosted vault).
-
-**Five steps (2026-12-21, replaces the order above):** the maintainer chose the simplest setup that runs soonest.
-1. **MVP of everything except project management** (coordinating coding and other AI runs): **done 2026-12-21** (branch `mvp`). The assistant runs three times a day (brief, Gmail triage, wrap-up); reply drafts sent only after the user's click; Google Calendar with AI-proposed bundles applied only after the click; notifications; vault retrieval tools on the MCP server. No mail VM.
-2. **MVP stable and secured** (in progress; a full UI rework, Home v3 and an in-app assistant chat were inserted first and installed 2026-12-21): executor as a separate process with single-use, hash-bound approvals; review findings; cleanup and docs; a live red-team run on the made-up mailbox. `mvp` is merged to `main` only after this step.
+1. **MVP of everything except project management** (coordinating coding and other AI runs): **done 2026-12-21** (branch `mvp`). The assistant runs three times a day (brief, Gmail triage, wrap-up) and answers in a chat; reply drafts are sent or saved only after the user's click; Google Calendar with AI-proposed bundles applied only after the click; notifications; vault retrieval tools on the MCP server. No mail VM. A UI rework and Home v3 came with it.
+2. **MVP stable and secured** (in progress). Done: the executor as a separate process with single-use, hash-bound approvals; review findings; cleanup and docs. Open: a live red-team run on the made-up mailbox. `mvp` is merged to `main` only after this step.
 3. **Project management** (harness and UI): outside tool, built in, or a staged hybrid, decided at this step from the research in the maintainer's vault.
 4. **That version stable and secured.**
 5. **Full public release:** downloadable release, onboarding for others, clean history, contributor-ready.
-- **Rules:** rule changes (8 additive, 4, 3) wait for the maintainer's OK on exact wording.
 
-**Progress (2026-12-17):** T1 done: the runner works with Claude's built-in tools off and Codex's account connectors off; Codex's web, image and sub-agent tools are an accepted gap. Rule wording drafted, not applied. T2 is open: the maintainer chooses between the lean VM (Lima needs a host proxy plus an in-VM firewall for an outgoing allowlist) and "T2-lite" (no VM for the first mail pilot, a Claude-only mail role with no built-in tools, injection tests, plus a Codex check).
+Changes to the hard rules (`AGENTS.md`) wait for the maintainer's OK on the exact wording.
 
-**Order:**
-1. **MCP server and feed:** tools `get_context`, `get_today`, `list_tasks`, `propose_task`, `post_result`, `log_work`; feed on Home; a Settings page that connects the tools; a work protocol (`workflows/agent-work-protocol.md`, repeated in the server's instructions, plus a skill).
-2. **Modular feed and brief:** sections per source, laid out from the vault; `write_brief`; email needing action posted by an outside triage task.
-3. **Logging and planner:** blocks and logs without a task; timer; free-text wrap-up; schedule prompts as validated plan edits (extends `scheduler/wish.ts`); weekly structure suggestions; auto-placement as a setting (default decided when this phase starts).
-4. **Remove the hub:** keep `engines/` and profiles for the planner's own one-shot AI; delete the rest.
-
-**Progress (2026-12-03):** phase 1 done. Added along the way: time zones (UTC storage, labelled hour columns, deadlines that end in a zone). Planned trips done (each date has one zone; a coming travel date takes the arrival zone, today follows the computer). Still open there: entering times in another zone. A leaner Home is done.
-
-**Logging (2026-12-04), the logging part of phase 3:** done: a timer, logging a past slot, a wrap-up in your own words, and Home's "Now / next" strip. Logged time stays in the app (no calendar writes). Still open in phase 3: weekly structure suggestions. Possible next steps: let a wrap-up entry log the planned block it matches; move a logged entry by dragging.
-
-**Modular feed and brief (2026-12-04), phase 2:** done: `write_brief`, Home laid out from `workflows/home-layout.md`, a card per outside source, `ref` on results so nothing is posted twice, and copy-paste prompts for a scheduled brief and email triage.
-
-**The hub removed (2026-12-04), phase 4:** done: agents, chat, goals, routines, Gmail and the built-in brief are gone; the engines moved to `electron/main/ai/`. The local tag `pre-hub-removal` has the old code. Weekly structure suggestions, the last open item of phase 3, were dropped to Ideas. All four phases are done.
-
-**Cleanup (2026-12-11):** done: retention settings, Clean up now with preview and Undo, and a reminder on Home, for briefs, results and the usage log (`docs/planner.md` "Cleaning up"). Not built: deleting checked tasks (needs a done date) and compacting old weekly logs; the one-time removal of the old agent leftovers.
-
-**Left over:** the `agy`, `ollama` and `command` engines and `availableModels` / `EFFORTS` have no user in the app (kept; delete if nothing needs them). Old agent files and app data stay on disk.
-
-**Calendar and tasks (2026-12-03):** decided and built: manual planning is the default, auto-placement a setting; Today and Week became one Calendar (day, 3 days, week, month, agenda); events and time blocks made by hand are written at once; planning on request in a panel with a conversation; statuses, board and deadline flags. Also: Google sign-in from the calendar sidebar and repeating new events. Still open: checks against a real calendar; changing or ending a whole series; several direct Google accounts (offered, not asked for). Task ideas offered, not picked: a task detail panel; "planned for" and blocked vs estimated time on rows; quick create in plain text from the tokens; saved views; a projects view with progress; keyboard triage with bulk changes; calendar actions in ⌘K; a timeline by deadline.
+**Long-term goals:** a setup anyone can download from GitHub, with instructions for connecting the remaining tools; the functions run on one or several orchestrated AI subscriptions and/or APIs; as much as possible automated, so the user only decides the bigger things while agents or teams handle repetitive and scoped work; an orchestrating agent can propose a new agent when none fits.
 
 ## Open-source readiness: what is left
 
@@ -84,11 +41,12 @@ Decided: **the app owns the calendar blocks it creates** (2026-11-11). The weekl
 
 ## Next
 
-- **Set up the scheduled brief and email triage** in an outside tool (the installed app no longer writes a brief itself).
+- **Step 2:** the red-team run; then merge to `main`.
+- **Check live:** chat citation clicks, and reply drafts and calendar bundles proposed from the chat.
 - **Watch recent work on a real vault** (verified in the dev app and by tests only): anything that writes a calendar; logging with a connected calendar; Google sign-in; single-day sync; checking off or skipping a repeating task; the weekly review with **Archive checked tasks**; a day rule, a habit, Wrap up, Suggest estimates, a wish (also through Codex); narrow windows and drag and drop; first launch on a fresh install.
 - **Logging:** let a wrap-up entry log the planned block it matches; move a logged entry by dragging.
-- **Vault cleanup (decided 2026-12-04; step 1 done 2026-12-11, the rest paused until the structure is chosen):** step 1 is Settings → General → Clean up. Remaining: retention settings with a **Clean up now** preview and Undo for briefs and posted results (30 days) and app data (90 days); checked tasks deleted 15 days after done (done date from the weekly log, or the day the app first saw it checked); weekly logs older than 12 weeks compacted, never deleted. Then remove the unused `agy`, `ollama` and `command` engines.
-- **MCP start (fixed 2026-12-07):** a tool that drops a server's `env` used to open the app; the setup text now passes the variables through `/usr/bin/env`. Configs copied before that keep working only in tools that pass `env`.
+- **Vault cleanup (decided 2026-12-04; step 1 done 2026-12-11, the rest paused):** step 1 is Settings → General → Clean up. Remaining: retention settings with a **Clean up now** preview and Undo for briefs and posted results (30 days) and app data (90 days); checked tasks deleted 15 days after done (done date from the weekly log, or the day the app first saw it checked); weekly logs older than 12 weeks compacted, never deleted. Then remove the unused `agy`, `ollama` and `command` engines.
+- **MCP configs copied before 2026-12-07** work only in tools that pass a server's `env`; copy them again otherwise.
 - **App optimization (maintainer, 2026-11-22; measure first):** app data and the vault's `planner: …` commits only grow; every state push rebuilds the whole `AppState`; the renderer bundle is large. `npm run usage-report` is the measuring tool.
 
 ## Known limitations
@@ -104,6 +62,8 @@ Decided: **the app owns the calendar blocks it creates** (2026-11-11). The weekl
 - **Re-plan options can look alike:** when the weekly hours grid is what limits each area (the usual case), strategies mostly reorder tasks inside the same blocks; the dialog says "same plan as Balanced right now" when nothing differs.
 - **Weights vs hours:** area weights only order tasks; hours per area come from the grid (and caps). Users expect weights to move hours; Settings explains it.
 - **Docs editor** may normalize Markdown (e.g. `-` → `*` bullets); it shows a diff and asks first.
+- **Assistant:** it runs only while the app is open (missed slots are skipped), one run at a time, on Claude Code only. Pending calendar proposals are lost when the app quits or Google is reconnected.
+- **Gmail:** a triage run sees at most 10 unread mails, each cut to 2,000 characters; no attachments.
 - **Event hand edits:** container events (calendar blocks the planner fills) are not draggable or editable in the app; deleting an event has no Undo (it asks first); editing a repeating event changes only that occurrence.
 - **Urgent is a score, not a rule:** `!urgent` weighs 2 (high 1) in the weighted score, so it usually beats high-priority tasks and far deadlines but still comes after guarded deadlines. A hard "first" rule was offered, not decided.
 - **Block panel auto-log** uses the "Time actually spent" field as it stands. For a block still running it defaults to the time elapsed so far (to 5 min); for a finished one, to the planned length. A checked task shows "0m planned here".
@@ -135,8 +95,9 @@ Decided: **the app owns the calendar blocks it creates** (2026-11-11). The weekl
 - **Blocks:** resize, draw, edit tasks in a block, remove with Undo, postpone, keep-tasks-whole option.
 - **Time logging:** actual versus planned in weekly files; budget bars.
 - **Calendar:** macOS Calendar provider (Swift EventKit helper) with Google API as the alternative; protected calendars; tagged-only sync with a confirm dialog (week or single day); calendar edits win; hand edits of the user's own events; visibility and Busy/Free per calendar and per event; web edits pulled without opening Calendar.app.
-- **Daily brief:** cards on Home; written by an outside task through MCP since 2026-12-04.
+- **Daily brief:** on Home; written by the assistant's morning run or an outside task through MCP.
+- **Assistant (2026-12):** three daily runs and a chat, Gmail triage, reply drafts, calendar proposals, notifications, vault retrieval tools, the executor process.
 - **Update context (⌘U):** Codex or Claude edits the vault; diff review with Keep/Undo; undo reverts only the AI's lines.
 - **Vault framework (2026-11-22):** every vault path in `shared/paths.ts`, plain lowercase folders, root `AGENTS.md` + `CLAUDE.md`; shipped templates (`vault/framework.ts`); a chosen folder gets the files it lacks; the missing-files check at every start; the Setup dialog; the Home checklist; a new vault gets its own git history.
-- **Agent hub** (built 2026-11, removed 2026-12-04; see the `pre-hub-removal` tag).
+- **Old agent hub** (built 2026-11, removed 2026-12-04; see the `pre-hub-removal` tag).
 - **Packaging:** signed app via `scripts/sign-app.sh`; the README has install steps.

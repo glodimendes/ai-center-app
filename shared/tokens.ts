@@ -1,6 +1,6 @@
-import type { Priority, Timing } from '@shared/types'
-import { parseRepeat } from '@shared/repeat'
-import { isZone } from '@shared/deadline'
+import type { Priority, Timing } from './types'
+import { parseRepeat } from './repeat'
+import { isZone } from './deadline'
 
 // Inline task metadata. Everything is optional so plain checklist lines keep working.
 //   ~2h  ~45m  ~1h30m  ~1.5h        estimate

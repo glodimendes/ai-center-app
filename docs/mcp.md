@@ -1,4 +1,4 @@
-# Outside AI tools (MCP) and the feed
+# MCP tools, the feed and the assistant
 
 Claude Code, Codex, AionUI or any other MCP client can read your plan and report back to AI Center. Connect them from **Settings → Connect AI tools**, which shows the command or config for each tool and can write a small `ai-center` skill into a Claude Code profile.
 
@@ -27,7 +27,7 @@ Pass a file's `path` and the exact `heading` text to `read_section`. For repeate
 
 Use `search_vault` with a keyword `query` of up to 200 characters. Case-insensitive matching requires all keywords in the same heading or its direct body, or across both. SQLite FTS5 ranks matches by BM25 with extra weight on headings. The tool returns 10 results by default (at most 20), each with a snippet of up to 300 characters. The app rebuilds a temporary index in app data on each search and removes it afterward.
 
-Retrieval recognizes Markdown headings prefixed with `#` and skips hidden entries, symbolic links and file contents larger than 1 MiB. It requires the app open and uses no model calls. Outside MCP clients can use all three tools. Neither mail-triage role has access.
+Text before a file's first heading is searched too. Retrieval recognizes Markdown headings prefixed with `#` and skips hidden entries, symbolic links and file contents larger than 1 MiB. It requires the app open and uses no model calls. Outside MCP clients and the assistant chat can use all three tools; the scheduled runs cannot.
 
 ## The feed
 
@@ -35,7 +35,7 @@ In Home’s **Needs your review**, `j` and `k` move between rows, `Enter` opens 
 
 ## Home layout
 
-Home shows Now / Next, Today, Needs your review, Updates and the footer in that order. **Home → ⋯ → Edit the Home layout** opens `workflows/home-layout.md` and adds an example if it is missing. Existing files still work.
+Home shows Now / Next, Today, Needs your review, Updates and the footer in that order. The assistant's run status sits in the Needs your review header. **Home → ⋯ → Edit the Home layout** opens `workflows/home-layout.md` and adds an example if it is missing. Existing files still work.
 
 | Line | Effect |
 |---|---|
@@ -48,7 +48,7 @@ Titles are optional. Informational rows follow file order inside Updates. Result
 
 ## Scheduled tasks
 
-The daily brief and email triage can be scheduled in an outside tool instead of the app. **Settings → Connect AI tools → Scheduled tasks** has a prompt for each: the brief task calls `write_brief` (it follows `prompts/daily-brief.md` in the vault if you keep one); the triage task posts one result per email that needs you, with source `email-triage`, the thread id as `ref` and the follow-up as a suggested task. It needs an email tool in that AI tool, and AI Center never reads or sends email for it.
+The app's own assistant does these (below). They can instead be scheduled in an outside tool. **Settings → Connect AI tools → Scheduled tasks** has a prompt for each: the brief task calls `write_brief` (it follows `prompts/daily-brief.md` in the vault if you keep one); the triage task posts one result per email that needs you, with source `email-triage`, the thread id as `ref` and the follow-up as a suggested task. It needs an email tool in that AI tool; AI Center's Google connection is not shared with outside tools.
 
 ## Safety
 
@@ -59,11 +59,11 @@ The daily brief and email triage can be scheduled in an outside tool instead of 
 - Any program running as you could use the socket, as it could edit the vault's files directly. Nothing listens on the network.
 - Logged time shows as a block on the day in the app only: Calendar Sync leaves it out.
 
-## Agent runs (preview)
+## Agent runs
 
-The app can start a Claude Code session of its own for a role. Home shows the run status and each allowed or refused tool call. The dev app can use a made-up mailbox in the dev data folder (`mail-fixtures/*.json`, copied from `tests/sample/mail` on the first dev start), or Gmail when selected in Settings → Mail. The packaged app uses Gmail.
+The app starts Claude Code sessions of its own: the daily assistant's scheduled runs, the chat, and a mail triage you start with **Run mail triage only** (Home → Assistant runs). Home shows the run status and each allowed or refused tool call. Besides the tools above, a run's role can include `mail_list`, `mail_get`, `propose_mail_draft`, `calendar_targets` and `propose_calendar_bundle`. The dev app can use a made-up mailbox in the dev data folder (`mail-fixtures/*.json`, copied from `tests/sample/mail` on the first dev start), or Gmail when selected in Settings → Mail. The packaged app uses Gmail.
 
-- **Role, token, allowlist** (`shared/roles.ts`, `electron/main/agents/sessions.ts`): a run gets a random token and its role's tool list. The MCP server started for the run reads `AI_CENTER_SESSION` and sends it with every call; the app refuses an unknown, expired or closed token and any tool outside the role, and logs each call on the run. Calls without a token behave as before, and outside tools never see the mail tools (`mail_list`, `mail_get`). A run never queues writes for later.
+- **Role, token, allowlist** (`shared/roles.ts`, `electron/main/agents/sessions.ts`): a run gets a random token and its role's tool list. The MCP server started for the run reads `AI_CENTER_SESSION` and sends it with every call; the app refuses an unknown, expired or closed token and any tool outside the role, and logs each call on the run. Calls without a token behave as before, and outside tools never see the mail tools. A run never queues writes for later.
 - **Mail broker** (`electron/main/mail/broker.ts`): read-only by construction. A run sees the newest 10 unread mails (id, sender, subject, date, a 200-character snippet), fixed at its first `mail_list`; `mail_get` works only for ids in that batch, returns plain text cut to 4000 characters, and a run may make 20 mail calls.
 - **Runner** (`electron/main/agents/runner.ts`): `claude` with `--tools ""`, `--allowedTools` exactly the role's `mcp__ai-center__*` tools, `--strict-mcp-config` with a temporary config (mode 600) that starts the app's own server, `--permission-mode dontAsk`, `--permission-prompts none`, no settings files, no slash commands, no session saved, in an empty temp folder; the prompt goes in on stdin. The runner refuses to start without a permission mode, or with `bypassPermissions` or `auto`. The model and effort are the app's cheapest (`CONTEXT_MODELS`). A run stops after 5 minutes.
 - **Init check:** mail is released only after the CLI's start event lists exactly the role's tools and no other MCP server. Otherwise the process is stopped and the run fails with the reason. The plugin list is recorded.
@@ -76,7 +76,13 @@ Settings → AI has three editable local-time slots: 07:00 (brief and mail triag
 
 The app must be open. Slots that passed while it was closed or more than five minutes before the app could check are skipped. One run can start at a time. A missing agent sign-in skips the slot. If mail is unavailable or Gmail prefetch fails, the morning brief and evening wrap-up run without mail. The afternoon slot records a skipped run. Home and Last Gmail triage in Settings → Mail show why mail was skipped for Gmail runs.
 
-The morning brief uses the normal brief file. The evening run drafts a summary from recorded work and the day's plan. Save wrap-up on Home posts the displayed summary to the feed.
+The morning brief uses the normal brief file. The evening run drafts a summary from recorded work and the day's plan. **Save wrap-up** on Home posts the displayed summary to the feed; it stays on Home until you save or dismiss it, also after the next evening run.
+
+The runner uses its own Claude login in app data (**Sign in to Claude for agents** on Home).
+
+## Notifications
+
+Off until you enable them in **Settings → Notifications**. Three categories: deadlines within 24 hours (at most one a day), replies needing action and project updates (both from mail triage). Quiet hours and a daily limit apply. The text is fixed and short, never mail or task content. Nothing is sent to anyone else.
 
 ## Assistant chat
 
@@ -84,27 +90,33 @@ Open chat from Home or press ⌘J on any screen. Chat can read the plan, calenda
 
 Chat can propose tasks, Gmail reply drafts and Google Calendar bundles. Task proposals show the title and any due date or priority separately. Review proposals in chat or on Home. A task is added only when you accept it, a reply is sent or saved to Gmail only when you click the corresponding action, and a calendar bundle is applied only when you accept the complete bundle.
 
-## Gmail for the mail-triage agent
+## Gmail for the assistant
 
-The mail-triage agent can read Gmail through Google's own Gmail MCP server (`https://gmailmcp.googleapis.com/mcp/v1`). It is read-only by construction:
+The app reads Gmail through Google's own Gmail MCP server (`https://gmailmcp.googleapis.com/mcp/v1`). Reading is read-only by construction:
 
-- **The agent never sees that server.** Before a run starts, the app (not the agent) connects with the user's own OAuth client, calls `search_threads` (default `is:unread in:inbox`, at most 10) and `get_message`, and hands the result to the mail broker as a snapshot. The broker's batch, call limit, role allowlist and URL stripping are the same as for the test mailbox.
+- **The agent never sees that server.** Before a triage run, or when the chat first asks for mail, the app (not the agent) connects with the user's own OAuth client, calls `search_threads` (default `is:unread in:inbox`, at most 10) and `get_message`, and hands the result to the mail broker as a snapshot. The broker's batch, call limit, role allowlist and URL stripping are the same as for the test mailbox.
 - **Three tools only.** The Gmail client refuses every tool but `search_threads`, `get_message` and `get_thread` before a request is made; the server's 23 write tools (send, reply, drafts, labels, trash, filters) are unreachable through the Gmail MCP client.
 - **Minimal data.** Per mail: sender, subject, date and the plain-text body cut to 2,000 characters. No attachments, no other headers.
-- **Sign-in:** the app requests `gmail.readonly`, `gmail.compose` and `calendar.events` together on the same client. Triage uses the read permission. The mail executor uses compose for user-approved sends and mailbox drafts. Calendar events is reserved for user-approved calendar bundles. Google Calendar views, manual changes and sync use the same connection, which also needs `calendar.calendarlist.readonly`. The executor is a windowless child process. It uses the existing `gmail-tokens.bin` file and system Keychain encryption, with no change to the token format or requested scopes. The main process receives bounded mail snapshots and calendar results over inherited private IPC. The executor returns no OAuth tokens. The same IPC forwards user-authorized manual changes and confirmed sync. Agent and MCP sessions have proposal-only access to outward actions.
-- **Gate:** a mail run on Gmail does not start until Gmail is connected and you have ticked "I have turned off model training for this Claude account".
-- **Disconnect Gmail** deletes the token file and asks Google to revoke it. To be sure, also remove access by hand: Google Account → Security → Third-party apps & services (Your connections) → select the client → Delete all connections.
+- **Sign-in:** the app requests `gmail.readonly`, `gmail.compose`, `calendar.events` and `calendar.calendarlist.readonly` together on the same client. Triage uses the read permission. The mail executor uses compose for user-approved sends and mailbox drafts. Calendar events is reserved for user-approved calendar bundles. Google Calendar views, manual changes and sync use the same connection, with `calendar.calendarlist.readonly` for the calendar list. See [The executor](#the-executor).
+- **Gate:** mail is not read from Gmail until Gmail is connected and you have ticked "I have turned off model training for this Claude account".
+- **Disconnect Google** deletes the token file and asks Google to revoke it. To be sure, also remove access by hand: Google Account → Security → Third-party apps & services (Your connections) → select the client → Delete all connections.
 
 
-### Live check in the dev app
+## The executor
 
-1. Follow [Google's Personal mode quick setup](https://developers.google.com/workspace/gmail/api/guides/configure-mcp-server#quick_setup_for_personal_use). Select or create a Personal-mode project for the Gmail account you want to triage. Choose **Desktop app**, confirm **Use this client for an AI-powered agent**, and enable Gmail API, Gmail MCP and Google Calendar API in the project. Copy the desktop client ID and secret.
-2. In the dev app, open **Settings → Mail**, choose **Gmail**, enter the client ID and secret, and click **Save**. Click **Connect Gmail** (or **Reconnect Gmail** for a previous sign-in), choose the intended account, and grant all three permissions. Confirm the account address appears. Keep the credentials in the app.
+A windowless child process that alone holds the Google sign-in (`gmail-tokens.bin`, encrypted with the system Keychain). The main process receives bounded mail snapshots and calendar results over inherited private IPC, never tokens. The same IPC forwards what the user does: manual calendar changes, confirmed sync and approvals from the app's main window. Agent and MCP sessions can only propose outward actions.
+
+Earlier versions signed in to Google Calendar separately. If their token file or client settings are still there, **Settings → Mail** offers to remove them once the shared connection answers; nothing is deleted without that click.
+
+## Live check in the dev app
+
+1. Follow [Google's Personal mode quick setup](https://developers.google.com/workspace/gmail/api/guides/configure-mcp-server#quick_setup_for_personal_use). Select or create a Personal-mode project for the Gmail account you want to triage. Choose **Desktop app**, confirm **Use this client for an AI-powered agent**, and enable Gmail API, Gmail MCP and Google Calendar API in the project. Copy the desktop client ID and secret. The dev app's chat does not read Gmail.
+2. In the dev app, open **Settings → Mail**, choose **Gmail**, enter the client ID and secret, and click **Save**. Click **Connect Gmail** (or **Reconnect Gmail** for a previous sign-in), choose the intended account, and grant all four permissions. Confirm the account address appears. Keep the credentials in the app.
 3. Turn off model training for the separate agent account and tick its confirmation in **Settings → Mail**. Sign in with **Sign in to Claude for agents** on Home.
 4. Leave an unread inbox message that needs a follow-up. In **Settings → AI**, unpause the daily assistant and enable the afternoon slot at an upcoming local time. Leave the dev app open through the slot. Check the run on Home and **Last Gmail triage** in **Settings → Mail**, then check the feed and review any proposed task before accepting it.
 
-### Review a proposed reply
+## Replies and calendar proposals
 
-Home → Daily assistant shows reply drafts proposed during Gmail triage. Drafts stay in app data. Edit the recipients, subject or body, then choose **Review send** or **Review Gmail draft**. Check the mailbox and the complete text before clicking **Send email** or **Save to Gmail drafts**. If Gmail does not confirm an action, check Gmail for its outcome. The executor checks a SHA-256 hash of the complete reviewed mail action or calendar bundle before writing. Approvals expire after ten minutes and are consumed before execution. They live only in the executor process, so a restart invalidates them. AI Center records attempts in app data. To undo a change, review and approve a new action.
+Home → **Needs your review** shows reply drafts proposed during Gmail triage or in the chat. Drafts stay in app data. Edit the recipients, subject or body, then choose **Review send** or **Review Gmail draft**. Check the mailbox and the complete text before clicking **Send email** or **Save to Gmail drafts**. If Gmail rejects a reply, it was not sent or saved and the draft keeps your edited text. If Gmail does not confirm an action, check Gmail for its outcome. The executor checks a SHA-256 hash of the complete reviewed mail action or calendar bundle before writing. Approvals expire after ten minutes and are consumed before execution. They live only in the executor process, so a restart invalidates them. AI Center records attempts in app data. To undo a change, review and approve a new action.
 
-The app's assistant session can use `calendar_targets` to read Google Calendar IDs and `propose_calendar_bundle` to submit one to ten create, move or delete changes for review on Home. These tools are available only to the assistant role. Approval and execution are available from the main app window.
+The assistant's runs and chat can use `calendar_targets` to read Google Calendar IDs and `propose_calendar_bundle` to submit one to ten create, move or delete changes for review on Home. Outside tools don't have these tools. Approval and execution are available from the main app window.

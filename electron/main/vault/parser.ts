@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { CategoryPref, InboxItem, Section, Task, TaskStatus } from '@shared/types'
-import { parseTokens } from './tokens'
+import { parseTokens } from '@shared/tokens'
 import { resolveCategory } from '@shared/categories'
 
 export { resolveCategory }

@@ -1,4 +1,4 @@
-import { parseTokens } from '../electron/main/vault/tokens'
+import { parseTokens } from '@shared/tokens'
 import { expect, it } from 'vitest'
 import { chatPrompt, isChatShortcut } from '../src/lib/assistantChat'
 

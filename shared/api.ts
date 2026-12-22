@@ -111,7 +111,7 @@ export interface AppState {
   runs?: import('./harness').RunsView | null
   /** The agents' own Claude login exists (the app-owned config folder). */
   agentsSignedIn: boolean
-  gmail: { configured: boolean; connected: boolean; account?: string; fixturesAvailable?: boolean }
+  gmail: { configured: boolean; connected: boolean; account?: string; fixturesAvailable?: boolean; oldSignIn?: boolean }
   /** Schedule of the mail-triage role and what the last tick did ("missed at 08:00, app was closed"). */
   assistantRuns: Partial<Record<import('./schedule').AssistantSlot, import('./schedule').SlotRun>>
   /** Home's sections, from the vault's layout file or the default. */
@@ -187,6 +187,7 @@ export interface Api {
   signInAgents(): Promise<void>
   connectGmail(): Promise<void>
   disconnectGmail(): Promise<void>
+  cleanupOldGoogle(): Promise<void>
   dismissAssistantWrapUp(runId: string): Promise<void>
   saveAssistantWrapUp(runId: string): Promise<void>
   /** A baseline tap: card useful or not, or "something was missed". The date is the local day. */
@@ -290,7 +291,7 @@ export type ApiMethod = keyof Api
 
 /** The renderer may call these and nothing else on the controller. Typed so it can't drift from Api. */
 export const API_METHODS: Record<ApiMethod, true> = {
-  getState: true, convertTimes: true, feedAccept: true, feedDismiss: true, feedResult: true, feedAddSuggested: true, runAgent: true, askAssistant: true, cancelAgent: true, signInAgents: true, connectGmail: true, disconnectGmail: true, dismissAssistantWrapUp: true, saveAssistantWrapUp: true, addRating: true, connectInfo: true, cleanupPreview: true, cleanupRun: true, cleanupUndo: true, installSkill: true, checkSetup: true, applySetup: true, track: true, patchTask: true, addTask: true, deleteTask: true, indentTask: true, addSubtask: true, reorderTask: true,
+  getState: true, convertTimes: true, feedAccept: true, feedDismiss: true, feedResult: true, feedAddSuggested: true, runAgent: true, askAssistant: true, cancelAgent: true, signInAgents: true, connectGmail: true, disconnectGmail: true, cleanupOldGoogle: true, dismissAssistantWrapUp: true, saveAssistantWrapUp: true, addRating: true, connectInfo: true, cleanupPreview: true, cleanupRun: true, cleanupUndo: true, installSkill: true, checkSetup: true, applySetup: true, track: true, patchTask: true, addTask: true, deleteTask: true, indentTask: true, addSubtask: true, reorderTask: true,
   completeTask: true, skipOccurrence: true, addInbox: true, inboxToTask: true, removeInbox: true, replan: true, planOption: true,
   applyPlanOption: true, pin: true, unpin: true, logBlock: true, unlog: true, timerStart: true, timerStop: true, timerCancel: true, recordTime: true, planWrapUp: true, applyWrapUp: true, openHomeLayout: true, getBrief: true,   setCalendarVisible: true, setCalendarBusy: true, setEventAvailability: true, createEvent: true, acceptBlocks: true, editEvent: true, deleteEvent: true,
   addTaskToBlock: true, removeTaskFromBlock: true, removeBlock: true, postponeBlock: true, restoreBlock: true, releaseHold: true,

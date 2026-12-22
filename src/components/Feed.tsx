@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { parseTokens } from '../../electron/main/vault/tokens'
+import { parseTokens } from '@shared/tokens'
 import { defaultSection, type Proposal, type ResultItem } from '@shared/feed'
 import { reportChatDecision } from '@/lib/assistantChat'
 import { api } from '@/lib/api'

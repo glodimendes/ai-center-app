@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { localISO } from '../shared/time'
 import { deadlineEnd, dueDay, isOverdue } from '../shared/deadline'
-import { editTokens, parseTokens } from '../electron/main/vault/tokens'
+import { editTokens, parseTokens } from '@shared/tokens'
 import { aheadOf, clockIn, clockNow, instantIn, legacyToUtc, rewall, setTrips, toUtc, toWall, zoneColumns, zoneOn } from '../shared/zones'
 import { hasNaiveTimes, parseWeekly, serializeWeekly } from '../electron/main/vault/weekly'
 
