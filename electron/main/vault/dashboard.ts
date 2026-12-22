@@ -1,9 +1,9 @@
 import { closeSync, constants, fstatSync, openSync, readSync, readdirSync, realpathSync } from 'node:fs'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { load } from 'js-yaml'
-import { DEFAULT_WIDGETS, MAX_DASHBOARD_BYTES, checkDashboard, headingKey, isProjectId, slugOf, type DashboardRead, type ProjectDashboard } from '@shared/dashboard'
+import { DEFAULT_WIDGETS, MAX_DASHBOARD_BYTES, MAX_PAGE_BYTES, checkDashboard, headingKey, isProjectId, slugOf, type DashboardPage, type DashboardRead, type ProjectDashboard } from '@shared/dashboard'
 import { resolveCategory } from '@shared/categories'
-import { ARCHIVE_DIR, PREFERENCES_FILE, PROJECTS_DIR, TODOS_FILE, dashboardFile } from '@shared/paths'
+import { ARCHIVE_DIR, PREFERENCES_FILE, PROJECTS_DIR, TODOS_FILE, dashboardFile, dashboardPageFile } from '@shared/paths'
 import type { CategoryPref, Task } from '@shared/types'
 import { parseTasks, taskId } from './parser'
 import { DEFAULT_PREFERENCES, parsePreferences } from './preferences'
@@ -81,6 +81,19 @@ export function readDashboard(vault: string, project: string): DashboardRead {
   }
 }
 
+/** A project's web page, as the user wrote it: read like the spec, never changed. Undefined without one. */
+export function readPage(vault: string, project: string): DashboardPage | undefined {
+  if (!isProjectId(project)) return undefined
+  const text = readInside(vault, dashboardPageFile(project), MAX_PAGE_BYTES)
+  if (typeof text !== 'string') {
+    if (text.status === 'absent') return undefined
+    return { status: 'invalid', reason: text.status === 'out_of_scope' ? 'The file leads outside the vault. Nothing was read.' : text.reason }
+  }
+  // NUL or a replacement character: not UTF-8 text.
+  if (!text.trim() || /[\0\uFFFD]/.test(text)) return { status: 'invalid', reason: 'The file is empty or not UTF-8 text.' }
+  return { status: 'ok', html: text }
+}
+
 /** The projects are the hub files directly in the projects folder; the folders beside them hold their parts. */
 function projectIds(vault: string): string[] {
   try {
@@ -155,11 +168,12 @@ export function readProjects(vault: string, current: Heading[], archived: Headin
     const matches = (claim: (typeof claims)[number], h: Heading) =>
       (!spec?.area || h.category === spec.area) && (claim.parts.length > 1 ? headingKey(h.path) === claim.parts.join('›') : slugOf(h.path.at(-1) ?? '') === claim.parts[0])
     const headingProblems = (spec?.headings ? claims : []).filter((c) => !current.some((h) => matches(c, h))).map((c) => `Heading ${c.text} is not in your task list${spec?.area ? ' in this area' : ''}.`)
+    const page = readPage(vault, id)
     return {
       id,
       explicit: !!spec?.headings,
       claims: (h: Heading) => claims.some((c) => matches(c, h)),
-      dashboard: { id, label: spec?.project ?? title ?? id, headings: [] as string[], area: spec?.area, widgets: spec?.widgets ?? DEFAULT_WIDGETS, ...(problem ? { problem } : {}) },
+      dashboard: { id, label: spec?.project ?? title ?? id, headings: [] as string[], area: spec?.area, widgets: spec?.widgets ?? DEFAULT_WIDGETS, ...(problem ? { problem } : {}), ...(page ? { page } : {}) },
       headingProblems
     }
   })

@@ -24,7 +24,7 @@ Up.computer can run your agents next to AI Center, which stays the planner. Clai
 
 **Telemetry.** Up.computer shares anonymous usage data. Switch it off in **Settings → About → Share anonymous usage data**, or start it with `UPCOMPUTER_TELEMETRY_ENABLED=false` or `DO_NOT_TRACK=1` set.
 
-**Project dashboards.** A project's own dashboard settings live in `projects/<project>/dashboard.md` in the vault ([format](dashboard.md)). For `projects/Sample.md`, that is `projects/Sample/dashboard.md`:
+**Project dashboards.** A project may also have its own web page, `projects/<project>/dashboard.html`, which an AI session can write ([how](dashboard.md#your-own-page)). A project's own dashboard settings live in `projects/<project>/dashboard.md` in the vault ([format](dashboard.md)). For `projects/Sample.md`, that is `projects/Sample/dashboard.md`:
 
 ```markdown
 ---

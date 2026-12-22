@@ -2,12 +2,13 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { DashboardList, DashboardWidget, ProjectDashboard } from '@shared/dashboard'
 import { dueText, isOverdue } from '@shared/deadline'
 import { fmtDuration } from '@shared/time'
-import { PROJECTS_DIR, dashboardFile } from '@shared/paths'
+import { PROJECTS_DIR, dashboardFile, dashboardPageFile } from '@shared/paths'
 import { act, useStore } from '@/store/app'
 import { api } from '@/lib/api'
 import { deadlines, nextActions, progress, projectProposals, projectTasks, weeklyMinutes } from '@/lib/dashboard'
 import { categoryOf, cx } from '@/lib/util'
-import { Button, Header } from '@/components/ui'
+import { Button, Header, Segmented } from '@/components/ui'
+import { DashboardFrame } from '@/components/DashboardFrame'
 
 const LIMIT = 10
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -35,14 +36,17 @@ export function Dashboards() {
       </Header>
       <div className="flex-1 min-h-0 overflow-y-auto px-7 @max-3xl:px-4 py-4 space-y-6">
         {list && !list.projects.length && <p className="text-muted">No projects yet. Each note directly in {PROJECTS_DIR}/ gets a dashboard.</p>}
-        {list?.projects.map((p) => <Project key={p.id} project={p} asOf={when(list.readAt)} />)}
+        {list?.projects.map((p) => <Project key={p.id} project={p} asOf={when(list.readAt)} readAt={list.readAt} />)}
       </div>
     </div>
   )
 }
 
-function Project({ project, asOf }: { project: ProjectDashboard; asOf: string }) {
+function Project({ project, asOf, readAt }: { project: ProjectDashboard; asOf: string; readAt: string }) {
   const s = useStore((st) => st.state)!
+  const [show, setShow] = useState<'page' | 'widgets'>('page')
+  const page = project.page?.status === 'ok' ? project.page.html : undefined
+  const framed = page !== undefined && show === 'page'
   const area = project.area ? categoryOf(s, project.area).label : undefined
   const empty = !projectTasks(s.vault.tasks, project).length
   const none = `No open tasks under a heading for “${project.label}”${area ? ` in ${area}` : ''}.`
@@ -125,7 +129,15 @@ function Project({ project, asOf }: { project: ProjectDashboard; asOf: string })
   }
   return (
     <section className="space-y-2">
-      <h2 className="text-[15px] font-semibold break-words">{project.label} <span className="text-[12px] font-normal text-faint">{area}</span></h2>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h2 className="text-[15px] font-semibold break-words min-w-0">{project.label} <span className="text-[12px] font-normal text-faint">{area}</span></h2>
+        {page !== undefined && <Segmented label={`${project.label} view`} value={show} options={[{ key: 'page', label: 'Page' }, { key: 'widgets', label: 'Widgets' }]} onChange={setShow} />}
+      </div>
+      {project.page?.status === 'invalid' && (
+        <p role="alert" className="rounded-lg bg-warn-soft text-warn px-4 py-3 break-words">
+          {dashboardPageFile(project.id)} isn't shown, so these are the widgets. {project.page.reason}
+        </p>
+      )}
       {project.problem && (
         <p role="alert" className="rounded-lg bg-warn-soft text-warn px-4 py-3 break-words">
           {dashboardFile(project.id)} isn't used, so this is the default. {project.problem}
@@ -134,7 +146,14 @@ function Project({ project, asOf }: { project: ProjectDashboard; asOf: string })
       {project.headingProblems?.map((line) => (
         <p key={line} role="alert" className="rounded-lg bg-warn-soft text-warn px-4 py-3 break-words">{line}</p>
       ))}
-      {project.widgets.map(widget)}
+      {framed ? (
+        <>
+          <p className="text-xs text-faint">data as of {asOf}</p>
+          <DashboardFrame project={project} html={page} readAt={readAt} />
+        </>
+      ) : (
+        project.widgets.map(widget)
+      )}
     </section>
   )
 }

@@ -79,7 +79,7 @@ export class VaultService {
         const archived = archive && archive.filter((t) => inProject(t, p))
         return {
           ...p,
-          results: owned.filter((r) => r.project === p.id).slice(0, 5).map(({ path, title, source, created }) => ({ path, title, source, created })),
+          results: owned.filter((r) => r.project === p.id).slice(0, 5).map(({ path, title, source, created, ref }) => ({ path, title, source, created, ref })),
           archived: archived && archived.map(({ status }) => ({ status })),
           timeIds: timeIds([...open.filter((t) => inProject(t, p)), ...(archived ?? [])])
         }

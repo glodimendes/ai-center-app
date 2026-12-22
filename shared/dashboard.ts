@@ -9,6 +9,7 @@ export type DashboardWidget = (typeof DASHBOARD_WIDGETS)[number]
 export const DEFAULT_WIDGETS: DashboardWidget[] = ['next-actions', 'deadlines', 'results', 'time']
 
 export const MAX_DASHBOARD_BYTES = 16 * 1024
+export const MAX_PAGE_BYTES = 512 * 1024
 const MAX_LABEL = 80
 const MAX_HEADING = 200
 const MAX_HEADINGS = 10
@@ -32,6 +33,9 @@ export type DashboardRead =
   | { status: 'invalid'; reason: string }
   | { status: 'ok'; spec: DashboardSpec }
 
+/** A project's own web page, or why it can't be shown (the widgets are shown instead). */
+export type DashboardPage = { status: 'ok'; html: string } | { status: 'invalid'; reason: string }
+
 /** What one project's screen shows. */
 export interface ProjectDashboard {
   id: string
@@ -42,10 +46,12 @@ export interface ProjectDashboard {
   widgets: DashboardWidget[]
   /** Why the project's spec is not used; the default is shown instead. */
   problem?: string
+  /** Absent without a page file. */
+  page?: DashboardPage
   /** Headings the project claims but can't show: claimed by another project too, or not in the task list. */
   headingProblems?: string[]
   /** The latest results posted for the project, newest first. */
-  results: { path: string; title: string; source: string; created: string }[]
+  results: { path: string; title: string; source: string; created: string; ref?: string }[]
   /** Its tasks already moved to the archive. Null: the archive couldn't be read. */
   archived: { status?: TaskStatus }[] | null
   /** Every id its logged time may be filed under (`timeIds`). */

@@ -51,6 +51,12 @@ function createMain() {
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1e20' : '#f5f5f7',
     webPreferences: webPreferences()
   })
+  // A project's dashboard page runs its own script in a frame: its CSP stops requests, this stops it loading
+  // another address (CSP doesn't cover navigation), and WebRTC gets no direct UDP.
+  main.webContents.on('will-frame-navigate', (e) => {
+    if (!e.isMainFrame && e.url !== 'about:srcdoc') e.preventDefault()
+  })
+  main.webContents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp')
   load(main)
   main.on('focus', () => {
     // Coming back to the window refreshes the calendar, at most once a minute (each refresh runs the helper).

@@ -30,6 +30,97 @@ Free notes. The app ignores everything below the settings.
 
 No other settings are accepted. A file that has no settings between `---` lines, breaks a rule, is not valid YAML or is over 16 KiB is not used: the screen says why and shows the default. A link that leads outside the vault is not read.
 
+## Your own page
+
+A project can also have `projects/<project>/dashboard.html`: a web page of your own, with any layout, charts and scripts. The screen then shows it, with a **Page / Widgets** switch. The app only reads it. A file over 512 KiB, empty, not UTF-8 or leading outside the vault is not shown: the screen says why and shows the widgets. After editing it, press Refresh.
+
+**What it may do.** It runs in a sandboxed frame with no origin: it can't reach the app, your files or storage. It may run its own inline scripts and styles and show `data:` images and fonts. It can't load anything from the network (no `fetch`, libraries, remote images or forms), open windows or follow links, `#anchors` included (use `scrollIntoView`). One gap is known: a page can still open a connection through WebRTC over TCP, and so send out what it received. So read a page you did not write before adding it. If a page goes blank after trying to leave, switch to Widgets and back.
+
+**What it receives.** One message after it loads, and again when the data changes:
+
+```js
+{ type: 'ai-center/dashboard', version: 1, data: {
+  asOf: '2026-01-05T09:00:00.000Z',  // when the files were read
+  label: 'Sample',
+  tasks: [{ id, title, status, due, priority, heading }],  // status: todo, doing, done, canceled; due may be null
+  deadlines: [{ id, title, due }],   // open tasks, soonest first
+  progress: { done, total },         // archived tasks included
+  time: [{ monday, minutes }],       // this week first, then the 4 before
+  results: [{ title, created, ref }],
+  proposals: { count, titles }
+} }
+```
+
+It holds this project only, with no file paths and no mail.
+
+**What it may ask.** To take you to one of its tasks or to Home, where things wait for your review. The app asks you first. Nothing else is accepted: a page can't approve, send, complete or change anything.
+
+```js
+parent.postMessage({ type: 'open', target: 'task', id }, '*')
+parent.postMessage({ type: 'open', target: 'review' }, '*')
+```
+
+### A minimal page
+
+Task text is shown with `textContent`, never `innerHTML`.
+
+```html
+<!doctype html>
+<html>
+<head>
+<style>
+  :root { color-scheme: light dark }
+  body { font: 13px system-ui; margin: 16px }
+  progress { width: 100% }
+  li button { margin-left: 8px }
+</style>
+</head>
+<body>
+  <h1 id="label">Waiting for data…</h1>
+  <p id="count"></p>
+  <progress id="bar" value="0" max="1"></progress>
+  <h2>Deadlines</h2>
+  <ul id="deadlines"></ul>
+  <script>
+    const $ = (id) => document.getElementById(id)
+    addEventListener('message', (e) => {
+      if (e.source !== parent || e.data?.type !== 'ai-center/dashboard' || e.data.version !== 1) return
+      const d = e.data.data
+      $('label').textContent = d.label
+      $('count').textContent = `${d.progress.done} of ${d.progress.total} tasks checked`
+      $('bar').max = d.progress.total || 1
+      $('bar').value = d.progress.done
+      $('deadlines').replaceChildren(...d.deadlines.map((t) => {
+        const li = document.createElement('li')
+        li.textContent = `${t.due} · ${t.title}`
+        const open = document.createElement('button')
+        open.textContent = 'Open'
+        open.onclick = () => parent.postMessage({ type: 'open', target: 'task', id: t.id }, '*')
+        li.append(open)
+        return li
+      }))
+    })
+  </script>
+</body>
+</html>
+```
+
+### A prompt for an AI session
+
+Replace `Sample` with the project note's file name.
+
+```text
+Write projects/Sample/dashboard.html in my vault, a dashboard page for this project.
+Read projects/Sample.md and, only if needed, its parts, to choose what is worth seeing.
+Follow "Your own page" in AI Center's docs/dashboard.md (I can paste it):
+- one self-contained file under 512 KiB: inline CSS and JS, no libraries, no network, data: images only
+- draw from the 'ai-center/dashboard' version 1 message and redraw on each one; show data.asOf
+- accept the message only from parent; put text in with textContent, never innerHTML
+- work in light and dark, and in a narrow window
+- don't copy private notes or live task data into the file
+Change no other file. Tell me what the page shows.
+```
+
 ## What the screen shows
 
 A project's tasks are those under its headings, at any depth. Without `headings`, these are the headings named like the note's file name or its `# ` title; with `headings`, any headings you name. Case, bold and punctuation are ignored. Without `area`, every area counts; with it, only headings in that area.

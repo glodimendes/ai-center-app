@@ -15,6 +15,8 @@ export const DECISIONS_DIR = 'decisions'
 export const REFERENCES_DIR = 'references'
 /** Optional, the user's file: a project's dashboard spec (shared/dashboard.ts), a part of its hub. The app only reads it. */
 export const dashboardFile = (project: string) => `${PROJECTS_DIR}/${project}/dashboard.md`
+/** Optional, the user's file: a project's dashboard as a web page, shown in a sandboxed frame. The app only reads it. */
+export const dashboardPageFile = (project: string) => `${PROJECTS_DIR}/${project}/dashboard.html`
 
 // Rules every assistant follows (read by Update context)
 export const RULES_FILE = `${WORKFLOWS_DIR}/assistant-file-update-rules.md`
