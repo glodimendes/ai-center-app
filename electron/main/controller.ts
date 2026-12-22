@@ -855,7 +855,13 @@ export class Controller implements Api {
       try {
         const saved = JSON.parse(readFileSync(file, 'utf8')) as { last: number; runs: Partial<Record<AssistantSlot, SlotRun>> }
         if (Number.isFinite(saved.last)) last = saved.last
-        this.assistantRuns = saved.runs ?? {}
+        if (saved.runs && typeof saved.runs === 'object') {
+          for (const slot of ['morning', 'afternoon', 'evening'] as const) {
+            const run = saved.runs[slot]
+            if (run && typeof run.at === 'number' && (run.runId === undefined || typeof run.runId === 'string') &&
+                (run.note === undefined || typeof run.note === 'string')) this.assistantRuns[slot] = run
+          }
+        }
       } catch { /* first start */ }
       if (now <= last) return
       const changes = assistantTick(assistantSettings(this.settings.assistantSchedule), last, now, this.startedAt)
@@ -882,6 +888,11 @@ export class Controller implements Api {
     } catch (err) {
       console.error('[assistant schedule]', (err as Error).message)
     }
+  }
+
+  async dismissAssistantWrapUp(runId: string) {
+    const run = this.agents.recent([runId]).find((candidate) => candidate.id === runId)
+    if (run?.wrapUp?.scope === this.assistantScope()) this.agents.clearWrapUp(runId)
   }
 
   async saveAssistantWrapUp(runId: string) {

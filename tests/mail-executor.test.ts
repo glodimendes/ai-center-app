@@ -1,6 +1,6 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 import { MailExecutor } from '../electron/main/executor/mail'
 import { MailDrafts } from '../electron/main/mail/drafts'
@@ -93,4 +93,35 @@ it('cannot execute a ticket issued by a previous executor', async () => {
   const restarted = new MailExecutor(drafts, audit, () => draft.account, async () => 'fake-token')
   await expect(restarted.execute(shown)).rejects.toThrow('missing or changed')
   expect(fetch).not.toHaveBeenCalled()
+})
+
+it('keeps edited text after a definite rejection and requires a fresh approval', async () => {
+  const { executor, drafts, fetch, audit } = setup()
+  const text = { ...draft, body: 'Updated reply' }
+  fetch.mockResolvedValueOnce(Response.json({})).mockResolvedValueOnce(new Response(null, { status: 403 }))
+  const shown = executor.review(draft.id, 'send', text)
+  await expect(executor.execute(shown)).rejects.toThrow('It was not sent')
+  expect(drafts.list()).toMatchObject([text])
+  expect(drafts.propose(draft)).toBe(false)
+  expect(readFileSync(audit, 'utf8')).toContain('"outcome":"rejected"')
+  await expect(executor.execute(shown)).rejects.toThrow('missing or changed')
+  expect(fetch).toHaveBeenCalledTimes(2)
+})
+
+it('validates actions, addresses, subjects and bodies at review', () => {
+  const { executor, drafts } = setup()
+  expect(drafts.propose(draft)).toBe(false)
+  expect(drafts.propose({ ...draft, account: 'other@example.invalid' })).toBe(true)
+  expect(() => executor.review(draft.id, 'invalid' as 'send', draft)).toThrow('Unknown mail action')
+  expect(() => executor.review(draft.id, 'send', { ...draft, to: 'not an address' })).toThrow('email addresses')
+  expect(() => executor.review(draft.id, 'send', { ...draft, subject: 'Header\ninjection' })).toThrow('subject and body')
+  expect(() => executor.review(draft.id, 'send', { ...draft, body: ' ' })).toThrow('subject and body')
+})
+
+it.each(['{', 'null', '{}', '[null]'])('recovers from malformed draft data %s', (value) => {
+  const { audit, drafts } = setup()
+  writeFileSync(join(dirname(audit), 'drafts.json'), value)
+  expect(drafts.list()).toEqual([])
+  expect(drafts.propose(draft)).toBe(true)
+  expect(drafts.list()).toMatchObject([draft])
 })

@@ -31,10 +31,11 @@ export class GmailMcpClient {
   ) {}
 
   private async post(body: unknown, expectReply: boolean): Promise<any> {
+    const token = await this.token()
     const res = await this.fetchImpl(this.url, {
       method: 'POST',
       headers: {
-        authorization: `Bearer ${await this.token()}`,
+        authorization: `Bearer ${token}`,
         'content-type': 'application/json',
         accept: 'application/json, text/event-stream',
         ...(this.ready ? { 'mcp-protocol-version': PROTOCOL } : {}),
@@ -42,6 +43,8 @@ export class GmailMcpClient {
       },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(this.timeoutMs)
+    }).catch(() => {
+      throw new Error('Gmail could not be reached. Try again later.')
     })
     const sid = res.headers.get('mcp-session-id')
     if (sid) this.session = sid

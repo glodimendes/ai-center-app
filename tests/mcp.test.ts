@@ -74,10 +74,11 @@ describe('mcp tools and feed', () => {
     expect(await feed.call('search_vault', { query: '"Thesis"', limit: 1 }, now)).toMatchObject({
       results: [{ path: TODOS_FILE, heading: 'Thesis' }], truncated: true
     })
-    writeFileSync(join(vault.root, TODOS_FILE), '# Replacement\nA fresh keyword\n')
+    writeFileSync(join(vault.root, TODOS_FILE), 'Opening paragraph\n# Replacement\nA fresh keyword\n')
     expect(await feed.call('search_vault', { query: 'Thesis' }, now)).toMatchObject({ results: [] })
+    expect(await feed.call('search_vault', { query: 'Opening paragraph' }, now)).toMatchObject({ results: [{ path: TODOS_FILE, line: 1 }] })
     expect(await feed.call('search_vault', { query: 'fresh keyword' }, now)).toMatchObject({
-      results: [{ path: TODOS_FILE, heading: 'Replacement', line: 1, snippet: 'A fresh keyword' }]
+      results: [{ path: TODOS_FILE, heading: 'Replacement', line: 2, snippet: 'A fresh keyword' }]
     })
   })
 

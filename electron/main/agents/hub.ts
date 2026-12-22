@@ -21,6 +21,22 @@ export const RUN_TIMEOUT_MS = 5 * 60_000
 const KEEP = 8
 const GMAIL_PREFETCH_NOTE = 'Gmail could not be reached or signed in. Try again later, or reconnect Gmail in Settings → Mail.'
 
+const gmailNotes = [
+  'Reconnect Google in Settings → Mail to grant all required permissions.',
+  'Gmail sign-in could not be refreshed. Connect Gmail again in Settings → Mail.',
+  'Gmail sign-in expired. Connect Gmail again in Settings → Mail.',
+  'Gmail sign-in changed during triage. Start triage again.',
+  'Gmail could not be reached. Try again later.'
+]
+
+function gmailNote(error: unknown) {
+  return gmailNotes.find((note) => error instanceof Error && error.message === note) ?? GMAIL_PREFETCH_NOTE
+}
+
+function keepRuns(runs: AgentRun[]) {
+  return runs.filter((run, index) => index < KEEP || run.wrapUp)
+}
+
 function withoutMail(role: Role): Role {
   return { ...role, mail: false, tools: role.tools.filter((tool) => !['mail_list', 'mail_get', 'propose_mail_draft', 'post_result'].includes(tool) && (role.id === 'chat' || tool !== 'propose_task')) }
 }
@@ -140,19 +156,19 @@ export class AgentHub {
 
   private readRecent(): AgentRun[] {
     if (!existsSync(this.dir)) return []
-    return readdirSync(this.dir)
+    return keepRuns(readdirSync(this.dir)
       .filter((f) => f.endsWith('.json'))
       .flatMap((f) => {
         try {
           const r = JSON.parse(readFileSync(join(this.dir, f), 'utf8')) as AgentRun
+          if (typeof r?.startedAt !== 'string' || !Array.isArray(r.calls)) return []
           // A run that was going when the app quit did not finish.
           return [r.status === 'starting' || r.status === 'running' ? { ...r, status: 'failed' as const, reason: 'The app closed during the run.' } : r]
         } catch {
           return []
         }
       })
-      .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
-      .slice(0, KEEP)
+      .sort((a, b) => b.startedAt.localeCompare(a.startedAt)))
   }
 
   recent(include: string[] = []): AgentRun[] {
@@ -217,7 +233,7 @@ export class AgentHub {
       if (!mailbox?.account || !this.deps.proposeMailDraft) throw new Error('No Gmail mailbox for this draft.')
       if (typeof id !== 'string' || typeof body !== 'string' || !body.trim() || body.length > 20_000) throw new Error('Provide a message id and reply body.')
       const mail = mailbox.get(id)
-      const to = (mail.from.match(/<([^<>]+)>$/)?.[1] ?? mail.from).trim()
+      const to = (mail.from.trim().match(/<([^<>]+)>$/)?.[1] ?? mail.from).trim()
       const subject = /^re:/i.test(mail.subject) ? mail.subject : `Re: ${mail.subject}`
       // Tell the model the truth, so it never claims a draft the user won't see.
       if (!await this.deps.proposeMailDraft({ id, account: mailbox.account, to, subject, body: stripUrls(body), source: s.roleId === 'chat' ? 'Chat' : undefined })) return { proposed: false, reason: 'This email already has a reply draft (pending or already handled). Tell the user; nothing new was proposed.' }
@@ -230,7 +246,7 @@ export class AgentHub {
       const mailbox = this.mail.get(s.runId)
       if (!mailbox) throw new Error('Call mail_list first.')
       const mail = mailbox.get(id)
-      if (call) call.detail = id.slice(0, 60)
+      if (call) call.detail = mail.id
       return mail
     }
     if (s.roleId === 'assistant' && tool === 'get_today') return this.deps.assistantContext?.(now)
@@ -264,8 +280,8 @@ export class AgentHub {
     let source: MailSource | null
     try {
       source = await this.deps.mailSource(CHAT_ROLE.id)
-    } catch {
-      throw new Error(GMAIL_PREFETCH_NOTE)
+    } catch (err) {
+      throw new Error(gmailNote(err))
     }
     if (!source) throw new Error('No mailbox connected.')
     return new SessionMail(source)
@@ -289,7 +305,7 @@ export class AgentHub {
         this.dropLock(role.id)
         throw err
       }
-      mailNote = GMAIL_PREFETCH_NOTE
+      mailNote = gmailNote(err)
     }
     if (eagerMail && !source) {
       mailNote ??= 'No mailbox connected.'
@@ -310,9 +326,9 @@ export class AgentHub {
     if (role.id === CHAT_ROLE.id && this.deps.assistantScope) this.assistantScopes.set(session.runId, this.deps.assistantScope())
     if (assistant) this.assistantScopes.set(session.runId, assistant.scope)
     if (source && !(source instanceof Promise)) this.mail.set(session.runId, new SessionMail(source))
-    const run: AgentRun = { id: session.runId, role: role.id, label: role.label, status: 'starting', startedAt: new Date().toISOString(), calls: session.calls, note: mailNote, gmail: (source instanceof Promise || !!gate || mailNote === GMAIL_PREFETCH_NOTE) || undefined }
+    const run: AgentRun = { id: session.runId, role: role.id, label: role.label, status: 'starting', startedAt: new Date().toISOString(), calls: session.calls, note: mailNote, gmail: (source instanceof Promise || !!gate || (!!mailNote && mailNote !== 'No mailbox connected.')) || undefined }
     if (role.id === CHAT_ROLE.id) this.chatRun = run
-    else this.runs = [run, ...this.runs].slice(0, KEEP)
+    else this.runs = keepRuns([run, ...this.runs])
     let cancelled = false
     this.active = { runId: run.id, cancel: () => { cancelled = true; this.sessions.close(session.token) } }
     // The record is best effort: a folder that can't be written must not leave a run half started.
@@ -331,7 +347,7 @@ export class AgentHub {
     if (!run?.wrapUp) return
     const accepted = { ...run, wrapUp: undefined }
     this.save(accepted)
-    this.runs = this.runs.map((candidate) => candidate === run ? accepted : candidate)
+    this.runs = keepRuns(this.runs.map((candidate) => candidate === run ? accepted : candidate))
     this.deps.changed()
   }
 
@@ -351,10 +367,10 @@ export class AgentHub {
       if (pending) {
         try {
           this.mail.set(session.runId, new SessionMail(await pending))
-        } catch {
+        } catch (err) {
           // Provider errors can contain credentials. Only show app-authored text.
-          if (!assistant) throw new Error(GMAIL_PREFETCH_NOTE)
-          run.note = GMAIL_PREFETCH_NOTE
+          if (!assistant) throw new Error(gmailNote(err))
+          run.note = gmailNote(err)
           role = withoutMail(role)
           session.tools = [...role.tools]
         }
@@ -397,6 +413,10 @@ export class AgentHub {
       // What the model or the CLI wrote is shown in the panel: no live links there either.
       if (end.isError) run.reason = stripUrls(end.text.slice(0, 300))
       run.summary = role.id === CHAT_ROLE.id ? stripUrls(end.text.slice(0, 16_000)) : stripUrls(end.text.split('\n').filter(Boolean).at(-1)?.slice(0, 300) ?? '') || undefined
+      if (!end.isError && assistant?.slot === 'afternoon') {
+        const opened = new Set(run.calls.filter((call) => call.tool === 'mail_get' && call.detail).map((call) => call.detail))
+        run.summary = `Opened ${opened.size} email${opened.size === 1 ? '' : 's'}.`
+      }
       if (!end.isError && assistant?.slot === 'evening') {
         const text = stripUrls(end.text.slice(0, 4000)).trim()
         if (text) run.wrapUp = { text, scope: assistant.scope }

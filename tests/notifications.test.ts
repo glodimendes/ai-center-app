@@ -1,5 +1,18 @@
-import { describe, expect, it } from 'vitest'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { ProactiveNotifications } from '../electron/main/notifications'
+import { describe, expect, it, vi } from 'vitest'
 import { notificationDay, permitsNotification, suggestedNotificationRules as rules } from '../shared/notifications'
+
+const show = vi.hoisted(() => vi.fn())
+vi.mock('electron', () => ({
+  Notification: class {
+    static isSupported = () => true
+    once() {}
+    show = show
+  }
+}))
 
 const at = (time: string) => new Date(`2026-12-22T${time}:00Z`)
 const permits = (time: string, zone = 'UTC') => permitsNotification(rules, 'deadlines', 0, at(time), zone)
@@ -35,4 +48,23 @@ describe('proactive notification rules', () => {
     expect(permitsNotification(daytime, 'replies', 0, at('12:30'), 'UTC')).toBe(false)
     expect(permitsNotification(daytime, 'replies', 0, at('14:00'), 'UTC')).toBe(true)
   })
+})
+
+it('skips disk pruning when inactive and remembers the deadline day after restart', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'notification-counts-'))
+  try {
+    const file = join(dir, 'counts.json')
+    const stale = '{"2025-01-01":{"shown":1}}'
+    writeFileSync(file, stale)
+    const enabled = { ...rules, quietStart: '00:00', quietEnd: '00:00' }
+    const notice = () => new ProactiveNotifications(file, () => enabled, () => {})
+    expect(notice().check('deadlines', at('12:00'))).toBe(false)
+    expect(readFileSync(file, 'utf8')).toBe(stale)
+    writeFileSync(file, 'broken-json')
+    expect(notice().check('deadlines', at('12:00'), 'task')).toBe(true)
+    expect(notice().check('deadlines', at('12:00'), 'task')).toBe(false)
+    expect(show).toHaveBeenCalledOnce()
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

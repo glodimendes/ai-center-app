@@ -65,7 +65,10 @@ export class GmailAuth {
   private load(): GmailCredentials | null {
     if (!this.deps.encryptionAvailable() || !existsSync(this.deps.tokenFile)) return null
     try {
-      return JSON.parse(this.deps.decrypt(readFileSync(this.deps.tokenFile)))
+      const tokens = JSON.parse(this.deps.decrypt(readFileSync(this.deps.tokenFile))) as GmailCredentials | null
+      if (!tokens || typeof tokens !== 'object' || Array.isArray(tokens) ||
+          (tokens.scope != null && typeof tokens.scope !== 'string')) return null
+      return tokens
     } catch {
       return null
     }

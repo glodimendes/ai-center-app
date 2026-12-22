@@ -4,7 +4,7 @@ import { addDays, isoDate, parseDate } from '@shared/time'
 import { notificationDay, permitsNotification, type NotificationCategory, type NotificationRules } from '@shared/notifications'
 
 type Counts = Record<'shown' | 'opened' | 'dismissed' | 'acted', number>
-type Totals = Record<string, Partial<Counts>>
+type Totals = Record<string, Partial<Counts> & { deadline?: boolean }>
 
 const messages = {
   deadlines: ['Deadline approaching', 'An open task is due within 24 hours.'],
@@ -25,7 +25,17 @@ export class ProactiveNotifications {
 
   private read(day: string): Totals {
     if (!existsSync(this.file)) return {}
-    const totals = JSON.parse(readFileSync(this.file, 'utf8')) as Totals
+    let totals: Totals
+    try {
+      const value: unknown = JSON.parse(readFileSync(this.file, 'utf8'))
+      if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+      totals = Object.fromEntries(Object.entries(value).filter(([date, row]) =>
+        /^\d{4}-\d{2}-\d{2}$/.test(date) && row && typeof row === 'object' && !Array.isArray(row) &&
+        Object.entries(row).every(([key, count]) => key === 'deadline' ? typeof count === 'boolean' : Number.isSafeInteger(count) && Number(count) >= 0)))
+    } catch (err) {
+      if (err instanceof SyntaxError || (err as NodeJS.ErrnoException).code === 'ENOENT') return {}
+      throw err
+    }
     const cutoff = isoDate(addDays(parseDate(day), -89))
     const kept = Object.fromEntries(Object.entries(totals).filter(([date]) => date >= cutoff))
     if (Object.keys(kept).length !== Object.keys(totals).length) this.save(kept)
@@ -53,9 +63,16 @@ export class ProactiveNotifications {
 
   check(category: NotificationCategory, now: Date, key?: string) {
     try {
+      const rules = this.rules()
+      if (!key || !permitsNotification(rules, category, 0, now) || !Notification.isSupported()) return false
       const day = notificationDay(now)
       const totals = this.read(day)
-      if (!key || !permitsNotification(this.rules(), category, totals[day]?.shown ?? 0, now) || !Notification.isSupported()) return false
+      if (!permitsNotification(rules, category, totals[day]?.shown ?? 0, now)) return false
+      if (category === 'deadlines') {
+        const row = totals[day] ??= {}
+        if (row.deadline) return false
+        row.deadline = true
+      }
       const [title, body] = messages[category]
       const notice = new Notification({ title, body })
       let opened = false

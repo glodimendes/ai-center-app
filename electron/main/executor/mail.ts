@@ -67,15 +67,24 @@ export class MailExecutor {
     const { ticket, action } = approved
     const audit = (outcome: string) => appendFileSync(this.auditFile, JSON.stringify({ at: new Date().toISOString(), ticket, action, outcome }) + '\n', { mode: 0o600 })
     audit('attempted')
+    let response: Response
     try {
-      const response = await fetch(this.endpoint + (action === 'send' ? '/users/me/messages/send' : '/users/me/drafts'), {
+      response = await fetch(this.endpoint + (action === 'send' ? '/users/me/messages/send' : '/users/me/drafts'), {
         ...options,
         method: 'POST',
         body: JSON.stringify(action === 'send' ? message : { message }),
         signal: AbortSignal.timeout(20_000)
       })
-      if (!response.ok) throw new Error('Gmail rejected the request.')
     } catch {
+      audit('unconfirmed')
+      throw new Error('Gmail did not confirm the action. Check Gmail for the result.')
+    }
+    if (!response.ok) {
+      if (response.status >= 400 && response.status < 500 && response.status !== 408) {
+        this.drafts.restoreRejected(approved)
+        audit('rejected')
+        throw new Error(action === 'send' ? 'Gmail rejected the reply. It was not sent.' : 'Gmail rejected the draft. It was not saved to Gmail.')
+      }
       audit('unconfirmed')
       throw new Error('Gmail did not confirm the action. Check Gmail for the result.')
     }

@@ -146,9 +146,45 @@ describe('Gmail sign-in and gate', () => {
     expect(a.connected).toBe(false)
   })
 
+  it('does not restore credentials after another sign-in during refresh', async () => {
+    const dir = tmp()
+    const file = join(dir, 'gmail-tokens.bin')
+    const scope = GMAIL_SCOPES.join(' ')
+    writeFileSync(file, JSON.stringify({ refresh_token: 'old', access_token: 'old-access', scope }))
+    const replacement = JSON.stringify({ refresh_token: 'new', access_token: 'new-access', scope })
+    const refresh = vi.spyOn(google.auth.OAuth2.prototype, 'getAccessToken').mockImplementation(async () => {
+      writeFileSync(file, replacement)
+      return { token: 'refreshed' }
+    })
+    cleanup.push(() => refresh.mockRestore())
+    await expect(auth(dir).accessToken()).rejects.toThrow('sign-in changed')
+    expect(readFileSync(file, 'utf8')).toBe(replacement)
+  })
+
+  it('rejects an incomplete scope grant before saving a connection', async () => {
+    const file = join(tmp(), 'gmail-tokens.bin')
+    const exchange = vi.spyOn(google.auth.OAuth2.prototype, 'getToken').mockResolvedValue({
+      tokens: { refresh_token: 'fixture', scope: GMAIL_SCOPES.slice(0, -1).join(' ') }
+    } as never)
+    cleanup.push(() => exchange.mockRestore())
+    const a = new GmailAuth({
+      tokenFile: file, encryptionAvailable: () => true, encrypt: (value) => Buffer.from(value), decrypt: (value) => value.toString(),
+      openUrl: (url) => {
+        const params = new URL(url).searchParams
+        const callback = new URL(params.get('redirect_uri')!)
+        callback.searchParams.set('state', params.get('state')!)
+        callback.searchParams.set('code', 'fixture')
+        void fetch(callback).then((response) => response.text())
+      }
+    }, 'client-id.example', 'secret')
+    await expect(a.connect()).rejects.toThrow('all required permissions')
+    expect(exchange).toHaveBeenCalledOnce()
+    expect(existsSync(file)).toBe(false)
+  })
+
   it('records a safe reconnect message on a scheduled run when token refresh fails', async () => {
     const dir = tmp()
-    writeFileSync(join(dir, 'gmail-tokens.bin'), JSON.stringify({ refresh_token: 'private-token', email: 'mailbox@example.test' }))
+    writeFileSync(join(dir, 'gmail-tokens.bin'), JSON.stringify({ refresh_token: 'private-token', email: 'mailbox@example.test', scope: GMAIL_SCOPES.join(' ') }))
     const a = auth(dir)
     expect(a.account).toBe('mailbox@example.test')
     const { url, headers } = await fakeServer()
@@ -162,7 +198,7 @@ describe('Gmail sign-in and gate', () => {
     })
     h.start('assistant', { slot: 'afternoon', scope: 'test' })
     await vi.waitFor(() => expect(h.recent()[0]).toMatchObject({
-      gmail: true, status: 'skipped', note: expect.stringContaining('reconnect Gmail in Settings → Mail')
+      gmail: true, status: 'skipped', note: 'Gmail sign-in could not be refreshed. Connect Gmail again in Settings → Mail.'
     }))
     expect(JSON.stringify(h.recent()[0])).not.toContain('private-token')
     expect(headers).toHaveLength(0)
