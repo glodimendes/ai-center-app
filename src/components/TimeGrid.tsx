@@ -297,7 +297,7 @@ export function TimeGrid({ days, items, allDay = [], flags, startHour = 0, endHo
               return (
                 <div
                   key={d}
-                  className={cx('flex-1 min-w-0 relative border-l border-grid', di === todayIdx ? 'bg-today-col' : [0, 6].includes(new Date(d + 'T12:00:00').getDay()) && 'bg-weekend')}
+                  className={cx('flex-1 min-w-0 relative border-l border-grid', di === todayIdx ? 'bg-today-col' : [0, 6].includes(parseDate(d).getDay()) && 'bg-weekend')}
                   onMouseDown={(e) => e.target === e.currentTarget && onSelect?.(null)}
                   onPointerDown={(e) => startDraw(e, di)}
                   style={onCreate ? { cursor: 'crosshair' } : undefined}

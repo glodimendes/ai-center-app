@@ -2,7 +2,8 @@ import katex from 'katex'
 import { MATH_INLINE_SOURCE } from './mdparse'
 
 export function renderMath(tex: string, displayMode = false): string {
-  return katex.renderToString(tex, { displayMode, throwOnError: false, trust: false, maxSize: 10, maxExpand: 1000, strict: 'ignore' })
+  const html = katex.renderToString(tex, { displayMode, throwOnError: false, trust: false, maxSize: 10, maxExpand: 1000, strict: 'ignore' })
+  return displayMode ? html : `<span class="math-inline">${html}</span>`
 }
 
 export function mathText(text: string, plain: (text: string) => string): string {

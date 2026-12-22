@@ -184,6 +184,12 @@ button { cursor: default; }
 svg.lucide { stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
 .katex { white-space: nowrap; font-size: 1.12em; }
+.math-inline {
+  display: inline-block;
+  max-inline-size: 100%;
+  overflow: clip;
+  vertical-align: bottom;
+}
 .math-block {
   overflow-x: auto;
   padding: 12px;

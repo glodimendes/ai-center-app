@@ -46,7 +46,7 @@ export function HeadingMap({ prefs, setPrefs }: { prefs: Preferences; setPrefs: 
                   <button
                     key={c.key}
                     onClick={() => assign(name, on ? null : c.key)}
-                    className={cx('h-6 px-2 rounded-full border text-[11px] flex items-center gap-1.5 transition-colors', on ? 'text-white border-transparent' : 'border-line text-muted hover:text-ink')}
+                    className={cx('h-6 px-2 rounded-full border text-[11px] flex items-center gap-1.5 transition-colors', on ? 'border-transparent' : 'border-line text-muted hover:text-ink')}
                     style={on ? { background: areaVars(hues.get(c.key))['--a-soft'], color: areaVars(hues.get(c.key))['--a-ink'] } : undefined}
                     title={on ? 'Click again to inherit from the parent heading' : `Assign to ${c.label}`}
                   >
@@ -85,7 +85,7 @@ export function ContainerPicker({ cat, onChange }: { cat: CategoryPref; onChange
           <button
             key={t}
             onClick={() => onChange(on ? cat.containers.filter((x) => x !== t) : [...cat.containers, t])}
-            className={cx('h-6 px-2 rounded-md border text-[11px]', on ? 'text-white border-transparent' : 'border-line text-muted hover:text-ink')}
+            className={cx('h-6 px-2 rounded-md border text-[11px]', on ? 'border-transparent' : 'border-line text-muted hover:text-ink')}
             style={on ? { background: vars['--a-soft'], color: vars['--a-ink'] } : undefined}
           >
             {t}

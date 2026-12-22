@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { renderMath } from '../src/lib/math'
 import { parseSegments } from '../src/lib/mdparse'
 
 describe('markdown segments', () => {
@@ -21,4 +22,9 @@ describe('markdown segments', () => {
   it('keeps a code fence whole', () => {
     expect(parseSegments('```\n- not a list\n```')).toHaveLength(1)
   })
+})
+
+it('bounds inline math separately from display math', () => {
+  expect(renderMath('x + y')).toMatch(/^<span class="math-inline">/)
+  expect(renderMath('x + y', true)).toMatch(/^<span class="katex-display">/)
 })

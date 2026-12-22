@@ -1,4 +1,4 @@
-import { areaColor } from '@/lib/areaColor'
+import { areaColor, areaVars } from '@/lib/areaColor'
 import { useState } from 'react'
 import type { EventRepeat } from '@shared/api'
 import { NO_AREA, noAreaCategory } from '@shared/categories'
@@ -221,7 +221,7 @@ export function NewSlot({ draft, onClose }: { draft: SlotDraft; onClose: () => v
               <option value="monthly">Monthly on day {day ? parseDate(day).getDate() : ''}</option>
             </select>
             <label className="flex items-center gap-2">
-              <Dot color={writable.find((c) => c.id === calendarId)?.color ?? '#94a3b8'} />
+              <Dot color={writable.find((c) => c.id === calendarId)?.color ?? areaVars()['--a']} />
               <select className={cx(input, 'flex-1 min-w-0')} value={calendarId} onChange={(e) => setCalendarId(e.target.value)}>
                 {writable.map((c) => (
                   <option key={c.id} value={c.id}>

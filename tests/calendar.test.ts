@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import type { AppState } from '@shared/api'
+import { areaColor } from '../src/lib/areaColor'
+import { calendarColor } from '../src/lib/util'
 import type { Block, CalendarInfo, Preferences, Task } from '@shared/types'
 import { blockOps, newEventProblem, rrule } from '../electron/main/calendar/sync'
 import { plan } from '../electron/main/scheduler/plan'
@@ -20,6 +23,23 @@ const calendars: CalendarInfo[] = [
 
 let n = 0
 const task = (title: string, extra: Partial<Task> = {}): Task => ({ id: `c${++n}`, file: 'x.md', line: n, indent: 0, title, done: false, section: [], category: 'thesis', priority: 'medium', childIds: [], ...extra })
+
+describe('display colours', () => {
+  it('uses the calendar setting, then the provider ID, then the provider name', () => {
+    const state = { settings: { calendarColors: { 'Study Schedule': '#123' } }, calendar: { calendars } } as unknown as AppState
+    expect(calendarColor(state, 'Study Schedule', 'ro')).toBe('#123')
+    expect(calendarColor(state, 'Renamed calendar', 'study')).toBe('#00f')
+    delete state.settings.calendarColors?.['Study Schedule']
+    expect(calendarColor(state, 'Study Schedule', 'missing')).toBe('#00f')
+    expect(calendarColor(state, 'Unknown')).toBeUndefined()
+  })
+
+  it('uses the configured area hue and a neutral fallback', () => {
+    const state = { vault: { preferences: { categories: [{ key: 'work', hue: 'coral' }] } } } as unknown as AppState
+    expect(areaColor(state, 'work')).toBe('var(--area-coral)')
+    expect(areaColor(state, 'unknown')).toBe('var(--area-slate)')
+  })
+})
 
 describe('calendar ranges', () => {
   it('shows six Monday-first weeks for a month, across the clock change', () => {
