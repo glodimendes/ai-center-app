@@ -25,8 +25,8 @@ export function progress(tasks: Task[], project: Scope, archived: Archived): { d
  * Minutes logged on the project's tasks in this week and the 4 before it, newest first, by each week's Monday.
  * A block shared with other work counts whole.
  */
-export function weeklyMinutes(weeks: Record<string, WeekData>, tasks: Task[], project: Scope, archived: Archived, now = new Date()): { monday: string; minutes: number }[] {
-  const ids = new Set([...allTasks(tasks, project), ...(archived ?? [])].map((t) => t.id))
+export function weeklyMinutes(weeks: Record<string, WeekData>, tasks: Task[], project: Scope, timeIds: string[], now = new Date()): { monday: string; minutes: number }[] {
+  const ids = new Set([...allTasks(tasks, project).map((t) => t.id), ...timeIds])
   const out = [0, 1, 2, 3, 4].map((n) => ({ monday: isoDate(addDays(weekStart(now), -7 * n)), minutes: 0 }))
   for (const l of Object.values(weeks).flatMap((w) => w.log)) {
     if (l.status === 'skipped' || !l.taskIds?.some((id) => ids.has(id))) continue

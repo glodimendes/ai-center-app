@@ -79,7 +79,7 @@ function Project({ project, asOf }: { project: ProjectDashboard; asOf: string })
       ))
     }
     if (w === 'time') {
-      const weeks = weeklyMinutes(s.vault.weeks, s.vault.tasks, project, project.archived)
+      const weeks = weeklyMinutes(s.vault.weeks, s.vault.tasks, project, project.timeIds)
       return box(w, 'Logged time', !weeks.some((x) => x.minutes) ? line('No time logged this week or the 4 weeks before.') : (
         <ul>
           {weeks.map((x, i) => (

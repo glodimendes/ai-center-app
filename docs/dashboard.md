@@ -35,7 +35,7 @@ A project's tasks are those under a heading named like the project, at any depth
 | `next-actions` | Open tasks with no open subtasks and not postponed, by priority, then deadline | yes |
 | `deadlines` | Open tasks with a deadline of their own, soonest first, in the deadline's time zone; past ones are marked overdue | yes |
 | `progress` | Checked tasks of all tasks, subtasks and tasks already in the archive (`tasks/archive/`) included; canceled ones count in neither | no |
-| `results` | The 5 latest posted results (not dismissed) whose `ref` is the project's file name, or starts with it and `:` or `/`; the source doesn't count | yes |
+| `results` | The 5 latest posted results (not dismissed) whose `ref` is the project's file name, or starts with it and `:` or `/`, or whose source is the project's name | yes |
 | `time` | Time logged in the weekly files on the project's tasks, done and archived ones included, for this week and each of the 4 before it; skipped blocks don't count | yes |
 | `proposals` | Proposed tasks still waiting for Accept, suggested for one of the project's headings or sent with the project's name as source; accepting stays on Home | no |
 

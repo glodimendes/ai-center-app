@@ -40,8 +40,10 @@ export interface ProjectDashboard {
   problem?: string
   /** The latest results posted for the project, newest first. */
   results: { path: string; title: string; source: string; created: string }[]
-  /** Its tasks already moved to the archive, under the ids they had in the task file. Null: the archive couldn't be read. */
-  archived: { id: string; status?: TaskStatus }[] | null
+  /** Its tasks already moved to the archive. Null: the archive couldn't be read. */
+  archived: { status?: TaskStatus }[] | null
+  /** Every id its logged time may be filed under (`timeIds`). */
+  timeIds: string[]
 }
 
 /** Every project in the vault, with when it was read (ISO, UTC) and when the task list last changed. */
@@ -61,8 +63,9 @@ export const slugOf = (text: string) => text.normalize('NFC').toLowerCase().repl
 export const inProject = (at: { section: string[]; category: string }, project: { headings: string[]; area?: string }) =>
   (!project.area || at.category === project.area) && at.section.some((h) => project.headings.includes(slugOf(h)))
 
-/** A result belongs to a project when its ref is the project id, or starts with it and ":" or "/". The source doesn't count. */
-export function isProjectResult(result: { ref?: string }, id: string): boolean {
+/** A result belongs to a project when its ref is the project id, or starts with it and ":" or "/", or it was sent under the project's name. */
+export function isProjectResult(result: { ref?: string; source: string }, id: string): boolean {
+  if (slugOf(result.source) === slugOf(id)) return true
   const ref = result.ref?.toLowerCase()
   const want = id.toLowerCase()
   return ref === want || !!ref?.startsWith(`${want}:`) || !!ref?.startsWith(`${want}/`)

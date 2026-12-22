@@ -98,7 +98,7 @@ function projectIds(vault: string): string[] {
   }
 }
 
-/** The archived tasks, as they were in the task file: its heading path and id. Null when a file can't be read. */
+/** The archived tasks, under the heading path they had in the task file. Null when a file can't be read. */
 export function readArchive(vault: string, categories: CategoryPref[]): Task[] | null {
   let names: string[]
   try {
@@ -108,7 +108,6 @@ export function readArchive(vault: string, categories: CategoryPref[]): Task[] |
   } catch (e) {
     return (e as NodeJS.ErrnoException).code === 'ENOENT' ? [] : null
   }
-  const seen = new Map<string, number>()
   const out: Task[] = []
   for (const name of names) {
     const text = readInside(vault, `${ARCHIVE_DIR}/${name}`, MAX_ARCHIVE_BYTES)
@@ -116,17 +115,29 @@ export function readArchive(vault: string, categories: CategoryPref[]): Task[] |
     // The archive keeps each task's headings as one "### A › B" line.
     for (const t of parseTasks(text, TODOS_FILE, categories, new Date()).tasks) {
       const path = t.section.at(-1)?.split(' › ') ?? []
-      const key = `${path.join('>')}|${t.title.toLowerCase()}`
-      const n = seen.get(key) ?? 0
-      seen.set(key, n + 1)
-      out.push({ ...t, id: taskId(TODOS_FILE, path, t.title, n), section: path, category: resolveCategory(path, categories) })
+      out.push({ ...t, section: path, category: resolveCategory(path, categories) })
     }
   }
   return out
 }
 
-/** Every project's dashboard, without its results and archived tasks. */
-export function readProjects(vault: string): Omit<ProjectDashboard, 'results' | 'archived'>[] {
+/**
+ * The ids a project's tasks, open and archived, may have logged time under. An id numbers the tasks of one title
+ * under one heading, and archiving renumbers them (the archive doesn't keep the old number). They all belong to
+ * the same project, so every number up to their count is taken.
+ */
+export function timeIds(tasks: Pick<Task, 'section' | 'title'>[]): string[] {
+  const seen = new Map<string, number>()
+  return tasks.map((t) => {
+    const key = `${t.section.join('>')}|${t.title.toLowerCase()}`
+    const n = seen.get(key) ?? 0
+    seen.set(key, n + 1)
+    return taskId(TODOS_FILE, t.section, t.title, n)
+  })
+}
+
+/** Every project's dashboard, without its results and tasks. */
+export function readProjects(vault: string): Omit<ProjectDashboard, 'results' | 'archived' | 'timeIds'>[] {
   return projectIds(vault).map((id) => {
     const { title, headings } = hubOf(vault, id)
     const read = readDashboard(vault, id)

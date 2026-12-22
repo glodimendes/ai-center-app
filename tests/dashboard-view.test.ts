@@ -102,10 +102,24 @@ describe('project dashboard view', () => {
       log([id('Parent')], 500, '2026-11-15T09:00:00')
     ] } }
     service().archiveDone(new Date(2026, 11, 22))
-    const { archived } = service().dashboards().projects[0]
-    const rows = weeklyMinutes(weeks as never, state().vault.tasks, spec, archived, new Date(2026, 11, 22, 12))
+    const { timeIds } = service().dashboards().projects[0]
+    const rows = weeklyMinutes(weeks as never, state().vault.tasks, spec, timeIds, new Date(2026, 11, 22, 12))
     expect(rows.map((r) => r.monday)).toEqual(['2026-12-21', '2026-12-14', '2026-12-07', '2026-11-30', '2026-11-23'])
     expect(rows.map((r) => r.minutes)).toEqual([45, 30, 0, 0, 0])
+  })
+
+  it('keeps the time of same-titled tasks when archiving renumbers them', () => {
+    put(`${PROJECTS_DIR}/sample.md`, '# Sample\n')
+    // The checked one is second, then first: either way both were logged under their old numbers.
+    for (const tasks of ['- [ ] Twice\n- [x] Twice', '- [x] Twice\n- [ ] Twice']) {
+      put(TODOS_FILE, `## Work\n\n### Sample\n\n${tasks}\n`)
+      rmSync(join(vault, archiveFile('2026')), { force: true })
+      const log = state().vault.tasks.map((t) => ({ taskIds: [t.id], actualMin: 20, start: '2026-12-22T09:00:00', status: 'done' }))
+      service().archiveDone(new Date(2026, 11, 22))
+      const { timeIds } = service().dashboards().projects[0]
+      const rows = weeklyMinutes({ w: { log } } as never, state().vault.tasks, spec, timeIds, new Date(2026, 11, 22, 12))
+      expect(rows[0].minutes).toBe(40)
+    }
   })
 
   it('shows only the pending proposals meant for the project', () => {
@@ -116,7 +130,7 @@ describe('project dashboard view', () => {
     expect(projectProposals([], sections, { ...spec, id: 'sample' })).toEqual([])
   })
 
-  it('lists each project with its latest results, matched by ref alone', () => {
+  it('lists each project with its latest results, matched by ref or source', () => {
     put(`${PROJECTS_DIR}/sample.md`, '# Sample\n')
     const s = service()
     const add = (title: string, ref?: string, source = 'tool', status: 'new' | 'done' | 'dismissed' = 'new') =>
@@ -128,8 +142,8 @@ describe('project dashboard view', () => {
     add('dddd', 'sample', 'tool', 'dismissed')
     add('eeeee', 'sample-other')
     const list = s.dashboards()
-    expect(list.projects[0].results.map((r) => r.title)).toEqual(['bb', 'a'])
-    expect(isProjectResult({ ref: 'sample/1' }, 'sample')).toBe(true)
+    expect(list.projects[0].results.map((r) => r.title).sort()).toEqual(['a', 'bb', 'ccc', 'ffffff'])
+    expect(isProjectResult({ ref: 'sample/1', source: 'tool' }, 'sample')).toBe(true)
     expect(Date.parse(list.readAt)).not.toBeNaN()
     expect(Date.parse(list.tasksChangedAt!)).not.toBeNaN()
   })

@@ -6,7 +6,7 @@ import type { ResultItem } from '@shared/feed'
 import type { BriefData, DocContent, DocInfo, LogEntry, Pin, Preferences, TaskPatch, VaultState, WeekData, WeekOverrides, Weekday } from '@shared/types'
 import { withRating, type Rating } from '@shared/ratings'
 import { isoDate, isoWeek, parseDate } from '@shared/time'
-import { readArchive, readDashboard, readProjects } from './dashboard'
+import { readArchive, readDashboard, readProjects, timeIds } from './dashboard'
 import { inProject, isProjectResult, type DashboardList } from '@shared/dashboard'
 import { parseInbox, parseTasks } from './parser'
 import { addInboxItem, addSubtask, deleteTask, indentTask, insertTask, patchTask, removeInboxItem, reorderTask, stampLastUpdated, takeDone } from './edits'
@@ -68,14 +68,19 @@ export class VaultService {
     const todos = this.abs(TODOS_FILE)
     const results = this.results().filter((r) => r.status !== 'dismissed')
     const archive = readArchive(this.root, this.preferences.categories)
+    const open = parseTasks(this.read(TODOS_FILE) ?? '', TODOS_FILE, this.preferences.categories, new Date()).tasks
     return {
       readAt: new Date().toISOString(),
       tasksChangedAt: existsSync(todos) ? statSync(todos).mtime.toISOString() : undefined,
-      projects: readProjects(this.root).map((p) => ({
-        ...p,
-        results: results.filter((r) => isProjectResult(r, p.id)).slice(0, 5).map(({ path, title, source, created }) => ({ path, title, source, created })),
-        archived: archive && archive.filter((t) => inProject(t, p)).map(({ id, status }) => ({ id, status }))
-      }))
+      projects: readProjects(this.root).map((p) => {
+        const archived = archive && archive.filter((t) => inProject(t, p))
+        return {
+          ...p,
+          results: results.filter((r) => isProjectResult(r, p.id)).slice(0, 5).map(({ path, title, source, created }) => ({ path, title, source, created })),
+          archived: archived && archived.map(({ status }) => ({ status })),
+          timeIds: timeIds([...open.filter((t) => inProject(t, p)), ...(archived ?? [])])
+        }
+      })
     }
   }
 
