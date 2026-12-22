@@ -413,6 +413,13 @@ describe('accepting a request that names days', () => {
       vi.setSystemTime(new Date(`${day}T13:20:00`))
       expect((await c.applyWish(wished.wish, [], wished.option.plan.blocks)).option).toBeDefined()
       expect(JSON.stringify(vault.state().weeks)).toBe(before)
+      // Under 30 minutes left: no pin replaces it, and the wish's day rule is not written either.
+      answer.wish = { summary: 'focus', days: [day], limits: [{ date: day, areas: [], maxMinutes: 60 }], focus: [{ date: day, from: '13:00', to: '14:00', heading: 'Work' }] }
+      vi.setSystemTime(new Date(`${day}T12:00:00`))
+      const short = await c.planWish(`plan ${day}`)
+      vi.setSystemTime(new Date(`${day}T13:40:00`))
+      expect((await c.applyWish(short.wish, [], short.option.plan.blocks)).option).toBeDefined()
+      expect(JSON.stringify(vault.state().weeks)).toBe(before)
     } finally {
       vi.useRealTimers()
       await done()

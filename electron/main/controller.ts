@@ -8,7 +8,7 @@ import { metrics, startedAt } from './metrics'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Api, AppState, EstimateSuggestion, NewEvent, PlanOption, PlanVariant, Wish, WishThread } from '@shared/api'
-import type { Block, CalEvent, CalendarStatus, ContextResult, Plan, Settings, SyncOp, Task, VaultState } from '@shared/types'
+import type { Block, CalEvent, CalendarStatus, ContextResult, Pin, Plan, Settings, SyncOp, Task, VaultState } from '@shared/types'
 import { NO_AREA, noAreaCategory } from '@shared/categories'
 import { RECORDED_PREFIX, isAppOnlyLog, recordLog, type TimeRecord, type Timer } from '@shared/record'
 import { addDays, isoDate, isoWeek, localISO, parseDate, startOfDay, weekStart } from '@shared/time'
@@ -72,6 +72,12 @@ const reviewKey = (blocks: Block[], now: number) => JSON.stringify(blocks
 
 /** `reviewKey` leaves started blocks out, so an addition that started while the panel stayed open is checked on its own. */
 const hasStarted = (add: Block[], now: number) => add.some((b) => new Date(b.start).getTime() < now)
+
+/** Whether the focus pins Accept would write are exactly the reviewed ones (the preview's own, stamped `preview`): `reviewKey` skips started blocks, so a reviewed pin that began, with nothing left to replace it, is caught here. */
+const samePins = (reviewed: Block[], pins: Pin[]) => {
+  const key = (list: { start: string; end: string; title: string }[]) => JSON.stringify(list.map((x) => [x.start, x.end, x.title]).sort())
+  return key(reviewed.filter((b) => b.kind === 'pinned' && /^wish:[^:]+:preview:/.test(b.id))) === key(pins)
+}
 
 /** Whether all of `add` that `acceptBlocks` would write is what the fresh plan adds: the list comes from the window, apart from the reviewed plan. */
 function fromPlan(add: Block[], fresh: Block[], current: Block[]) {
@@ -584,9 +590,9 @@ export class Controller implements Api {
     if (raw.days?.length && !wish.days) throw new Error(OUTSIDE_WINDOW)
     const fresh = this.previewWish(wish, v, now)
     const add = this.manual ? blocks.filter((b) => !wish.days || wish.days.includes(b.start.slice(0, 10))) : []
-    if (hasStarted(add, now.getTime()) || !fromPlan(add, fresh.option.plan.blocks, this.currentPlan().blocks) || reviewKey(fresh.option.plan.blocks, now.getTime()) !== reviewKey(reviewed, now.getTime())) return fresh
     const stamp = String(Date.now())
     const pins = focusPins(wish, v.tasks, this.busySpans(v), stamp, now.getTime())
+    if (hasStarted(add, now.getTime()) || !samePins(reviewed, pins) || !fromPlan(add, fresh.option.plan.blocks, this.currentPlan().blocks) || reviewKey(fresh.option.plan.blocks, now.getTime()) !== reviewKey(reviewed, now.getTime())) return fresh
     const next = weeksWithWish(v.weeks, wish, v.preferences, stamp)
     const label = `wish: ${wish.summary || 'plan change'}`.slice(0, 80)
     this.mutate(() => {
