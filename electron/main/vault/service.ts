@@ -61,7 +61,7 @@ export class VaultService {
   }
 
   dashboard(project: string) {
-    return readDashboard(this.root, project, this.preferences.categories.map((c) => c.key))
+    return readDashboard(this.root, project)
   }
 
   dashboards(): DashboardList {

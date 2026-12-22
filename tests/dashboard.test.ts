@@ -1,9 +1,29 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { dashboardFile } from '@shared/paths'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { PREFERENCES_FILE, dashboardFile } from '@shared/paths'
 import { VaultService } from '../electron/main/vault/service'
+
+// Lets a test change the files between two steps of one read.
+const race = vi.hoisted(() => ({ beforeOpen: undefined as (() => void) | undefined, afterStat: undefined as (() => void) | undefined }))
+vi.mock('node:fs', async (original) => {
+  const fs = await original<typeof import('node:fs')>()
+  const once = (step: keyof typeof race) => {
+    const run = race[step]
+    race[step] = undefined
+    run?.()
+  }
+  return {
+    ...fs,
+    openSync: (...args: Parameters<typeof fs.openSync>) => (once('beforeOpen'), fs.openSync(...args)),
+    fstatSync: (fd: number) => {
+      const stat = fs.fstatSync(fd)
+      once('afterStat')
+      return stat
+    }
+  }
+})
 
 const SPEC = 'version: 1\nproject: Sample\narea: work\nwidgets: [next-actions, deadlines]\n'
 
@@ -77,6 +97,31 @@ describe('project dashboard specs', () => {
     rmSync(join(vault, 'projects'), { recursive: true })
     link(dirname(outside), dirname(join(vault, dashboardFile('sample'))))
     expect(read()).toEqual({ status: 'out_of_scope' })
+  })
+
+  it('takes no areas from a preferences file outside the vault', () => {
+    const outside = join(dir, 'preferences.md')
+    put(outside, '---\ncategories:\n  - key: elsewhere\n---\n')
+    link(outside, join(vault, PREFERENCES_FILE))
+    spec(SPEC.replace('area: work', 'area: elsewhere'))
+    expect(read().status).toBe('invalid')
+  })
+
+  it.runIf(process.platform === 'darwin')('refuses a folder swapped for an outside link after the check', () => {
+    spec(SPEC)
+    put(join(dir, 'outside/sample.yaml'), SPEC)
+    const folder = dirname(join(vault, dashboardFile('sample')))
+    race.beforeOpen = () => {
+      renameSync(folder, join(dir, 'moved'))
+      symlinkSync(join(dir, 'outside'), folder)
+    }
+    expect(read()).toEqual({ status: 'invalid', reason: "The file can't be read (ELOOP)." })
+  })
+
+  it('stops at the limit when the file grows after it was opened', () => {
+    spec(SPEC)
+    race.afterStat = () => appendFileSync(join(vault, dashboardFile('sample')), `#${'x'.repeat(17 * 1024)}`)
+    expect(read()).toEqual({ status: 'invalid', reason: 'The file is too large.' })
   })
 
   it('follows a link inside the vault, also when the vault itself is linked', () => {
