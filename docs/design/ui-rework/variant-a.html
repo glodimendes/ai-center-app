@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>AI Center rework, variant A</title>
+<title>AI Center rework</title>
 <style>
-/* ---------- Area palette (same in both variants) ---------- */
+/* ---------- Area palette (nine hues; no green or teal: those belong to the accent) ---------- */
 :root {
   --area-blue: #3b6fe0;   --area-blue-soft: #e8effd;   --area-blue-ink: #1f4cb3;
   --area-violet: #7c5ce6; --area-violet-soft: #f0ebfd; --area-violet-ink: #5536c0;
@@ -14,8 +14,7 @@
   --area-coral: #e0524a;  --area-coral-soft: #fdebe9;  --area-coral-ink: #ad2e27;
   --area-orange: #dd7a22; --area-orange-soft: #fdf0e3; --area-orange-ink: #9a4c0a;
   --area-amber: #c49606;  --area-amber-soft: #fbf4d8;  --area-amber-ink: #7c5e05;
-  --area-green: #2f9e5b;  --area-green-soft: #e3f4ea;  --area-green-ink: #1c6d3e;
-  --area-teal: #13978d;   --area-teal-soft: #dff4f1;   --area-teal-ink: #0c6a63;
+  --area-brown: #9a6b47;  --area-brown-soft: #f4ece5;  --area-brown-ink: #6e4a2e;
   --area-cyan: #1a90c4;   --area-cyan-soft: #e0f1fa;   --area-cyan-ink: #0e6690;
   --area-slate: #6b7489;  --area-slate-soft: #eceef2;  --area-slate-ink: #454d61;
 }
@@ -27,8 +26,7 @@
     --area-coral: #ff7b72;  --area-coral-soft: #3d1c1b;  --area-coral-ink: #ffb5af;
     --area-orange: #ff9f4a; --area-orange-soft: #392513; --area-orange-ink: #ffc994;
     --area-amber: #e8c14a;  --area-amber-soft: #342b10; --area-amber-ink: #f3dc92;
-    --area-green: #5cc98a;  --area-green-soft: #15301f;  --area-green-ink: #a3e4bd;
-    --area-teal: #3cc7b9;   --area-teal-soft: #0f2f2c;   --area-teal-ink: #93e5dc;
+    --area-brown: #c99a74;  --area-brown-soft: #322519;  --area-brown-ink: #e6cbb3;
     --area-cyan: #4cb8e6;   --area-cyan-soft: #0f2a38;   --area-cyan-ink: #a0daf3;
     --area-slate: #9aa3b8;  --area-slate-soft: #22262f;  --area-slate-ink: #ccd2de;
   }
@@ -40,8 +38,7 @@
   --area-coral: #ff7b72;  --area-coral-soft: #3d1c1b;  --area-coral-ink: #ffb5af;
   --area-orange: #ff9f4a; --area-orange-soft: #392513; --area-orange-ink: #ffc994;
   --area-amber: #e8c14a;  --area-amber-soft: #342b10; --area-amber-ink: #f3dc92;
-  --area-green: #5cc98a;  --area-green-soft: #15301f;  --area-green-ink: #a3e4bd;
-  --area-teal: #3cc7b9;   --area-teal-soft: #0f2f2c;   --area-teal-ink: #93e5dc;
+  --area-brown: #c99a74;  --area-brown-soft: #322519;  --area-brown-ink: #e6cbb3;
   --area-cyan: #4cb8e6;   --area-cyan-soft: #0f2a38;   --area-cyan-ink: #a0daf3;
   --area-slate: #9aa3b8;  --area-slate-soft: #22262f;  --area-slate-ink: #ccd2de;
 }
@@ -51,8 +48,10 @@
 .a-coral { --a: var(--area-coral); --a-soft: var(--area-coral-soft); --a-ink: var(--area-coral-ink); }
 .a-orange { --a: var(--area-orange); --a-soft: var(--area-orange-soft); --a-ink: var(--area-orange-ink); }
 .a-amber { --a: var(--area-amber); --a-soft: var(--area-amber-soft); --a-ink: var(--area-amber-ink); }
-.a-green { --a: var(--area-green); --a-soft: var(--area-green-soft); --a-ink: var(--area-green-ink); }
-.a-teal { --a: var(--area-teal); --a-soft: var(--area-teal-soft); --a-ink: var(--area-teal-ink); }
+.a-brown { --a: var(--area-brown); --a-soft: var(--area-brown-soft); --a-ink: var(--area-brown-ink); }
+/* Calendar events keep their calendar's own colour (--cal, from macOS Calendar or Google); soft and ink are derived per theme */
+.calc { --a: var(--cal); --a-soft: color-mix(in srgb, var(--cal) 14%, var(--color-panel)); --a-ink: color-mix(in srgb, var(--cal) 58%, var(--color-ink)); }
+.cal-course { --cal: #8e5bd9; } .cal-work { --cal: #1b8fd2; } .cal-personal { --cal: #e0569b; } .cal-holidays { --cal: #7d8698; } .cal-bdays { --cal: #e8892f; }
 .a-cyan { --a: var(--area-cyan); --a-soft: var(--area-cyan-soft); --a-ink: var(--area-cyan-ink); }
 .a-slate { --a: var(--area-slate); --a-soft: var(--area-slate-soft); --a-ink: var(--area-slate-ink); }
 
@@ -84,7 +83,7 @@ svg.i.sm { width: 13px; height: 13px; }
 .lights { display: flex; gap: 8px; padding: 4px 6px 18px; }
 .lights span { width: 12px; height: 12px; border-radius: 50%; background: var(--color-line-strong); }
 .brand { display: flex; align-items: center; gap: 8px; padding: 0 8px 14px; font-weight: 600; font-size: 13px; }
-.brand-mark { width: 22px; height: 22px; border-radius: 7px; background: var(--gradient-accent); display: grid; place-items: center; color: #fff; }
+.brand-mark { width: 18px; height: 18px; flex: none; color: var(--color-accent); }
 .nav-label { font-size: 11px; font-weight: 500; color: var(--color-faint); padding: 14px 10px 4px; }
 .nav-item { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 10px; border-radius: var(--radius-md); color: var(--color-muted); border: 0; background: none; width: 100%; text-align: left; }
 .nav-item:hover { background: var(--color-hover); color: var(--color-ink); }
@@ -287,21 +286,21 @@ svg.i.sm { width: 13px; height: 13px; }
 .popover { position: absolute; z-index: 40; width: 260px; background: var(--color-raised); border: 1px solid var(--color-line); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop); padding: 12px 14px; font-size: 12.5px; }
 .popover h4 { margin: 0 0 2px; font-size: 13px; }
 .slot-ev.selected { box-shadow: 0 0 0 2px var(--color-accent), var(--shadow-pop); z-index: 5; }
-/* ===== Variant A: calm and neutral, colour only where it carries meaning ===== */
+/* ===== Theme: calm and neutral, colour only where it carries meaning ===== */
 :root {
   --color-backdrop: #e8e8eb;
   --color-bg: #fafafa; --color-panel: #ffffff; --color-raised: #ffffff; --color-sunken: #f3f3f5;
   --color-sidebar: #f4f4f6; --color-panel-side: #fdfdfd; --color-hover: rgba(20, 20, 30, .045);
   --color-line: #e6e6ea; --color-line-strong: #d3d4da; --color-grid: #efeff2;
   --color-ink: #17181c; --color-muted: #5f636d; --color-faint: #878b96;
-  --color-accent: #4f46e5; --color-accent-btn: #4f46e5; --color-accent-soft: #eeedfd; --color-focus: rgba(79, 70, 229, .22);
-  --gradient-accent: linear-gradient(135deg, #5b54f0 0%, #8b5cf6 100%);
+  --color-accent: #24633d; --color-accent-btn: #265537; --color-accent-soft: #e1f0e6; --color-focus: rgba(38, 85, 55, .24);
+  --gradient-accent: linear-gradient(135deg, #2a6e46 0%, #1d7f76 100%);
   --color-danger: #d23434; --color-danger-soft: #fdeceb; --color-warn: #a8500a; --color-warn-soft: #fff4e5; --color-ok: #157a3c; --color-ok-soft: #e6f5eb;
-  --color-math-bg: var(--color-sunken); --color-today-col: rgba(79, 70, 229, .025); --color-weekend: rgba(20, 20, 30, .012);
+  --color-math-bg: var(--color-sunken); --color-today-col: rgba(38, 99, 61, .03); --color-weekend: rgba(20, 20, 30, .012);
   --radius-md: 8px; --radius-lg: 12px; --radius-xl: 14px;
   --shadow-xs: 0 1px 1px rgba(16, 16, 24, .04); --shadow-sm: 0 1px 2px rgba(16, 16, 24, .04);
   --shadow-pop: 0 8px 28px rgba(16, 16, 24, .12), 0 1px 3px rgba(16, 16, 24, .06);
-  --shadow-accent: 0 1px 2px rgba(79, 70, 229, .25); --shadow-window: 0 20px 60px rgba(16, 16, 24, .12);
+  --shadow-accent: 0 1px 2px rgba(38, 85, 55, .25); --shadow-window: 0 20px 60px rgba(16, 16, 24, .12);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -310,10 +309,10 @@ svg.i.sm { width: 13px; height: 13px; }
     --color-sidebar: #0b0c0f; --color-panel-side: #111216; --color-hover: rgba(255, 255, 255, .055);
     --color-line: #24262d; --color-line-strong: #363942; --color-grid: #1a1c21;
     --color-ink: #ececf1; --color-muted: #a0a4af; --color-faint: #747985;
-    --color-accent: #908bff; --color-accent-btn: #5b54ec; --color-accent-soft: #221f4a; --color-focus: rgba(144, 139, 255, .32);
-    --gradient-accent: linear-gradient(135deg, #6a63ff 0%, #a274ff 100%);
+    --color-accent: #5fbf86; --color-accent-btn: #367f53; --color-accent-soft: #183223; --color-focus: rgba(95, 191, 134, .32);
+    --gradient-accent: linear-gradient(135deg, #3a8a5a 0%, #21897e 100%);
     --color-danger: #f87171; --color-danger-soft: #3a1818; --color-warn: #f0b35a; --color-warn-soft: #2e2312; --color-ok: #4ade80; --color-ok-soft: #12301e;
-    --color-today-col: rgba(144, 139, 255, .035); --color-weekend: rgba(255, 255, 255, .012);
+    --color-today-col: rgba(95, 191, 134, .04); --color-weekend: rgba(255, 255, 255, .012);
     --shadow-xs: none; --shadow-sm: none; --shadow-pop: 0 12px 36px rgba(0, 0, 0, .5); --shadow-accent: none; --shadow-window: 0 20px 60px rgba(0, 0, 0, .6);
   }
 }
@@ -323,10 +322,10 @@ svg.i.sm { width: 13px; height: 13px; }
   --color-sidebar: #0b0c0f; --color-panel-side: #111216; --color-hover: rgba(255, 255, 255, .055);
   --color-line: #24262d; --color-line-strong: #363942; --color-grid: #1a1c21;
   --color-ink: #ececf1; --color-muted: #a0a4af; --color-faint: #747985;
-  --color-accent: #908bff; --color-accent-btn: #5b54ec; --color-accent-soft: #221f4a; --color-focus: rgba(144, 139, 255, .32);
-  --gradient-accent: linear-gradient(135deg, #6a63ff 0%, #a274ff 100%);
+  --color-accent: #5fbf86; --color-accent-btn: #367f53; --color-accent-soft: #183223; --color-focus: rgba(95, 191, 134, .32);
+  --gradient-accent: linear-gradient(135deg, #3a8a5a 0%, #21897e 100%);
   --color-danger: #f87171; --color-danger-soft: #3a1818; --color-warn: #f0b35a; --color-warn-soft: #2e2312; --color-ok: #4ade80; --color-ok-soft: #12301e;
-  --color-today-col: rgba(144, 139, 255, .035); --color-weekend: rgba(255, 255, 255, .012);
+  --color-today-col: rgba(95, 191, 134, .04); --color-weekend: rgba(255, 255, 255, .012);
   --shadow-xs: none; --shadow-sm: none; --shadow-pop: 0 12px 36px rgba(0, 0, 0, .5); --shadow-accent: none; --shadow-window: 0 20px 60px rgba(0, 0, 0, .6);
 }
 
@@ -368,7 +367,7 @@ svg.i.sm { width: 13px; height: 13px; }
 </svg>
 
 <div class="mock-bar">
-  <b>AI Center · UI rework · Variant A: calm, neutral, colour as signal</b>
+  <b>AI Center · UI rework · calm, neutral, colour as signal</b>
   <div style="display:flex;gap:8px;flex-wrap:wrap">
     <div class="seg" role="tablist" aria-label="Screen">
       <button class="on" data-view="home">Home</button><button data-view="cal">Calendar</button>
@@ -382,16 +381,16 @@ svg.i.sm { width: 13px; height: 13px; }
 <div class="window">
   <aside class="sidebar">
     <div class="lights"><span></span><span></span><span></span></div>
-    <div class="brand"><span class="brand-mark"><svg class="i sm"><use href="#i-spark"/></svg></span>AI Center</div>
-    <button class="nav-item on" data-view="home" style="--nav-hue:var(--area-violet)"><svg class="i"><use href="#i-home"/></svg>Home</button>
+    <div class="brand"><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="16" cy="16" r="12.5"/><circle cx="16" cy="16" r="7"/></g><circle cx="16" cy="16" r="2.75" fill="currentColor"/></svg>AI Center</div>
+    <button class="nav-item on" data-view="home"><svg class="i"><use href="#i-home"/></svg>Home</button>
     <div class="nav-label">Plan</div>
-    <button class="nav-item" data-view="cal" style="--nav-hue:var(--area-blue)"><svg class="i"><use href="#i-cal"/></svg>Calendar</button>
-    <button class="nav-item" style="--nav-hue:var(--area-green)"><svg class="i"><use href="#i-tasks"/></svg>Tasks<span class="count">12</span></button>
-    <button class="nav-item" style="--nav-hue:var(--area-orange)"><svg class="i"><use href="#i-inbox"/></svg>Inbox<span class="count">3</span></button>
+    <button class="nav-item" data-view="cal"><svg class="i"><use href="#i-cal"/></svg>Calendar</button>
+    <button class="nav-item"><svg class="i"><use href="#i-tasks"/></svg>Tasks<span class="count">12</span></button>
+    <button class="nav-item"><svg class="i"><use href="#i-inbox"/></svg>Inbox<span class="count">3</span></button>
     <div class="nav-label">Look back</div>
-    <button class="nav-item" style="--nav-hue:var(--area-coral)"><svg class="i"><use href="#i-bell"/></svg>Alerts<span class="count">1</span></button>
-    <button class="nav-item" style="--nav-hue:var(--area-teal)"><svg class="i"><use href="#i-book"/></svg>Docs</button>
-    <button class="nav-item" style="--nav-hue:var(--area-pink)"><svg class="i"><use href="#i-trend"/></svg>Review</button>
+    <button class="nav-item"><svg class="i"><use href="#i-bell"/></svg>Alerts<span class="count">1</span></button>
+    <button class="nav-item"><svg class="i"><use href="#i-book"/></svg>Docs</button>
+    <button class="nav-item"><svg class="i"><use href="#i-trend"/></svg>Review</button>
     <div class="nav-spacer"></div>
     <button class="nav-item"><svg class="i"><use href="#i-gear"/></svg>Settings<span class="count"><span class="kbd">⌘,</span></span></button>
   </aside>
@@ -488,7 +487,7 @@ svg.i.sm { width: 13px; height: 13px; }
                 </article>
 
                 <!-- Logged time -->
-                <article class="fitem a-green">
+                <article class="fitem a-brown">
                   <div class="fitem-h"><span class="src-tag"><span class="dot"></span>Side project</span><span>Logged time · from AionUI</span><span class="t">Sun 22:10</span></div>
                   <h3>45 min on onboarding prototype</h3>
                   <div class="actions"><button class="btn btn-ghost">Show in calendar</button><button class="btn btn-ghost btn-icon"><svg class="i sm"><use href="#i-x"/></svg></button></div>
@@ -508,7 +507,7 @@ svg.i.sm { width: 13px; height: 13px; }
               </div>
               <div class="bundle">
                 <div class="bundle-h"><svg class="i sm"><use href="#i-cal"/></svg>Proposed calendar changes · 2</div>
-                <div class="bundle-row a-teal"><span class="op">Move</span><span class="dot"></span><span style="flex:1">Gym · Thu 10:00 → 17:00</span></div>
+                <div class="bundle-row a-coral"><span class="op">Move</span><span class="dot"></span><span style="flex:1">Gym · Thu 10:00 → 17:00</span></div>
                 <div class="bundle-row a-violet"><span class="op">New</span><span class="dot"></span><span style="flex:1">Call with advisor · Wed 16:30–17:00</span></div>
                 <div class="bundle-f"><button class="btn btn-ghost">Reject</button><button class="btn btn-primary">Apply both</button></div>
               </div>
@@ -519,8 +518,8 @@ svg.i.sm { width: 13px; height: 13px; }
               <div class="card-h"><h2>Today</h2><button class="btn btn-ghost">Open calendar</button></div>
               <div class="agenda-row past a-slate"><span class="time tnum">08:00</span><span class="bar"></span><span style="flex:1">Inbox and admin <span class="chip chip-ok" style="height:18px">logged</span></span></div>
               <div class="agenda-row a-blue"><span class="time tnum">09:00</span><span class="bar"></span><span style="flex:1"><b>Thesis: draft chapter 2</b><br><span class="muted">until 10:30 · time block</span></span></div>
-              <div class="agenda-row a-cyan"><span class="time tnum">11:00</span><span class="bar"></span><span style="flex:1">Team sync<br><span class="muted">Work calendar</span></span></div>
-              <div class="agenda-row a-violet"><span class="time tnum">13:00</span><span class="bar"></span><span style="flex:1">Lecture: Probability<br><span class="muted">Course timetable</span></span></div>
+              <div class="agenda-row calc cal-work"><span class="time tnum">11:00</span><span class="bar"></span><span style="flex:1">Team sync<br><span class="muted">Work calendar</span></span></div>
+              <div class="agenda-row calc cal-course"><span class="time tnum">13:00</span><span class="bar"></span><span style="flex:1">Lecture: Probability<br><span class="muted">Course timetable</span></span></div>
               <div class="agenda-row a-amber"><span class="time tnum">15:30</span><span class="bar"></span><span style="flex:1">Exercise sheet 7</span></div>
               <div class="agenda-row a-coral"><span class="time tnum">18:00</span><span class="bar"></span><span style="flex:1">Run, 8 km</span></div>
             </div>
@@ -567,18 +566,18 @@ svg.i.sm { width: 13px; height: 13px; }
           </div>
           <div>
             <div class="side-h">Calendars</div>
-            <div class="cal-row a-violet"><span class="check area on"><svg class="i sm" style="width:10px;height:10px"><use href="#i-check"/></svg></span>Course timetable<span class="lock" title="Protected: never written"><svg class="i sm"><use href="#i-lock"/></svg></span></div>
-            <div class="cal-row a-cyan"><span class="check area on"><svg class="i sm" style="width:10px;height:10px"><use href="#i-check"/></svg></span>Work</div>
-            <div class="cal-row a-pink"><span class="check area on"><svg class="i sm" style="width:10px;height:10px"><use href="#i-check"/></svg></span>Personal</div>
-            <div class="cal-row a-slate"><span class="check area on"><svg class="i sm" style="width:10px;height:10px"><use href="#i-check"/></svg></span>Holidays<span class="lock"><svg class="i sm"><use href="#i-lock"/></svg></span></div>
-            <div class="cal-row a-orange"><span class="check area"></span><span class="muted">Birthdays</span></div>
+            <div class="cal-row calc cal-course"><span class="check area on"><svg class="i sm" style="width:10px;height:10px"><use href="#i-check"/></svg></span>Course timetable<span class="lock" title="Protected: never written"><svg class="i sm"><use href="#i-lock"/></svg></span></div>
+            <div class="cal-row calc cal-work"><span class="check area on"><svg class="i sm" style="width:10px;height:10px"><use href="#i-check"/></svg></span>Work</div>
+            <div class="cal-row calc cal-personal"><span class="check area on"><svg class="i sm" style="width:10px;height:10px"><use href="#i-check"/></svg></span>Personal</div>
+            <div class="cal-row calc cal-holidays"><span class="check area on"><svg class="i sm" style="width:10px;height:10px"><use href="#i-check"/></svg></span>Holidays<span class="lock"><svg class="i sm"><use href="#i-lock"/></svg></span></div>
+            <div class="cal-row calc cal-bdays"><span class="check area"></span><span class="muted">Birthdays</span></div>
           </div>
           <div>
             <div class="side-h">This week by area</div>
             <div class="budget a-blue"><div class="row"><span><span class="dot" style="display:inline-block;margin-right:6px"></span>Research</span><span class="muted tnum">6h / 10h</span></div><div class="track"><span style="width:60%"></span></div></div>
             <div class="budget a-amber"><div class="row"><span><span class="dot" style="display:inline-block;margin-right:6px"></span>Study</span><span class="muted tnum">4h / 8h</span></div><div class="track"><span style="width:50%"></span></div></div>
-            <div class="budget a-green"><div class="row"><span><span class="dot" style="display:inline-block;margin-right:6px"></span>Side project</span><span class="muted tnum">1h30 / 4h</span></div><div class="track"><span style="width:37%"></span></div></div>
-            <div class="budget a-teal"><div class="row"><span><span class="dot" style="display:inline-block;margin-right:6px"></span>Health</span><span class="muted tnum">3h / 4h</span></div><div class="track"><span style="width:75%"></span></div></div>
+            <div class="budget a-brown"><div class="row"><span><span class="dot" style="display:inline-block;margin-right:6px"></span>Side project</span><span class="muted tnum">1h30 / 4h</span></div><div class="track"><span style="width:37%"></span></div></div>
+            <div class="budget a-coral"><div class="row"><span><span class="dot" style="display:inline-block;margin-right:6px"></span>Health</span><span class="muted tnum">3h / 4h</span></div><div class="track"><span style="width:75%"></span></div></div>
             <div class="budget a-slate"><div class="row"><span><span class="dot" style="display:inline-block;margin-right:6px"></span>Admin</span><span class="muted tnum">1h30 / 2h</span></div><div class="track"><span style="width:75%"></span></div></div>
           </div>
         </aside>
@@ -599,8 +598,8 @@ svg.i.sm { width: 13px; height: 13px; }
             <div class="cell"></div>
             <div class="cell"><span class="pill due">⚑ Exercise sheet 7</span></div>
             <div class="cell"></div>
-            <div class="cell a-slate"><span class="pill">Holiday</span></div>
-            <div class="cell a-slate"><span class="pill">Holiday</span></div>
+            <div class="cell calc cal-holidays"><span class="pill">Holiday</span></div>
+            <div class="cell calc cal-holidays"><span class="pill">Holiday</span></div>
             <div class="cell"></div>
             <div class="cell"></div>
           </div>
@@ -615,38 +614,38 @@ svg.i.sm { width: 13px; height: 13px; }
               <div class="col-day today">
                 <div class="slot-ev rec a-slate" style="top:48px;height:46px"><div class="t"><svg class="i sm"><use href="#i-check"/></svg>Inbox and admin</div><div class="s">08:00–09:00 · logged</div></div>
                 <div class="slot-ev blk a-blue current" style="top:97px;height:70px"><div class="t">Thesis: draft chapter 2</div><div class="s">09:00–10:30 · ~1h30</div></div>
-                <div class="slot-ev ev a-cyan" style="top:193px;height:22px"><div class="t">Team sync <span class="s">11:00</span></div></div>
-                <div class="slot-ev ev a-violet" style="top:289px;height:94px"><div class="t">Lecture: Probability</div><div class="s">13:00–15:00 · Room A3</div></div>
+                <div class="slot-ev ev calc cal-work" style="top:193px;height:22px"><div class="t">Team sync <span class="s">11:00</span></div></div>
+                <div class="slot-ev ev calc cal-course" style="top:289px;height:94px"><div class="t">Lecture: Probability</div><div class="s">13:00–15:00 · Room A3</div></div>
                 <div class="slot-ev blk a-amber" style="top:409px;height:46px"><div class="t">Exercise sheet 7</div><div class="s">15:30–16:30</div></div>
-                <div class="slot-ev blk a-teal" style="top:529px;height:46px"><div class="t">Run, 8 km</div><div class="s">18:00–19:00</div></div>
+                <div class="slot-ev blk a-coral" style="top:529px;height:46px"><div class="t">Run, 8 km</div><div class="s">18:00–19:00</div></div>
                 <div class="now" style="top:160px"><span class="now-label">10:20</span></div>
               </div>
               <!-- Tue -->
               <div class="col-day">
                 <div class="slot-ev blk a-blue" style="top:73px;height:70px"><div class="t">Read: sparse attention paper</div><div class="s">08:30–10:00</div></div>
-                <div class="slot-ev ev a-violet" style="top:157px;height:82px"><div class="t">Lab session</div><div class="s">10:15–12:00</div></div>
-                <div class="slot-ev blk a-green" style="top:337px;height:70px"><div class="t">Onboarding prototype</div><div class="s">14:00–15:30</div></div>
+                <div class="slot-ev ev calc cal-course" style="top:157px;height:82px"><div class="t">Lab session</div><div class="s">10:15–12:00</div></div>
+                <div class="slot-ev blk a-brown" style="top:337px;height:70px"><div class="t">Onboarding prototype</div><div class="s">14:00–15:30</div></div>
                 <div class="slot-ev blk a-slate" style="top:433px;height:22px"><div class="t">Pay bills <span class="s">16:00</span></div></div>
                 <div class="slot-ev ghost" style="top:481px;height:46px"><div class="t"><svg class="i sm"><use href="#i-spark"/></svg>Review notes</div><div class="s">proposed · Accept to add</div></div>
               </div>
               <!-- Wed -->
               <div class="col-day">
                 <div class="slot-ev blk a-blue" style="top:97px;height:118px"><div class="t">Experiments, run 3</div><div class="s">09:00–11:30</div><div class="s" style="margin-top:4px">Research › Experiments</div></div>
-                <div class="slot-ev ev a-pink" style="top:241px;height:46px"><div class="t">Lunch with a friend</div><div class="s">12:00–13:00</div></div>
+                <div class="slot-ev ev calc cal-personal" style="top:241px;height:46px"><div class="t">Lunch with a friend</div><div class="s">12:00–13:00</div></div>
                 <div class="slot-ev blk a-amber selected" style="top:385px;height:46px"><div class="t">Exam prep: chapter 4</div><div class="s">15:00–16:00</div></div>
               </div>
               <!-- Thu -->
               <div class="col-day">
-                <div class="slot-ev blk a-teal" style="top:145px;height:46px"><div class="t">Gym</div><div class="s">10:00–11:00</div></div>
+                <div class="slot-ev blk a-coral" style="top:145px;height:46px"><div class="t">Gym</div><div class="s">10:00–11:00</div></div>
               </div>
               <!-- Fri -->
               <div class="col-day">
                 <div class="slot-ev blk a-blue" style="top:97px;height:46px"><div class="t">Write-up</div><div class="s">09:00–10:00</div></div>
-                <div class="slot-ev ev a-cyan" style="top:193px;height:94px"><div class="t">Project meeting</div><div class="s">11:00–13:00</div></div>
+                <div class="slot-ev ev calc cal-work" style="top:193px;height:94px"><div class="t">Project meeting</div><div class="s">11:00–13:00</div></div>
               </div>
               <!-- Sat -->
               <div class="col-day weekend">
-                <div class="slot-ev blk a-teal" style="top:145px;height:94px"><div class="t">Long ride</div><div class="s">10:00–12:00</div></div>
+                <div class="slot-ev blk a-coral" style="top:145px;height:94px"><div class="t">Long ride</div><div class="s">10:00–12:00</div></div>
               </div>
               <!-- Sun -->
               <div class="col-day weekend">
@@ -672,8 +671,8 @@ svg.i.sm { width: 13px; height: 13px; }
             <div class="tgroup">This week</div>
             <div class="trow a-amber"><span class="check area"></span><div class="body">Exercise sheet 7<div class="meta"><span class="chip"><span class="dot"></span>Study</span><span>~3h</span><span style="color:var(--color-warn)">⚑ Tue</span></div></div></div>
             <div class="trow a-blue"><span class="check area"></span><div class="body">Prove the <span class="math"><i>O</i>(<i>n</i> log <i>n</i>)</span> bound for the merge step<div class="meta"><span class="chip"><span class="dot"></span>Research</span><span>~1h</span><span>Wed</span></div></div></div>
-            <div class="trow a-green"><span class="check area"></span><div class="body">Prototype onboarding flow<div class="meta"><span class="chip"><span class="dot"></span>Side project</span><span>~2h</span><span>@spread</span></div></div></div>
-            <div class="trow a-teal"><span class="check area on"><svg class="i sm" style="width:10px;height:10px"><use href="#i-check"/></svg></span><div class="body" style="color:var(--color-faint);text-decoration:line-through">Book physio appointment<div class="meta"><span class="chip"><span class="dot"></span>Health</span></div></div></div>
+            <div class="trow a-brown"><span class="check area"></span><div class="body">Prototype onboarding flow<div class="meta"><span class="chip"><span class="dot"></span>Side project</span><span>~2h</span><span>@spread</span></div></div></div>
+            <div class="trow a-coral"><span class="check area on"><svg class="i sm" style="width:10px;height:10px"><use href="#i-check"/></svg></span><div class="body" style="color:var(--color-faint);text-decoration:line-through">Book physio appointment<div class="meta"><span class="chip"><span class="dot"></span>Health</span></div></div></div>
             <div class="tgroup">Unscheduled</div>
             <div class="trow a-pink"><span class="check area"></span><div class="body">Plan the January trip<div class="meta"><span class="chip"><span class="dot"></span>Home</span><span>~45m</span></div></div></div>
             <div class="trow a-blue"><span class="check area"></span><div class="body">Summarise the three baseline methods<div class="meta"><span class="chip"><span class="dot"></span>Research</span><span>~2h</span><span>!high</span></div></div></div>
@@ -698,7 +697,7 @@ svg.i.sm { width: 13px; height: 13px; }
     else document.documentElement.setAttribute('data-theme', t)
     document.querySelectorAll('[data-theme-btn]').forEach((b) => b.classList.toggle('on', b === el))
   }))
-  // Deep links for reviews: #cal, #dark, #light (e.g. variant-b.html#cal-dark)
+  // Deep links for reviews: #cal, #dark, #light (e.g. variant-a.html#cal-dark)
   const h = location.hash
   if (h.includes('cal')) show('cal')
   const tb = h.includes('dark') ? 'dark' : h.includes('light') ? 'light' : null
