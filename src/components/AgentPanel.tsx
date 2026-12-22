@@ -86,7 +86,7 @@ export function AgentPanel() {
           </div>
           {last.reason && <p className="mt-2 text-danger">{last.reason}</p>}
           {last.note && <p className="mt-2">Mail skipped: {last.note}</p>}
-          {last.summary && <p className="mt-2">{last.summary}</p>}
+          {last.summary && <div className="mt-2 min-w-0"><Markdown text={last.summary} /></div>}
           {last.calls.length > 0 && (
             <button className="mt-2 flex items-center gap-1 text-muted hover:text-ink" onClick={() => setOpen(!open)}>
               {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />} Tool calls ({last.calls.length})

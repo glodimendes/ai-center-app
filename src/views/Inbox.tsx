@@ -62,7 +62,7 @@ function Item({ item }: { item: InboxItem }) {
     <div className="group py-1.5 px-2 -mx-2 rounded-lg hover:bg-hover/70">
       <div className="flex items-center gap-2">
         <span className="flex-1 min-w-0 break-words text-[13px]">
-          {item.text}
+          <span dangerouslySetInnerHTML={{ __html: inlineMd(item.text) }} />
           {item.topic && <span className="ml-2 text-[11px] text-faint">{item.topic}</span>}
         </span>
         <Button kind="ghost" onClick={() => setMoving(!moving)} label="Make task" className="opacity-0 group-hover:opacity-100">

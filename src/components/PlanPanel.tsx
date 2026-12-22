@@ -5,7 +5,7 @@ import type { Block } from '@shared/types'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
 import { newBlocks, type PlanScope } from '@/lib/calendar'
-import { askerName, cx } from '@/lib/util'
+import { askerName, cx, inlineMd } from '@/lib/util'
 import { Button } from './ui'
 
 const VARIANTS: { key: PlanVariant; label: string }[] = [
@@ -135,10 +135,10 @@ export function PlanPanel({ scope, day, setScope, onPreview, onClose }: Props) {
             <div className="self-end max-w-[90%] rounded-xl bg-accent-soft px-3 py-1.5">{t.said}</div>
             {t.changes && (
               <div>
-                {t.summary && <div className="font-medium">{t.summary}</div>}
+                {t.summary && <div className="font-medium" dangerouslySetInnerHTML={{ __html: inlineMd(t.summary) }} />}
                 <ul className="list-disc pl-4 text-muted">
                   {t.changes.map((c) => (
-                    <li key={c}>{c}</li>
+                    <li key={c} dangerouslySetInnerHTML={{ __html: inlineMd(c) }} />
                   ))}
                 </ul>
               </div>

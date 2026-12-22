@@ -5,6 +5,7 @@ import { api } from '@/lib/api'
 import { useStore } from '@/store/app'
 import { ChangesList } from './ChangesList'
 import { Button, Modal } from './ui'
+import { Markdown } from '@/lib/markdown'
 
 const EXAMPLES = [
   'I dropped one of my courses this semester; remove it from my context.',
@@ -144,7 +145,7 @@ export function ContextUpdate({ onClose, initialText = '' }: { onClose: () => vo
       {phase === 'review' && result && (
         <div>
           <div className="max-h-[52vh] overflow-y-auto">
-          <div className="px-5 pt-4 text-[12.5px] whitespace-pre-wrap leading-relaxed">{result.summary || 'Done.'}</div>
+          <div className="px-5 pt-4 text-[12.5px] leading-relaxed"><Markdown text={result.summary || 'Done.'} /></div>
           {result.changes.length === 0 ? (
             <div className="px-5 py-4 text-[12.5px] text-muted">No files were changed.</div>
           ) : (
