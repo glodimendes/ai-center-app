@@ -1,6 +1,11 @@
 # AGENTS.md: context for AI assistants working on this repo
 
-Read this first, then `README.md` (what the app is, install, safety), `docs/planner.md` (screens, task syntax, planning rules), `docs/mcp.md` (MCP tools, the feed, Home layout, the in-app assistant, Gmail and the executor) and `ROADMAP.md` (the plan, open decisions, known limits). Codex reads this file directly; Claude Code reads it via `CLAUDE.md`.
+Read when the task touches it (Codex reads this file directly; Claude Code reads it via `CLAUDE.md`):
+- `README.md`: what the app is, install, safety.
+- `docs/planner.md`: screens, task syntax, planning rules.
+- `docs/mcp.md`: MCP tools, the feed, Home layout, the assistant, Gmail, the executor.
+- `ROADMAP.md`: the plan, open decisions, known limits.
+- `docs/gotchas.md`: see "Feature notes and gotchas" below.
 
 ## What this is
 
@@ -8,14 +13,15 @@ AI Center (formerly AI Center Planner) is a macOS Electron app: **feed → day p
 
 The UI is in English. Task text is whatever language the user writes, and it must be kept verbatim.
 
-## Current state (2026-12-21)
+## Current state (2026-12-22)
 
 The plan has five steps (`ROADMAP.md`); older handoffs are in `docs/history.md`.
 
-- **Step 1 (MVP) is done and installed** from the local branch `mvp`: the assistant's three daily runs, Gmail triage, reply drafts, Google Calendar with proposals, notifications, vault retrieval tools, and after it a UI rework, Home v3 and the assistant chat.
-- **Step 2 (stable and secured) is in progress** on `mvp`: done are the separate executor process with single-use, expiring, hash-bound approvals, the review findings, the cleanup of settings and docs, and a live red-team run on the made-up mailbox (`docs/security/redteam-2026-12.md`). The step 2 changes are not installed.
-- **Nothing is merged to `main` or pushed** until step 2 is done and the maintainer says so.
-- **Not checked live:** chat citation clicks, chat-proposed drafts and calendar bundles, and the older calendar and view checks listed in `ROADMAP.md` ("Next").
+- **Steps 1 (MVP, 2026-12-21) and 2 (stable and secured, 2026-12-22) are done.** Step 2 added the separate executor process with single-use, expiring, hash-bound approvals, the review findings, the cleanup of settings and docs, and a live red-team run on the made-up mailbox (`docs/security/redteam-2026-12.md`).
+- **Installed (2026-12-22):** the app in `/Applications` includes the step-2 executor.
+- **Branches (2026-12-22):** `main` was fast-forwarded to `mvp` (both at `0d344da`); later commits are on `mvp`. Nothing is pushed (`origin/main` is at `e875b54`).
+- **Step 3** is decided (vault `decisions/2026-12-22-pm-staging.md`): A-lite dashboards first, on branch `step3`.
+- **Not checked live:** chat-proposed reply drafts and calendar bundles, and the older calendar and view checks listed in `ROADMAP.md` ("Next").
 - **Rollback** for each install is in `backups/` in the app data folder; upgrade and rollback notes are in `docs/mvp-install.md`.
 
 **Repo:** public, `glodimendes/ai-center-app`, branch `main`. History was rewritten once so every commit uses the GitHub noreply address, and force-pushed with the maintainer's OK; **any further force push needs their explicit OK again**. Local tags: `pre-agent-hub-merge`, `pre-hub-removal` (the last commit with the removed agent hub). License: MIT. Test samples use neutral names (the old personal text is still in the public git history).
@@ -83,58 +89,29 @@ AI Center is a normal app anyone can use; it is **not** personalised to the main
 ```
 electron/main/
   index.ts              windows, ⌘⇧Space quick capture, IPC dispatch (ipcMain 'api' → Controller method, only names in API_METHODS)
-  controller.ts         implements Api (shared/api.ts): vault, calendar provider, plan cache, applying calendar
-                        edits, block editing, recorded time and the timer; delegates Update context to context/session.ts
-  settings.ts           userData/settings.json (vault path, autoCommit, calendarProvider, OAuth client, contextEngine,
-                        askEngine, hiddenCalendars, eventAvailability, assistant schedule, notification rules)
-  legacy-google.ts      the old separate Calendar sign-in: detected, removed only on the user's click
-  notifications.ts      opt-in macOS notifications (rules in shared/notifications.ts)
-  agents/               the assistant: hub.ts (runs, records, role tools), runner.ts (the claude process), sessions.ts
-                        (token + allowlist), login.ts (its own Claude login)
-  executor/             worker.ts (the child process), client.ts (private IPC), approvals.ts, mail.ts, calendar.ts
-  mail/                 gmail-auth.ts (the shared Google sign-in), gmail-mcp.ts (read-only snapshot), gmail-gate.ts,
-                        broker.ts (what a run may read), drafts.ts (proposed replies)
-  vault/                parser.ts (tasks, inbox), edits.ts (line patches, takeDone for the archive), service.ts (read/write/watch, brief files, results, overrides,
-                        archive, week picks/grid/notes/wishes), git.ts (batched, serialized commits with retry),
-                        preferences.ts (defaults + frontmatter, migrations, dayRules), weekly.ts (log/pins/overrides/holds/notes),
-                        framework.ts (shipped templates, the missing-files check), starter.ts (new vault; the controller gives it its own git history via git.ts initRepo)
-  scheduler/plan.ts     pure planner (docs/planner.md "Planning rules"); variants.ts: Re-plan strategies + metrics;
-                        cadence.ts: planning day (04:00 rollover) and full-vs-incremental decision; habits.ts: `3x/week`
-                        → per-week sessions (ids `<task>@<week>#n`, mapped back before plan() returns); wish.ts: "Plan with
-                        a wish" prompt, validation, and writing it into week overrides; day rules live inside plan.ts
-  calendar/             provider.ts (interface), macos.ts (→ native/calendar-helper, Swift/EventKit),
-                        google.ts (runs in the executor), sync.ts (pure diff), adopt.ts (pure: which calendar edits win)
-  mcp/                  stdio server → socket → app (the only writer); feed proposals and results; retrieval.ts (vault
-                        map, sections, search)
-  ai/                   no Electron/UI imports: engines/ (types, process: spawn+stream+timeout+profile env, claude-cli,
-                        codex-cli, agy, ollama, command, models), profiles.ts (each CLI's own login), cli.ts (which CLIs are installed)
-  context/              wrapup.ts (the wrap-up in the user's words: prompt, validation), agent.ts (Update context run + vault snapshot), session.ts (Update context: snapshot, diff, Keep/Undo),
-                        revert.ts (undo only the AI's lines),
-                        ask.ts (one-shot Haiku question, no tools, JSON answer: estimates, wishes)
+  controller.ts         implements Api (shared/api.ts): vault, calendar provider, plan cache, adopting calendar edits,
+                        block editing, recorded time, timer
+  settings.ts, notifications.ts, legacy-google.ts (old Calendar sign-in, removed only on the user's click)
+  agents/               the assistant: hub.ts (runs, role tools), runner.ts (the claude process), sessions.ts (token + allowlist), login.ts
+  executor/             child process, private IPC (client.ts), approvals.ts, mail.ts, calendar.ts
+  mail/                 shared Google sign-in, read-only Gmail snapshot and broker, proposed replies (drafts.ts)
+  vault/                parser.ts, edits.ts (line patches), service.ts (read/write/watch, app-owned files), git.ts (serialized
+                        commits), preferences.ts, weekly.ts, framework.ts (templates, missing-files check), starter.ts
+  scheduler/            pure planner: plan.ts (docs/planner.md "Planning rules"), variants.ts (Re-plan), cadence.ts, habits.ts, wish.ts
+  calendar/             provider.ts, macos.ts (→ native/calendar-helper), google.ts (runs in the executor), sync.ts (pure diff), adopt.ts
+  mcp/                  stdio server → socket → app (the only writer); feed proposals and results; retrieval.ts
+  ai/                   no Electron/UI imports: engines/, profiles.ts (each CLI's own login), cli.ts
+  context/              agent.ts + session.ts + revert.ts (Update context), ask.ts (one-shot questions), wrapup.ts
 electron/preload/       window.api.call / onState / onProgress
 native/calendar-helper/ main.swift → resources/calendar-helper (npm run build:helper; bundled via electron-builder.yml)
-shared/                 tokens.ts (task metadata: ~2h, due:/by 31/10, !high, @spread/@asap, repeat:, postpone:, 3x/week),
-                        roles.ts, schedule.ts, agents.ts, calendar-bundles.ts, mail-drafts.ts, notifications.ts,
-                        appearance.ts, areaHue.ts (appearance and area palette), zones.ts, deadline.ts (time zones), feed.ts (MCP feed types), home.ts (Home layout), record.ts (recorded time),
-                        types.ts, api.ts (renderer↔main contract), engines.ts (engine types), time.ts, paths.ts (every vault path),
-                        categories.ts (heading → area, NO_AREA), repeat.ts (repeat rules: next occurrence, earliest plannable day)
-src/                    React 19 + Tailwind 4 + zustand
-  views/                Brief (Home), Calendar (day, 3 days, week, month, agenda), Tasks, Alerts, Inbox, Docs, Review,
-                        Settings (+ settings/*: areas, strategy, heading map, DayRules, time zones, Connect AI tools), Capture
-  components/           TimeGrid (own grid: drag, resize, draw), MonthGrid, Agenda, MiniMonth, TaskPane, DueFlag,
-                        CalendarFilter (CalendarList), NewSlot (event | time block, with TaskPicker), PlanPanel (planning on request and
-                        its conversation), BlockPanel (+ block-panel/: event editing, block tools), TaskRow, TaskBoard,
-                        RepeatPicker, SyncDialog, DocEditor (Milkdown), WeeklyReview (Review → "Review & plan the week"),
-                        Shutdown (Calendar → Wrap up), EstimateSuggestions (Tasks), Feed, NowNext, Timer, ContextUpdate, Setup (first
-                        run), SetupPanel (vault check, Home checklist), ui (Button, Header,
-                        Modal, Popover in a portal, useEscape)
-  lib/                  markdown.tsx + mdparse.ts + math.ts (Markdown and KaTeX), areaColor.ts (area and calendar colours), calendar.ts (ranges, due flags, what a preview adds),
-                        taskGroups.ts (statuses, board), greeting.ts, util.ts, taskSort.ts
-tests/                  vitest: vault, scheduler, sync, calendar, context, inbox, mcp, engines, record, home, zones, markdown. sample/ = synthetic
-                        files (committed); fixtures/ = copies of real vault files (gitignored, optional: their tests skip when absent)
-scripts/cdp.mjs         screenshot / eval in the running app over the DevTools protocol (`CDP_PORT`, default 9333)
-scripts/make-icon.swift Root SVG tile → build/icon.png/.icns (npm run build:icon; electron-builder picks up build/icon.icns)
-scripts/sign-app.sh     signs the packaged app with a local certificate (see "Packaging")
+shared/                 code used by both sides: api.ts (renderer↔main contract), types.ts, tokens.ts (task metadata syntax),
+                        roles.ts, time.ts, zones.ts, paths.ts (every vault path)
+src/                    React 19 + Tailwind 4 + zustand: views/, components/ (ui.tsx: our primitives), lib/ (pure .ts logic)
+tests/                  vitest. sample/ = synthetic files (committed); fixtures/ = copies of real vault files (gitignored,
+                        optional: their tests skip when absent)
+scripts/cdp.mjs         screenshot / eval in the running app over the DevTools protocol (`CDP_PORT`, default 9334)
+scripts/make-icon.swift Root SVG tile → build/icon.png/.icns (npm run build:icon)
+scripts/sign-app.sh     signs the packaged app with a local certificate (docs/gotchas.md "Packaging and signing")
 ```
 
 Data flow: the main process computes `AppState` (vault + calendar + plan + feed + timer) and pushes it on every change (`state` channel). The renderer calls `api.<method>()` and never touches files. To add a call, put the method in `shared/api.ts` (and `API_METHODS`) and implement it on `Controller`; the preload proxy needs no change.
@@ -161,10 +138,10 @@ Data flow: the main process computes `AppState` (vault + calendar + plan + feed 
 ## Verify your changes
 
 ```bash
-npm test              # 393 tests (fixed zone, see vitest.config.ts); must stay green (some skip on a fresh clone without tests/fixtures/)
+npm test              # 446 tests (fixed zone, see vitest.config.ts); must stay green (some skip on a fresh clone without tests/fixtures/)
 npm run typecheck
 npm run build && npx electron . --remote-debugging-port=9333 &   # runs against .dev-vault
-node scripts/cdp.mjs /tmp/shot.png "document.body.innerText.slice(0,300)"   # screenshot + eval in renderer
+CDP_PORT=9333 node scripts/cdp.mjs /tmp/shot.png "document.body.innerText.slice(0,300)"   # screenshot + eval in renderer
 #   main-process calls from the renderer: window.api.call('<method>', ...args)
 cd .dev-vault && git status && git log --oneline | head   # confirm exactly what the app wrote
 npm run install-app   # build helper + package + sign + copy to /Applications (real vault at runtime; ask the user to restart the app)
@@ -176,16 +153,4 @@ macOS `screencapture` is blocked in agent sandboxes; use `scripts/cdp.mjs`. The 
 
 ## Feature notes and gotchas
 
-Engineering knowledge worth keeping from earlier work, without the session history.
-
-- **Subtasks inherit timing.** A subtask without its own `due:` / `@spread` / `@asap` takes its nearest ancestor's, flagged `dueFromParent` / `timingFromParent` (never written to the line; repeating tasks and habits keep their own `due`). The planner shares one even daily amount between spread leaf subtasks under the same root task (`shares` in `plan.ts`), filled in queue order. Tasks under a heading mapped to no area only get leftover time, where spread doesn't apply.
-- **Checking off a repeating task.** Task ids are `file|heading|title#n` (n counts same-titled tasks in order), so the next occurrence must not be inserted above the checked line or it would take over its id. `patchTask` (`vault/edits.ts`) inserts it below the task's subtree; unchecking right after removes that copy again, only if it is still byte-identical to what check-off wrote. The new copy is marked seen (`onOwnTaskIds`) so it isn't "new in your todo list".
-- **Skipping one occurrence.** In Today the trash on a repeating task calls `Controller.skipOccurrence` (moves `due:` to `nextOccurrence`, clears `postpone:`, never writes `[x]` or a log entry); the Tasks view still deletes the series. `nextOccurrence` is a *catch-up* repeater (org-mode `++`); counting from the completion date is a ROADMAP idea.
-- **Single-day sync.** `buildSyncDiff(..., day?)` narrows the window to one local day, `syncPreview(day?)` passes it, `syncApply` is unchanged. A day diff only touches planner events inside that day. Build the window with `parseDate(day)`; a test fails if someone reintroduces `new Date(day)`.
-- **macOS Calendar pulls web edits.** EventKit reads the local Calendar database, which may not fetch from Google until Calendar.app runs. The helper command `refresh [seconds]` calls `refreshSourcesIfNecessary()` and waits for `EKEventStoreChanged`; `Controller.pullRemote` runs it after each refresh (focus, 10-minute timer, at most every 30 s) and `syncPreview` awaits it. The dev helper has no Calendar access, so this is only typechecked there.
-- **Drag to reorder** in Tasks: `reorderTask` (`vault/edits.ts`) moves only the dragged task's subtree before/after the target, refusing moves across a different parent or section. `TaskRow` takes `onReorder` (only Tasks passes it) and `skipRepeats` (only Today passes it).
-- **Small windows:** min window 640×480; container queries on `<main>`; icon sidebar under 900 px (84 px wide; the macOS window buttons are pinned at x 12 via `trafficLightPosition`, so change both together); Today's list is a drawer and BlockPanel an overlay when narrow; popovers render in a portal and flip.
-- **Data safety:** Update context undo reverts only the AI's lines; an offline calendar doesn't dismiss synced blocks; IPC only accepts `API_METHODS`; git commits are serialized with retry and a visible error.
-- **Priorities:** `!urgent` > `!high` > medium > low; the flag chip cycles them and updates at once in the UI. Block panel checkboxes save immediately (task done and, once the block has started, the block log).
-- **Packaging and signing:** the bundle is signed by `scripts/sign-app.sh` (nested code bottom-up, then the bundle) with a self-signed Code Signing certificate in the login keychain (default name "AI Center Dev", override with `AI_CENTER_SIGN_IDENTITY`). Without a stable identity the code hash changes on every build and macOS asks for Calendar access again. It signs with the certificate's SHA-1 hash, not its name (a self-signed root is hidden from `security find-identity -v`). A missing certificate warns and exits 0; an expired one fails the build. Changing the identity resets the macOS permission once. Not an Apple Developer ID, so first launch may need right-click → Open.
-- **Codex for one-shot questions** (`Settings.askEngine`): runs read-only from an empty temp dir and reads `-o last.txt`; UI texts name the chosen engine via `askerName` (`src/lib/util.ts`).
+Read `docs/gotchas.md` before changing subtasks, repeating tasks, sync, the macOS calendar pull, drag to reorder, narrow layouts, priorities, data safety (undo, IPC, commits), packaging/signing or the Codex one-shot path.
