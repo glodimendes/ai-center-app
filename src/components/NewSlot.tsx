@@ -153,7 +153,7 @@ export function NewSlot({ draft, onClose }: { draft: SlotDraft; onClose: () => v
   }
 
   return (
-    <Modal onClose={onClose} width="max-w-md">
+    <Modal title={timer ? 'Stop the timer' : 'New calendar entry'} onClose={onClose} width="max-w-md">
       <form
         className="p-5 flex flex-col gap-3 text-[12.5px]"
         onSubmit={(e) => {
@@ -319,7 +319,7 @@ export function NewSlot({ draft, onClose }: { draft: SlotDraft; onClose: () => v
           <Button kind="ghost" onClick={onClose}>
             {timer ? 'Keep running' : 'Cancel'}
           </Button>
-          <button type="submit" disabled={!valid} className="inline-flex items-center gap-1.5 px-3 h-7 rounded-md text-[12.5px] font-medium bg-accent text-white hover:opacity-90 disabled:opacity-40">
+          <button type="submit" disabled={!valid} className="inline-flex items-center gap-1.5 px-3 h-7 rounded-md text-[12.5px] font-medium bg-accent-btn text-white hover:opacity-90 disabled:opacity-40">
             {kind === 'log' ? 'Log' : 'Save'}
           </button>
         </div>

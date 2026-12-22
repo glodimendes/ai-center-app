@@ -14,6 +14,7 @@ export function ConnectSettings() {
   if (!info) return null
   return (
     <>
+      <p className="px-3 -mb-6 text-[12px] font-semibold">Nothing to save here: copy what your tool needs.</p>
       <Block title="Claude Code" desc="Run once per profile in a terminal. The skill tells sessions started in any folder to use these tools.">
         {info.claude.map((p) => (
           <div key={p.dir} className="mb-3 last:mb-0">

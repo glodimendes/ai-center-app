@@ -20,7 +20,7 @@ All values are assumptions until the user uses the design; contrast ratios below
 | `--color-sunken` | wells, segmented track, search | `#e9e9ed` | `#1a1a1c` |
 | `--color-seg` | selected segment | `#ffffff` | `#4a4a4f` |
 | `--color-line` / `-strong` | hairlines / checkbox borders | `#e0e0e4` / `#c9c9cf` | `#38383c` / `#4a4a4f` |
-| `--color-ink` / `muted` / `faint` | text; faint is never for sentences | `#1d1d1f` / `#5d5d63` / `#85858c` | `#f2f2f4` / `#a9a9b0` / `#808087` |
+| `--color-ink` / `muted` / `faint` | text; faint is never for sentences | `#1d1d1f` / `#5d5d63` / `#67676e` | `#f2f2f4` / `#a9a9b0` / `#98989f` |
 | `--color-accent` | accent as text and icon | `#24633d` | `#6fcb92` |
 | `--color-accent-btn` | primary fill, selected sidebar row (white text) | `#265537` | `#367f53` |
 | `--color-accent-soft` | wash of a selected list row | `#e1efe6` | `#1b3324` |
@@ -106,7 +106,7 @@ System font only (SF Pro through `-apple-system`), macOS sizes. Base 13px, line 
 
 - Focus: `:focus-visible` outline 2px `accent`, offset 2px; inputs show a 3px `focus` halo with `accent` border. Never remove focus without a replacement.
 - Motion: 120ms ease-out for hover and press, 180ms for popovers/modals (fade + 4px rise), 240ms for panels sliding in. Respect `prefers-reduced-motion` (no movement, fade only). The Now line moves without animation.
-- Contrast: body and muted text ≥4.5:1 on `bg`, `panel` and `raised`, both themes; `faint` is ≥3:1 and only for labels a sighted user can also infer (hours, timestamps). White on `accent-btn` ≥4.5:1. Area ink on area soft ≥4.5:1.
+- Contrast: body and muted text ≥4.5:1 on `bg`, `panel` and `raised`, both themes; `faint` also meets 4.5:1 and is for labels a sighted user can also infer (hours, timestamps). White on `accent-btn` ≥4.5:1. Area ink on area soft ≥4.5:1.
 - Targets: controls 28px high in the dense app, 22px only inside segmented controls; hit areas of icon buttons 28×28.
 - Colour is never the only carrier: area chips have a name, status chips a word, recorded time a check icon and stripes.
 

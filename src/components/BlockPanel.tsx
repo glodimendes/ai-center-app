@@ -245,7 +245,7 @@ function BlockDetail({ block, onClose }: { block: Block; onClose: () => void }) 
                 <div key={task.id} className="flex items-start gap-2">
                   <button
                     onClick={() => void toggleTask(task)}
-                    className={cx('mt-0.5 w-4 h-4 rounded border grid place-items-center shrink-0', st.done ? 'bg-accent border-accent text-white' : 'border-faint')}
+                    className={cx('mt-0.5 w-4 h-4 rounded border grid place-items-center shrink-0', st.done ? 'bg-accent-btn border-accent-btn text-white' : 'border-faint')}
                   >
                     {st.done && <Check size={11} strokeWidth={3} />}
                   </button>
@@ -265,7 +265,7 @@ function BlockDetail({ block, onClose }: { block: Block; onClose: () => void }) 
                     )}
                   </div>
                   {ACCEPTS_TASKS.has(block.kind) && !existing && (
-                    <button onClick={() => removeTask(task.id)} title="Take out of this block (planned elsewhere)" className="mt-0.5 text-faint hover:text-danger shrink-0">
+                    <button onClick={() => removeTask(task.id)} title="Take out of this block (planned elsewhere)" className="hit mt-0.5 text-faint hover:text-danger shrink-0">
                       <X size={13} />
                     </button>
                   )}
@@ -301,7 +301,7 @@ function BlockDetail({ block, onClose }: { block: Block; onClose: () => void }) 
             <button
               key={s}
               onClick={() => setStatus(s)}
-              className={cx('flex-1 h-7 rounded-md border text-[12px] capitalize', status === s ? 'bg-accent text-white border-accent' : 'border-line hover:bg-hover')}
+              className={cx('flex-1 h-7 rounded-md border text-[12px] capitalize', status === s ? 'bg-accent-btn text-white border-accent' : 'border-line hover:bg-hover')}
             >
               {s}
             </button>

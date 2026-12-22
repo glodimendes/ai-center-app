@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { createPortal } from 'react-dom'
 import { MoreHorizontal } from 'lucide-react'
 import { cx } from '@/lib/util'
+import { returnTarget, trapIndex } from '@/lib/focusTrap'
 
 export function Button({
   children,
@@ -112,11 +113,59 @@ export function useEscape(onEscape: () => void, active = true) {
   }, [active])
 }
 
-export function Modal({ children, onClose, width = 'max-w-[560px]' }: { children: ReactNode; onClose: () => void; width?: string }) {
+const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), summary, a[href], [contenteditable="true"], [tabindex]:not([tabindex="-1"])'
+const modalStack: HTMLElement[] = []
+// The last thing focused outside any popover: where focus returns when a dialog was opened from a menu that is gone by then.
+let lastOutside: HTMLElement | null = null
+let focusListening = false
+
+function listenForFocus() {
+  if (focusListening) return
+  focusListening = true
+  window.addEventListener('focusin', (e) => {
+    const t = e.target as HTMLElement
+    if (!t.closest('[data-popover], [data-modal]')) lastOutside = t
+  })
+  window.addEventListener('keydown', (e) => {
+    const dialog = modalStack[modalStack.length - 1]
+    if (e.key !== 'Tab' || !dialog) return
+    const active = document.activeElement as HTMLElement | null
+    // A popover opened from the dialog is portalled outside it and holds its own focus.
+    const scope = active?.closest<HTMLElement>('[data-popover]') ?? dialog
+    const items = Array.from(scope.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.getClientRects().length)
+    const next = trapIndex(items.length, active ? items.indexOf(active) : -1, e.shiftKey)
+    if (next === null) return
+    e.preventDefault()
+    ;(items[next] ?? dialog).focus()
+  })
+}
+listenForFocus()
+
+/** A modal dialog: named by `title`, holds focus while open, and gives it back to whatever opened it. */
+export function Modal({ children, onClose, title, width = 'max-w-[560px]' }: { children: ReactNode; onClose: () => void; title: string; width?: string }) {
   useEscape(onClose)
+  const ref = useRef<HTMLDivElement>(null)
+  // Read while rendering: an autoFocus field inside has taken focus before any effect runs.
+  const [opener] = useState(() => document.activeElement as HTMLElement | null)
+  useEffect(() => {
+    const dialog = ref.current!
+    modalStack.push(dialog)
+    // The dialog itself, not its first button, so that a stray Enter approves nothing.
+    if (!dialog.contains(document.activeElement)) dialog.focus()
+    return () => {
+      modalStack.splice(modalStack.lastIndexOf(dialog), 1)
+      const fallback = lastOutside
+      // Later, so that a dialog that is still there (strict mode) or a new one keeps the focus.
+      queueMicrotask(() => {
+        if (dialog.isConnected || (document.activeElement && document.activeElement !== document.body)) return
+        returnTarget([opener, fallback])?.focus()
+      })
+    }
+  }, [opener])
   return (
     <div data-modal className="fixed inset-0 z-40 bg-black/25 dark:bg-black/55 flex items-start justify-center p-4 pt-[min(12vh,6rem)]" onMouseDown={onClose}>
-      <div className={cx('w-full max-h-full overflow-y-auto bg-raised rounded-xl shadow-pop surface-enter', width)} onMouseDown={(e) => e.stopPropagation()}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}
+        className={cx('w-full max-h-full overflow-y-auto bg-raised rounded-xl shadow-pop surface-enter outline-none!', width)} onMouseDown={(e) => e.stopPropagation()}>
         {children}
       </div>
     </div>

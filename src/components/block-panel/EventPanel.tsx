@@ -119,7 +119,7 @@ export function EventAvailability({ ev }: { ev: CalEvent }) {
           <button
             key={o.label}
             onClick={() => act(api.setEventAvailability(key, o.value))}
-            className={cx('flex-1 px-2 h-7 border-r border-line last:border-r-0 transition-colors', selected === o.value ? 'bg-accent text-white' : 'hover:bg-sunken text-muted')}
+            className={cx('flex-1 px-2 h-7 border-r border-line last:border-r-0 transition-colors', selected === o.value ? 'bg-accent-btn text-white' : 'hover:bg-sunken text-muted')}
           >
             {o.label}
           </button>

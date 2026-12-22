@@ -142,7 +142,7 @@ function CalendarRow({ name, color, visible, busy, locked, isDefault, onColor, o
           <Lock size={10} />
         </span>
       )}
-      <button onClick={() => setOpen(!open)} className={cx('shrink-0 text-faint hover:text-ink', !open && 'opacity-0 group-hover:opacity-100 focus:opacity-100')} title="Options">
+      <button onClick={() => setOpen(!open)} className={cx('hit shrink-0 text-faint hover:text-ink', !open && 'opacity-0 group-hover:opacity-100 focus:opacity-100')} title="Options">
         <MoreVertical size={13} />
       </button>
       {open && (
@@ -151,8 +151,8 @@ function CalendarRow({ name, color, visible, busy, locked, isDefault, onColor, o
           {!locked && <Item onClick={done(() => void act(api.saveSettings({ defaultCalendar: isDefault ? '' : name })))}>{isDefault ? 'Stop using for new events' : 'Use for new events'}</Item>}
           <Item onClick={done(() => void act(api.setCalendarBusy(name, !busy)))}>{busy ? 'Mark free (may plan over it)' : 'Mark busy (plan around it)'}</Item>
           <div className="grid grid-cols-6 gap-1.5 px-2 py-2 border-t border-line mt-1">
-            {SWATCHES.map((x) => (
-              <button key={x} onClick={done(() => onColor(x))} className={cx('w-5 h-5 rounded-full', x === color && 'ring-2 ring-offset-1 ring-accent')} style={{ background: x }} />
+            {SWATCHES.map((x, i) => (
+              <button key={x} onClick={done(() => onColor(x))} aria-label={`Colour ${i + 1}`} aria-pressed={x === color} className={cx('w-7 h-7 rounded-full', x === color && 'ring-2 ring-offset-1 ring-accent')} style={{ background: x }} />
             ))}
           </div>
           <Item onClick={done(() => onColor(null))}>The calendar's own colour</Item>

@@ -17,10 +17,10 @@ export function MiniMonth({ selected, range, onPick }: { selected: string; range
     <div className="select-none">
       <div className="flex items-center gap-1 pb-1">
         <span className="flex-1 text-[12.5px] font-semibold pl-1">{parseDate(month).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</span>
-        <button onClick={() => setMonth(shiftDate('month', month, -1))} className="p-1 rounded text-muted hover:bg-sunken" title="Previous month">
+        <button onClick={() => setMonth(shiftDate('month', month, -1))} className="hit p-1 rounded text-muted hover:bg-sunken" title="Previous month">
           <ChevronLeft size={13} />
         </button>
-        <button onClick={() => setMonth(shiftDate('month', month, 1))} className="p-1 rounded text-muted hover:bg-sunken" title="Next month">
+        <button onClick={() => setMonth(shiftDate('month', month, 1))} className="hit p-1 rounded text-muted hover:bg-sunken" title="Next month">
           <ChevronRight size={13} />
         </button>
       </div>
@@ -39,7 +39,7 @@ export function MiniMonth({ selected, range, onPick }: { selected: string; range
                 className={cx(
                   'w-6 h-6 rounded-full text-[11px]',
                   date.getMonth() !== current && 'text-faint',
-                  d === today ? 'bg-accent text-white font-semibold' : d === selected ? 'ring-1 ring-accent' : 'hover:bg-sunken'
+                  d === today ? 'bg-accent-btn text-white font-semibold' : d === selected ? 'ring-1 ring-accent' : 'hover:bg-sunken'
                 )}
               >
                 {date.getDate()}

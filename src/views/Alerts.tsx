@@ -182,7 +182,7 @@ function TaskAlert({ item, task, tone, steps, onOpen }: {
 
 function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button onClick={onClick} className={cx('flex items-center gap-1.5 px-2 h-6 rounded-full border text-[11.5px]', active ? 'bg-accent text-white border-accent' : 'border-line text-muted hover:bg-hover')}>
+    <button onClick={onClick} className={cx('flex items-center gap-1.5 px-2 h-7 rounded-full border text-[11.5px]', active ? 'bg-accent-btn text-white border-accent' : 'border-line text-muted hover:bg-hover')}>
       {children}
     </button>
   )

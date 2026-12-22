@@ -282,7 +282,7 @@ export function PlanPanel({ scope, day, setScope, onPreview, onClose }: Props) {
               }}
             >
               <input value={text} onChange={(e) => setText(e.target.value)} aria-label="How to change this preview" placeholder="Keep Friday afternoon light…" className="flex-1 min-w-0 h-8 px-2.5 rounded-md border border-line bg-bg text-[12.5px] outline-none focus:border-accent" />
-              <button type="submit" disabled={!text.trim() || Boolean(busy)} className="w-8 h-8 shrink-0 grid place-items-center rounded-md bg-accent text-white disabled:opacity-40" title="Send">
+              <button type="submit" disabled={!text.trim() || Boolean(busy)} className="w-8 h-8 shrink-0 grid place-items-center rounded-md bg-accent-btn text-white disabled:opacity-40" title="Send">
                 <ArrowUp size={14} />
               </button>
             </form>
@@ -369,7 +369,7 @@ function ActiveWishes() {
           <span className="flex-1 min-w-0 truncate" title={a.label}>
             {a.label}
           </span>
-          <button onClick={() => void act(a.remove(), 'Wish removed')} className="text-faint hover:text-danger" title="Remove">
+          <button onClick={() => void act(a.remove(), 'Wish removed')} className="hit text-faint hover:text-danger" title="Remove">
             <X size={12} />
           </button>
         </div>

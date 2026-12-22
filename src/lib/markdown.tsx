@@ -72,7 +72,7 @@ function Items({ items, ordered, k, opts }: { items: Item[]; ordered: boolean; k
     <L {...(ordered ? { start: items[0].num ?? 1 } : {})} className={ordered ? 'list-decimal pl-6 space-y-1' : 'pl-1 space-y-1'}>
       {items.map((it, j) => (
         <li key={j} className={it.check !== undefined || !ordered ? 'flex gap-2.5 list-none' : undefined}>
-          {it.check !== undefined && <span className={`shrink-0 mt-[5px] w-4 h-4 rounded border grid place-items-center text-[10px] ${it.check ? 'bg-accent border-accent text-white' : 'border-faint'}`}>{it.check ? '✓' : ''}</span>}
+          {it.check !== undefined && <span className={`shrink-0 mt-[5px] w-4 h-4 rounded border grid place-items-center text-[10px] ${it.check ? 'bg-accent-btn border-accent-btn text-white' : 'border-faint'}`}>{it.check ? '✓' : ''}</span>}
           {it.check === undefined && !ordered && <span className="shrink-0 mt-[calc(0.5lh-2px)] w-1 h-1 rounded-full bg-faint" />}
           <div className="min-w-0 flex-1">
             <span className={it.check ? 'text-muted line-through' : undefined}>{inline(it.text, `${k}${j}`, opts)}</span>

@@ -105,12 +105,12 @@ export function TaskRow({
   // In the detail pane every control shows, with its value in words; in a row the unset ones wait for hover.
   const full = variant === 'detail'
   const unset = full ? 'text-ink' : 'text-faint hidden group-hover:flex'
-  const action = full ? 'flex items-center gap-1.5 h-7 px-2 rounded-md text-[12px] hover:bg-hover' : 'h-5 px-1 rounded hidden group-hover:block'
+  const action = full ? 'flex items-center gap-1.5 h-7 px-2 rounded-md text-[12px] hover:bg-hover' : 'hit h-5 px-1 rounded hidden group-hover:block'
 
   const check = (
     <button
       onClick={() => (task.done ? patch({ done: false }) : act(api.completeTask(task.id), task.perWeek ? `Session logged (${habitDone + 1}/${task.perWeek} this week)` : undefined))}
-      className={cx('w-4 h-4 rounded-full border grid place-items-center shrink-0 transition-colors', task.done ? 'bg-accent border-accent text-white' : 'hover:border-accent')}
+      className={cx('hit w-4 h-4 rounded-full border grid place-items-center shrink-0 transition-colors', task.done ? 'bg-accent-btn border-accent-btn text-white' : 'hover:border-accent')}
       style={{ borderColor: task.done ? undefined : areaColor(state, task.category) }}
       title={task.done ? 'Reopen' : task.perWeek ? 'Log a session (the habit stays open)' : 'Complete'}
     >
@@ -218,7 +218,7 @@ export function TaskRow({
           <div className="text-[11px] text-muted mb-1.5">Estimate (remaining)</div>
           <div className="grid grid-cols-4 gap-1 mb-2">
             {[15, 30, 45, 60, 90, 120, 180, 240].map((m) => (
-              <button key={m} onClick={() => (patch({ estimateMin: m }), setPop(null))} className={cx('h-6 rounded text-[11px] border border-line hover:bg-sunken', task.estimateMin === m && 'bg-accent-soft border-accent')}>
+              <button key={m} onClick={() => (patch({ estimateMin: m }), setPop(null))} className={cx('h-7 rounded text-[11px] border border-line hover:bg-sunken', task.estimateMin === m && 'bg-accent-soft border-accent')}>
                 {fmtDuration(m)}
               </button>
             ))}
@@ -294,14 +294,14 @@ export function TaskRow({
               date.setDate(date.getDate() + d)
               const iso = isoDate(date)
               return (
-                <button key={d} onClick={() => (pickDue(iso), setPop(null))} className="flex-1 h-6 rounded border border-line text-[11px] hover:bg-sunken">
+                <button key={d} onClick={() => (pickDue(iso), setPop(null))} className="flex-1 h-7 rounded border border-line text-[11px] hover:bg-sunken">
                   {d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : '+1 week'}
                 </button>
               )
             })}
           </div>
           {task.due && !task.dueFromParent && (
-            <button onClick={() => (patch({ due: null }), setPop(null))} className="w-full mt-1 h-6 rounded text-[11px] text-danger hover:bg-danger/10">
+            <button onClick={() => (patch({ due: null }), setPop(null))} className="w-full mt-1 h-7 rounded text-[11px] text-danger hover:bg-danger/10">
               Remove deadline
             </button>
           )}
@@ -325,7 +325,7 @@ export function TaskRow({
           <div className="text-[11px] text-muted mb-1.5">Postpone until</div>
           <div className="grid grid-cols-2 gap-1 mb-2">
             {postponeChoices().map(([label, days]) => (
-              <button key={label} onClick={() => (patch({ postponed: inDays(days) }), setPop(null))} className="h-6 rounded border border-line text-[11px] hover:bg-sunken">
+              <button key={label} onClick={() => (patch({ postponed: inDays(days) }), setPop(null))} className="h-7 rounded border border-line text-[11px] hover:bg-sunken">
                 {label}
               </button>
             ))}
@@ -338,7 +338,7 @@ export function TaskRow({
             className="w-full px-2 h-7 rounded border border-line bg-bg text-[12px]"
           />
           {task.postponed && (
-            <button onClick={() => (patch({ postponed: null }), setPop(null))} className="w-full mt-1 h-6 rounded text-[11px] text-danger hover:bg-danger/10">
+            <button onClick={() => (patch({ postponed: null }), setPop(null))} className="w-full mt-1 h-7 rounded text-[11px] text-danger hover:bg-danger/10">
               Stop postponing
             </button>
           )}

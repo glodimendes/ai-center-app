@@ -97,7 +97,7 @@ export function Tasks() {
         <MoreMenu items={[{ label: showDone ? 'Hide done tasks' : 'Show done tasks', icon: <Check size={14} />, onClick: () => setShowDone(!showDone) }]} />
       </Header>
       <div className="px-7 @max-3xl:px-4 py-2.5 border-b border-line/50 flex gap-1.5 flex-wrap">
-        <button onClick={() => setCat(null)} className={cx('px-3 h-7 rounded-full text-[12px]', !cat ? 'bg-accent text-white' : 'bg-sunken text-muted hover:text-ink')}>
+        <button onClick={() => setCat(null)} className={cx('px-3 h-7 rounded-full text-[12px]', !cat ? 'bg-accent-btn text-white' : 'bg-sunken text-muted hover:text-ink')}>
           All
         </button>
         {s.vault.preferences.categories.map((c) => {
@@ -173,7 +173,7 @@ export function Tasks() {
                   <Dot color={areaColor(s, c.key)} className="ml-1" />
                   <span className="text-[11px] text-faint">{roots.filter((t) => !t.done).length || ''}</span>
                   <Eta tasks={s.vault.tasks.filter((t) => t.section.join('>') === key || t.section.join('>').startsWith(key + '>'))} />
-                  <button onClick={() => setAdding(key)} className="ml-1 text-faint hover:text-ink opacity-0 group-hover:opacity-100" title="Add task here">
+                  <button onClick={() => setAdding(key)} className="hit ml-1 text-faint hover:text-ink opacity-0 group-hover:opacity-100 focus-visible:opacity-100" title="Add task here">
                     <Plus size={13} />
                   </button>
                 </div>

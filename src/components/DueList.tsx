@@ -1,3 +1,4 @@
+import { weekdayWords } from '@shared/tokens'
 import { areaColor } from '@/lib/areaColor'
 import { useState } from 'react'
 import { Check, ChevronDown, ChevronRight } from 'lucide-react'
@@ -9,7 +10,7 @@ import { act, useStore } from '@/store/app'
 import { cx, inlineMd } from '@/lib/util'
 import { Dot } from '@/components/ui'
 
-const fmtDay = (iso: string) => parseDate(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
+const fmtDay = (iso: string) => weekdayWords(iso, new Date())
 const daysLate = (iso: string, today: string) => Math.round((parseDate(today).getTime() - parseDate(iso).getTime()) / 86_400_000)
 const lateLabel = (n: number) => (n === 1 ? 'yesterday' : n < 14 ? `${n} days late` : n < 60 ? `${Math.round(n / 7)} weeks late` : `${Math.round(n / 30)} months late`)
 
@@ -71,7 +72,7 @@ function Row({ task, today }: { task: Task; today: string }) {
       <button
         onClick={() => void act(api.completeTask(task.id), 'Marked done')}
         title="Mark done"
-        className="shrink-0 w-[18px] h-[18px] rounded-full border-[1.5px] border-faint grid place-items-center text-transparent hover:border-accent hover:text-accent"
+        className="hit shrink-0 w-[18px] h-[18px] rounded-full border-[1.5px] border-faint grid place-items-center text-transparent hover:border-accent hover:text-accent"
       >
         <Check size={11} strokeWidth={3} />
       </button>

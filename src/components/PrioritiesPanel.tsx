@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { BookOpen, Wand2 } from 'lucide-react'
 import { PRIORITIES_FILE } from '@shared/paths'
+import { dayWords } from '@shared/tokens'
 import { api } from '@/lib/api'
 import { useStore } from '@/store/app'
 import { inlineMd } from '@/lib/util'
@@ -46,7 +47,7 @@ export function PrioritiesPanel() {
     <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4">
       <div className="flex items-center gap-2 mb-3">
         <h2 className="text-[14px] font-semibold flex-1">Priorities</h2>
-        {data && data !== 'missing' && data.updated && <span className="text-[11.5px] text-faint">updated {data.updated}</span>}
+        {data && data !== 'missing' && data.updated && <span className="text-[11.5px] text-faint">updated {/^\d{4}-\d\d-\d\d$/.test(data.updated) ? dayWords(data.updated, new Date()) : data.updated}</span>}
       </div>
       {data === 'missing' && <p className="text-[12.5px] text-muted">No priorities yet. Describe them in “Update context” and they will be written to {PATH}.</p>}
       {data && data !== 'missing' && !data.items.length && <p className="text-[12.5px] text-muted">The priorities doc has no list yet. Ask “Update context” to write one.</p>}

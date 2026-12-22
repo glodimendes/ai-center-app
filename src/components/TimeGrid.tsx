@@ -335,7 +335,7 @@ export function TimeGrid({ days, items, allDay = [], flags, startHour = 0, endHo
                   )}
                   {dropHint?.day === di && (
                     <div className="absolute left-1 right-1 h-0.5 bg-accent z-20" style={{ top: ((dropHint.min - startHour * 60) / 60) * HOUR_PX }}>
-                      <span className="absolute -top-2.5 left-0 text-[10px] bg-accent text-white px-1 rounded">{fmtHM(dropHint.min)}</span>
+                      <span className="absolute -top-2.5 left-0 text-[10px] bg-accent-btn text-white px-1 rounded">{fmtHM(dropHint.min)}</span>
                     </div>
                   )}
                   {placed.map((p) => {

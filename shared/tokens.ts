@@ -241,6 +241,23 @@ export function dayWords(iso: string, today: Date): string {
   return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(y === today.getFullYear() ? {} : { year: 'numeric' }) })
 }
 
+/** A day with its weekday: "Mon, Dec 21", with the year when it isn't this one. */
+export const weekdayWords = (iso: string, today: Date): string => {
+  const [y, m, d] = iso.split('-').map(Number)
+  return new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', ...(y === today.getFullYear() ? {} : { year: 'numeric' }) })
+}
+
+/** A span of days: "Dec 21 – 27", "Nov 30 – Dec 6"; both years when either isn't this one. */
+export function rangeWords(from: string, to: string, today: Date): string {
+  const [a, b] = [from, to].map((iso) => {
+    const [y, m, d] = iso.split('-').map(Number)
+    return new Date(y, m - 1, d)
+  })
+  const year = a.getFullYear() !== today.getFullYear() || b.getFullYear() !== today.getFullYear()
+  // Intl puts thin spaces round the dash.
+  return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', ...(year ? { year: 'numeric' } : {}) }).formatRange(a, b).replace(/\s+/g, ' ')
+}
+
 /** The short day of lists: "Today", "Tomorrow", "Fri" within the week, else "Dec 21". */
 export function shortDay(iso: string, today: Date): string {
   const [y, m, d] = iso.split('-').map(Number)

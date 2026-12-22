@@ -183,13 +183,13 @@ export function App() {
         <div className="drag-region h-12 shrink-0" />
         <div className={cx('pb-3 flex items-center gap-2 text-[13px] font-semibold', rail ? 'justify-center' : 'px-4')}>
           {rail ? (
-            <button onClick={toggleRail} className="p-1 rounded-md text-muted hover:text-ink hover:bg-hover" title="Expand the sidebar">
+            <button onClick={toggleRail} className="hit p-1 rounded-md text-muted hover:text-ink hover:bg-hover" title="Expand the sidebar">
               <PanelLeftOpen size={15} />
             </button>
           ) : (
             <>
               <RootLogo /> <span className="flex-1 truncate">AI Center</span>
-              <button onClick={toggleRail} className="text-faint hover:text-ink" title="Collapse the sidebar">
+              <button onClick={toggleRail} className="hit text-faint hover:text-ink" title="Collapse the sidebar">
                 <PanelLeftClose size={14} />
               </button>
             </>

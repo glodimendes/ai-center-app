@@ -46,7 +46,7 @@ export function CommandPalette({ onClose, onUpdateContext }: { onClose: () => vo
   const shown = cmds.filter((c) => c.id === 'capture' || !q || c.label.toLowerCase().includes(q.toLowerCase()) || c.hint?.toLowerCase().includes(q.toLowerCase())).slice(0, 12)
 
   return (
-    <Modal onClose={onClose}>
+    <Modal onClose={onClose} title="Search and commands">
       <input
         autoFocus
         value={q}
@@ -59,6 +59,7 @@ export function CommandPalette({ onClose, onUpdateContext }: { onClose: () => vo
             onClose()
           }
         }}
+        aria-label="Search views, docs and tasks"
         placeholder="Search views, docs, tasks, or type to capture…"
         className="w-full h-12 px-4 bg-transparent outline-none text-[14px] border-b border-line"
       />

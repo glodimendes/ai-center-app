@@ -68,7 +68,7 @@ export function ContextUpdate({ onClose, initialText = '' }: { onClose: () => vo
   }
 
   return (
-    <Modal onClose={close} width="max-w-2xl">
+    <Modal title="Update context" onClose={close} width="max-w-2xl">
       <div className="p-6 border-b border-line flex items-start gap-3">
         <Wand2 size={18} className="text-accent mt-0.5" />
         <div>

@@ -28,7 +28,7 @@ export function Shutdown({ onClose }: { onClose: () => void }) {
   const title = (id: string) => s.vault.tasks.find((t) => t.id === id)?.title ?? ''
 
   return (
-    <Modal onClose={onClose} width="max-w-2xl">
+    <Modal title="Wrap up the day" onClose={onClose} width="max-w-2xl">
       <div className="p-5 flex flex-col gap-5 text-[12.5px]">
         <div className="flex items-center gap-2">
           <Moon size={16} className="text-accent" />

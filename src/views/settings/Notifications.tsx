@@ -17,6 +17,7 @@ export function NotificationSettings({ saved }: { saved?: NotificationRules }) {
           {saved.paused ? 'Resume all notifications' : 'Pause all notifications'}
         </Button>
       ) : <p>Notifications are off until you enable them.</p>}
+      {saved && <p className="text-[12px] text-muted">Pause and resume apply at once. The rules below apply after “Save notification rules”.</p>}
       <label className="flex items-center gap-2">
         Daily limit
         <input className={input} type="number" min="1" step="1" value={cap} onChange={(e) => setCap(e.target.value)} />

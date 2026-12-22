@@ -9,13 +9,13 @@
   --color-line: #e0e0e4;
   --color-ink: #1d1d1f;
   --color-muted: #5d5d63;
-  --color-faint: #85858c;
+  --color-faint: #67676e;
   --color-accent: #24633d;
   --color-accent-soft: #e1efe6;
-  --color-danger: #c9322f;
+  --color-danger: #bf2d2a;
   --color-warn: #a8500a;
   --color-warn-soft: #fff4e5;
-  --color-ok: #1f7a41;
+  --color-ok: #1c723c;
   --color-raised: #ffffff;
   /* the toolbar and the views that are one white sheet (calendar, docs) */
   --color-window: #ffffff;
@@ -83,7 +83,7 @@
   --color-line: #38383c;
   --color-ink: #f2f2f4;
   --color-muted: #a9a9b0;
-  --color-faint: #808087;
+  --color-faint: #98989f;
   --color-accent: #6fcb92;
   --color-accent-soft: #1b3324;
   --color-danger: #ff7b72;
@@ -161,7 +161,7 @@ button { cursor: default; }
 
 /* Milkdown editor surface */
 .doc-editor .milkdown { background: transparent; }
-.doc-editor .milkdown .ProseMirror { padding: 8px 0 120px; max-width: 760px; margin: 0 auto; }
+.doc-editor .milkdown .ProseMirror { padding: 8px 0 120px; max-width: 960px; margin: 0 auto; }
 .doc-editor .milkdown {
   --crepe-color-background: var(--color-panel);
   --crepe-color-on-background: var(--color-ink);
@@ -189,6 +189,10 @@ button { cursor: default; }
 .doc-editor .milkdown .ProseMirror h2 { font-size: 20px; font-weight: 600; margin-top: 22px; }
 .doc-editor .milkdown .ProseMirror h3 { font-size: 16px; font-weight: 600; margin-top: 18px; }
 .doc-editor .milkdown .ProseMirror p, .doc-editor .milkdown .ProseMirror li { line-height: 1.6; }
+
+/* Small icon controls keep their look and take a 28px hit area. */
+@layer base { :where(.hit) { position: relative; } }
+.hit::after { content: ''; position: absolute; top: 50%; left: 50%; width: 100%; height: 100%; min-width: 28px; min-height: 28px; translate: -50% -50%; }
 
 /* Lighter, rounder line icons to match the softer surfaces */
 svg.lucide { stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }

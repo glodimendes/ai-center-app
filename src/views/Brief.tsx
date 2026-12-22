@@ -293,7 +293,7 @@ function Md({ text, labels, limit, rank }: { text: string; labels?: Map<string, 
           return (
             <div key={k} className="flex items-start gap-2" style={{ paddingLeft: depth * 16 }}>
               {b[2] ? (
-                <span className={cx('shrink-0 mt-[3px] w-3.5 h-3.5 rounded border grid place-items-center text-[9px]', done ? 'bg-accent border-accent text-white' : 'border-faint')}>{done ? '✓' : ''}</span>
+                <span className={cx('shrink-0 mt-[3px] w-3.5 h-3.5 rounded border grid place-items-center text-[9px]', done ? 'bg-accent-btn border-accent-btn text-white' : 'border-faint')}>{done ? '✓' : ''}</span>
               ) : (
                 <span className="shrink-0 mt-[7px] w-1 h-1 rounded-full bg-faint" />
               )}

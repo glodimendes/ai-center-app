@@ -29,7 +29,7 @@ export function EstimateSuggestions({ onClose }: { onClose: () => void }) {
   const set = (id: string, patch: Partial<EstimateSuggestion & { on: boolean }>) => setRows((rs) => rs!.map((r) => (r.taskId === id ? { ...r, ...patch } : r)))
 
   return (
-    <Modal onClose={onClose} width="max-w-2xl">
+    <Modal title="Suggested estimates" onClose={onClose} width="max-w-2xl">
       <div className="p-6 flex flex-col gap-3 text-[12.5px]">
         <div className="flex items-center gap-2">
           <Sparkles size={16} className="text-accent" />

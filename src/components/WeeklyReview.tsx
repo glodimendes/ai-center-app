@@ -4,6 +4,7 @@ import { Archive, CloudUpload, Sparkles } from 'lucide-react'
 import type { Weekday } from '@shared/types'
 import { addDays, fmtDuration, isoDate, isoWeek, weekStart } from '@shared/time'
 import { ARCHIVE_DIR } from '@shared/paths'
+import { dayWords, rangeWords } from '@shared/tokens'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
 import { categoryOf, cx, inlineMd } from '@/lib/util'
@@ -30,6 +31,7 @@ export function WeeklyReview({ onClose }: { onClose: () => void }) {
   const week = isoWeek(start)
   const prevStart = addDays(start, -7)
   const prev = isoWeek(prevStart)
+  const words = (monday: Date) => rangeWords(isoDate(monday), isoDate(addDays(monday, 6)), new Date())
   const data = s.vault.weeks[week]
   const [notes, setNotes] = useState(data?.notes ?? '')
   const [grid, setGrid] = useState<Grid>(() => data?.overrides?.grid ?? s.vault.preferences.allocation.hours)
@@ -68,7 +70,7 @@ export function WeeklyReview({ onClose }: { onClose: () => void }) {
   const weekDays = DAYS.map((_, i) => isoDate(addDays(start, i)))
 
   return (
-    <Modal onClose={onClose} width="max-w-3xl">
+    <Modal title="Weekly review" onClose={onClose} width="max-w-3xl">
       <div className="p-5 flex flex-col gap-6 text-[12.5px]">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <div className="text-[15px] font-semibold">Weekly review</div>
@@ -79,7 +81,7 @@ export function WeeklyReview({ onClose }: { onClose: () => void }) {
                 const d = addDays(weekStart(new Date()), off)
                 return (
                   <option key={off} value={isoDate(d)}>
-                    {isoWeek(d)} ({d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}){off === 0 ? ' · this week' : off === 7 ? ' · next week' : ''}
+                    {words(d)}{off === 0 ? ' · this week' : off === 7 ? ' · next week' : ''}
                   </option>
                 )
               })}
@@ -87,7 +89,7 @@ export function WeeklyReview({ onClose }: { onClose: () => void }) {
           </div>
         </div>
 
-        <Step n={1} title={`How ${prev} went`}>
+        <Step n={1} title={`How ${words(prevStart)} went`}>
           {!log.length ? (
             <p className="text-faint">Nothing was logged that week.</p>
           ) : (
@@ -107,13 +109,13 @@ export function WeeklyReview({ onClose }: { onClose: () => void }) {
             </div>
           )}
           <p className="text-muted mt-2">
-            {log.length} block{log.length === 1 ? '' : 's'} logged{skipped ? `, ${skipped} skipped` : ''}. {slipped.length ? `${slipped.length} task${slipped.length === 1 ? '' : 's'} due by ${prevEnd} still open:` : 'Nothing due that week is still open.'}
+            {log.length} block{log.length === 1 ? '' : 's'} logged{skipped ? `, ${skipped} skipped` : ''}. {slipped.length ? `${slipped.length} task${slipped.length === 1 ? '' : 's'} due by ${dayWords(prevEnd, new Date())} still open:` : 'Nothing due that week is still open.'}
           </p>
           {slipped.length > 0 && (
             <ul className="mt-1 max-h-32 overflow-y-auto">
               {slipped.map((t) => (
                 <li key={t.id} className="flex gap-2 min-w-0">
-                  <span className="text-danger shrink-0">{t.due}</span>
+                  <span className="text-danger shrink-0">{dayWords(t.due!, new Date())}</span>
                   <span className="min-w-0 truncate" dangerouslySetInnerHTML={{ __html: inlineMd(t.title) }} />
                 </li>
               ))}
@@ -131,7 +133,7 @@ export function WeeklyReview({ onClose }: { onClose: () => void }) {
           </div>
         </Step>
 
-        <Step n={3} title={`Focus for ${week}`}>
+        <Step n={3} title={`Focus for ${words(start)}`}>
           <textarea
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
@@ -142,9 +144,9 @@ export function WeeklyReview({ onClose }: { onClose: () => void }) {
           />
         </Step>
 
-        <Step n={4} title={`Hours for ${week}`}>
+        <Step n={4} title={`Hours for ${words(start)}`}>
           <p className="text-muted mb-2">
-            {custom ? 'This week has its own hours.' : 'Starts from your usual hours (Settings → Weekly hours grid).'} Changing them here applies to {week} only.
+            {custom ? 'This week has its own hours.' : 'Starts from your usual hours (Settings → Weekly hours grid).'} Changing them here applies to {words(start)} only.
           </p>
           <div className="overflow-x-auto pb-1">
             <div className="grid grid-cols-[110px_repeat(7,minmax(44px,1fr))_44px] gap-1 items-center min-w-[520px]">
@@ -177,11 +179,11 @@ export function WeeklyReview({ onClose }: { onClose: () => void }) {
             </div>
           </div>
           <div className="flex flex-wrap gap-2 mt-2">
-            <Button kind="primary" onClick={() => act(api.setWeekGrid(week, grid), `Hours set for ${week}`)}>
-              Use these hours for {week}
+            <Button kind="primary" onClick={() => act(api.setWeekGrid(week, grid), `Hours set for ${words(start)}`)}>
+              Use these hours for {words(start)}
             </Button>
             {custom && (
-              <Button onClick={() => act(api.setWeekGrid(week, null), `${week} uses your usual hours`).then(() => setGrid(prefs.allocation.hours))}>
+              <Button onClick={() => act(api.setWeekGrid(week, null), `${words(start)} uses your usual hours`).then(() => setGrid(prefs.allocation.hours))}>
                 Back to usual hours
               </Button>
             )}

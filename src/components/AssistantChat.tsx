@@ -98,7 +98,7 @@ export function AssistantChat({ open, close, view, onBundles }: { open: boolean;
       <header className="flex items-center gap-2 border-b border-line p-3">
         <h2 className="flex-1 font-semibold">Ask your vault</h2>
         <Button kind="ghost" disabled={busy} onClick={() => { setTurns([]); setDecisions([]); setQuestion(''); composer.current?.focus() }}>New</Button>
-        <button aria-label="Close chat" onClick={close}>×</button>
+        <button aria-label="Close chat" className="hit px-1" onClick={close}>×</button>
       </header>
       <div ref={log} aria-live="polite" className="flex-1 overflow-y-auto space-y-4 p-4">
         {turns.length === 0 && questions.map((text) => <div key={text}>
