@@ -4,8 +4,9 @@ import { app, session, webContents, type WebContents } from 'electron'
 import { DASHBOARD_PARTITION, PAGE_BOOT } from '@shared/dashboard-view'
 
 /**
- * Before the app is ready. A sandboxed child frame in a process of its own would miss PAGE_BOOT and get WebRTC
- * back, so such frames stay in the page's process. Check again after an Electron upgrade (docs/dashboard.md).
+ * Before the app is ready. A sandboxed child frame in a process of its own would miss PAGE_BOOT: its script runs,
+ * with WebRTC, without waiting for the app, which can only end the page afterwards. So such frames stay in the
+ * page's process. Check again after an Electron upgrade (docs/dashboard.md).
  */
 export const dashboardSwitches = () => app.commandLine.appendSwitch('disable-features', 'IsolateSandboxedIframes')
 
@@ -32,10 +33,8 @@ export function hostDashboards(host: WebContents) {
   host.on('did-attach-webview', (_e, guest) => {
     guest.setWindowOpenHandler(() => ({ action: 'deny' }))
     guest.setWebRTCIPHandlingPolicy('disable_non_proxied_udp')
-    // The page stays where it was put (CSP doesn't cover navigation).
-    guest.on('will-frame-navigate', (e) => {
-      if (e.isMainFrame || e.url !== 'about:srcdoc') e.preventDefault()
-    })
+    // The page stays where it was put (CSP doesn't cover navigation), and no child frame goes anywhere.
+    guest.on('will-frame-navigate', (e) => e.preventDefault())
   })
 }
 

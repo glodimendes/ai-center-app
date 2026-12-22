@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ProjectDashboard } from '@shared/dashboard'
 import { DASHBOARD_PARTITION } from '@shared/dashboard-view'
 import { useStore } from '@/store/app'
-import { dashboardMessage, pageDocument, pageRequest, type PageRequest } from '@/lib/dashboardPage'
+import { dashboardMessage, loadLimit, pageDocument, pageRequest, type PageRequest } from '@/lib/dashboardPage'
 import { Button } from './ui'
 
 declare global {
@@ -12,8 +12,6 @@ declare global {
 }
 
 type PageView = HTMLElement & { getWebContentsId: () => number; executeJavaScript: (code: string) => Promise<unknown> }
-
-const LOAD_LIMIT_MS = 5000
 
 /** Shows one version of a page: give it a new key when `html` changes. `onFail`: it didn't load, or stopped. */
 export function DashboardFrame({ project, html, readAt, onFail }: { project: ProjectDashboard; html: string; readAt: string; onFail: () => void }) {
@@ -28,13 +26,13 @@ export function DashboardFrame({ project, html, readAt, onFail }: { project: Pro
 
   useEffect(() => {
     const page = view.current!
-    const timer = setTimeout(onFail, LOAD_LIMIT_MS)
+    const loadedInTime = loadLimit(onFail)
     let started = false
     const ready = () => {
       if (started) return
       started = true
       window.dashboardView.load(page.getWebContentsId(), pageDocument(html)).then(() => {
-        clearTimeout(timer)
+        loadedInTime()
         setLoaded(true)
       }, onFail)
     }
@@ -46,7 +44,7 @@ export function DashboardFrame({ project, html, readAt, onFail }: { project: Pro
     page.addEventListener('console-message', said)
     page.addEventListener('render-process-gone', onFail)
     return () => {
-      clearTimeout(timer)
+      loadedInTime()
       page.removeEventListener('dom-ready', ready)
       page.removeEventListener('console-message', said)
       page.removeEventListener('render-process-gone', onFail)

@@ -7,6 +7,25 @@ import { deadlines, progress, projectProposals, weeklyMinutes } from './dashboar
 
 export const PAGE_CSP = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'"
 
+const LOAD_LIMIT_MS = 5000
+
+/** Starts the clock on a page's load: `onFail` unless the returned function is called in time. */
+export function loadLimit(onFail: () => void) {
+  const timer = setTimeout(onFail, LOAD_LIMIT_MS)
+  return () => clearTimeout(timer)
+}
+
+/** What the screen shows for a project's page: the page, or the widgets, with a line when the page `failed`. */
+export function pageShown(file: string, page: string | undefined, show: 'page' | 'widgets', failed: string | undefined) {
+  const broken = page !== undefined && failed === page
+  return {
+    broken,
+    /** The HTML to show, when the page is what shows. */
+    framed: show === 'page' && !broken ? page : undefined,
+    line: broken && show === 'page' ? `${file} didn't load within ${LOAD_LIMIT_MS / 1000} seconds or stopped, so these are the widgets.` : undefined
+  }
+}
+
 /** The user's page with the policy put before anything of its own, so nothing in it runs or loads without it. */
 export const pageDocument = (html: string) =>
   `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${PAGE_CSP}">${html.replace(/^\uFEFF/, '')}`

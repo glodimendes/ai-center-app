@@ -7,11 +7,13 @@ export const PAGE_REQUEST = 'ai-center:open:'
 
 /**
  * Runs in every frame before anything of the page's: no WebRTC (it connects and looks names up past the proxy and
- * the CSP) and no WebTransport. In the top frame it also hands the page's own `open` messages to the console.
+ * the CSP) and no WebTransport. A child frame is then stopped before it parses anything, so none runs a document
+ * of its own: `srcdoc` loads never reach `will-frame-navigate`. In the top frame it also hands the page's own
+ * `open` messages to the console.
  */
 export const PAGE_BOOT = `(() => {
   for (const name of Object.getOwnPropertyNames(window)) if (/^(webkit)?(RTC|WebTransport)/.test(name)) delete window[name]
-  if (window !== window.top) return
+  if (window !== window.top) return window.stop()
   const log = console.log.bind(console)
   const json = JSON.stringify
   addEventListener('message', (e) => {

@@ -1,13 +1,13 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AppState } from '@shared/api'
 import { MAX_PAGE_BYTES } from '@shared/dashboard'
 import { TODOS_FILE, dashboardPageFile } from '@shared/paths'
 import { VaultService } from '../electron/main/vault/service'
 import { PAGE_BOOT, PAGE_REQUEST } from '@shared/dashboard-view'
-import { PAGE_CSP, dashboardMessage, pageDocument, pageRequest } from '../src/lib/dashboardPage'
+import { PAGE_CSP, dashboardMessage, loadLimit, pageDocument, pageRequest, pageShown } from '../src/lib/dashboardPage'
 
 const TODOS = `## Work
 
@@ -65,7 +65,11 @@ describe('project dashboard pages', () => {
     ['an unclosed comment', '<!-- <h1>Lost</h1>', 'no visible element'],
     ['an unterminated tag', '<div class="x', 'no visible element'],
     ['an unclosed style', '<style> body {} <h1>Lost</h1>', 'no visible element'],
-    ['only hidden parts', '<html><head><title>T</title></head><body> <script>1</script><template><p>x</p></template></body></html>', 'no visible element']
+    ['only hidden parts', '<html><head><title>T</title></head><body> <script>1</script><template><p>x</p></template></body></html>', 'no visible element'],
+    ['one hidden element', '<div hidden></div>', 'no visible element'],
+    ['one hidden input', '<input type="hidden">', 'no visible element'],
+    ['one element not displayed', '<div style="display:none"></div>', 'no visible element'],
+    ['a hidden body', '<body hidden><p>x</p></body>', 'no visible element']
   ])('shows the widgets for a page that is %s', (_name, content, reason) => {
     put(join(vault, dashboardPageFile('Sample')), content)
     expect(sample().page).toMatchObject({ status: 'invalid', reason: expect.stringContaining(reason) })
@@ -91,6 +95,34 @@ describe('project dashboard pages', () => {
     expect(lines).toEqual([])
     listener({ source: window, data: { type: 'open', target: 'review' } })
     expect(lines).toEqual([`${PAGE_REQUEST}{"type":"open","target":"review"}`])
+  })
+
+  it('stops a child frame and hands it nothing', () => {
+    let stopped = 0
+    const window: Record<string, unknown> = { RTCPeerConnection: 1, top: {}, stop: () => void stopped++ }
+    window.window = window
+    new Function('window', 'console', 'addEventListener', PAGE_BOOT)(window, console, () => expect.fail('no listener in a child'))
+    expect(stopped).toBe(1)
+    expect(window.RTCPeerConnection).toBeUndefined()
+  })
+
+  it('shows the widgets and says why when a page has not loaded within 5 seconds', () => {
+    vi.useFakeTimers()
+    try {
+      let failed: string | undefined
+      const shown = () => pageShown('dashboard.html', '<p>Hi</p>', 'page', failed)
+      loadLimit(() => (failed = '<p>Hi</p>'))
+      vi.advanceTimersByTime(4999)
+      expect(shown()).toEqual({ broken: false, framed: '<p>Hi</p>', line: undefined })
+      vi.advanceTimersByTime(1)
+      expect(shown()).toEqual({ broken: true, framed: undefined, line: "dashboard.html didn't load within 5 seconds or stopped, so these are the widgets." })
+      const late = vi.fn()
+      loadLimit(late)()
+      vi.advanceTimersByTime(10000)
+      expect(late).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('puts the policy before the page', () => {

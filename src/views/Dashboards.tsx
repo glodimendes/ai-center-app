@@ -9,6 +9,7 @@ import { deadlines, nextActions, progress, projectProposals, projectTasks, weekl
 import { categoryOf, cx } from '@/lib/util'
 import { Button, Header, Segmented } from '@/components/ui'
 import { DashboardFrame } from '@/components/DashboardFrame'
+import { pageShown } from '@/lib/dashboardPage'
 
 const LIMIT = 10
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -48,8 +49,7 @@ function Project({ project, asOf, readAt }: { project: ProjectDashboard; asOf: s
   const page = project.page?.status === 'ok' ? project.page.html : undefined
   // The page that didn't load or stopped; a changed file gets another try, and so does picking Page again.
   const [failed, setFailed] = useState<string>()
-  const broken = page !== undefined && failed === page
-  const framed = page !== undefined && show === 'page' && !broken
+  const { broken, framed, line: failedLine } = pageShown(dashboardPageFile(project.id), page, show, failed)
   const area = project.area ? categoryOf(s, project.area).label : undefined
   const empty = !projectTasks(s.vault.tasks, project).length
   const none = `No open tasks under a heading for “${project.label}”${area ? ` in ${area}` : ''}.`
@@ -141,9 +141,9 @@ function Project({ project, asOf, readAt }: { project: ProjectDashboard; asOf: s
           {dashboardPageFile(project.id)} isn't shown, so these are the widgets. {project.page.reason}
         </p>
       )}
-      {broken && show === 'page' && (
+      {failedLine && (
         <p role="alert" className="rounded-lg bg-warn-soft text-warn px-4 py-3 break-words">
-          {dashboardPageFile(project.id)} didn't load within 5 seconds or stopped, so these are the widgets.
+          {failedLine}
         </p>
       )}
       {project.problem && (
@@ -154,10 +154,10 @@ function Project({ project, asOf, readAt }: { project: ProjectDashboard; asOf: s
       {project.headingProblems?.map((line) => (
         <p key={line} role="alert" className="rounded-lg bg-warn-soft text-warn px-4 py-3 break-words">{line}</p>
       ))}
-      {framed ? (
+      {framed !== undefined ? (
         <>
           <p className="text-xs text-faint">data as of {asOf}</p>
-          <DashboardFrame key={page} project={project} html={page} readAt={readAt} onFail={() => setFailed(page)} />
+          <DashboardFrame key={framed} project={project} html={framed} readAt={readAt} onFail={() => setFailed(framed)} />
         </>
       ) : (
         project.widgets.map(widget)

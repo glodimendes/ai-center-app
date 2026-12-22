@@ -1,7 +1,7 @@
 import { closeSync, constants, fstatSync, openSync, readSync, readdirSync, realpathSync } from 'node:fs'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { load } from 'js-yaml'
-import { parse } from 'parse5'
+import { parse, type DefaultTreeAdapterTypes } from 'parse5'
 import { DEFAULT_WIDGETS, MAX_DASHBOARD_BYTES, MAX_PAGE_BYTES, checkDashboard, headingKey, isProjectId, slugOf, type DashboardPage, type DashboardRead, type ProjectDashboard } from '@shared/dashboard'
 import { resolveCategory } from '@shared/categories'
 import { ARCHIVE_DIR, PREFERENCES_FILE, PROJECTS_DIR, TODOS_FILE, dashboardFile, dashboardPageFile } from '@shared/paths'
@@ -90,11 +90,20 @@ export function readDashboard(vault: string, project: string): DashboardRead {
 
 const UNSEEN = new Set(['base', 'link', 'meta', 'noscript', 'script', 'style', 'template', 'title'])
 
+/** Not an element that never draws, nor one hidden by its own attributes. Style sheets and scripts aren't judged. */
+function drawn(n: DefaultTreeAdapterTypes.ChildNode): boolean {
+  if (!('attrs' in n) || UNSEEN.has(n.nodeName)) return false
+  const attr = (name: string) => n.attrs.find((a) => a.name === name)?.value
+  if (attr('hidden') !== undefined || (n.nodeName === 'input' && attr('type')?.toLowerCase() === 'hidden')) return false
+  return !/(^|;)\s*display\s*:\s*none\s*(!\s*important\s*)?(;|$)/i.test(attr('style') ?? '')
+}
+
 /** Whether the parsed body holds text or an element that draws. Broken markup often leaves it with neither. */
 function showsSomething(html: string): boolean {
   const root = parse(html.replace(/^\uFEFF/, '')).childNodes.find((n) => n.nodeName === 'html')
   const body = root && 'childNodes' in root ? root.childNodes.find((n) => n.nodeName === 'body') : undefined
-  return !!body && 'childNodes' in body && body.childNodes.some((n) => (n.nodeName === '#text' ? 'value' in n && !!n.value.trim() : !n.nodeName.startsWith('#') && !UNSEEN.has(n.nodeName)))
+  if (!root || !body || !drawn(root) || !drawn(body) || !('childNodes' in body)) return false
+  return body.childNodes.some((n) => (n.nodeName === '#text' ? 'value' in n && !!n.value.trim() : drawn(n)))
 }
 
 /** A project's web page, as the user wrote it: read like the spec, never changed. Undefined without one. */
