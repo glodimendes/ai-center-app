@@ -1,9 +1,9 @@
-import type { HarnessSnapshot, RunLink, RunsView } from '../../../shared/harness'
+import { STALE_MS, type HarnessSnapshot, type RunLink, type RunsView } from '../../../shared/harness'
 import { readRuns, TIMEOUT_MS, type HarnessAdapter } from './adapter'
 
 export const POLL_MS = 30_000
 export const MIN_POLL_MS = 5_000
-export const STALE_MS = 90_000
+export { STALE_MS }
 
 export interface SnapshotOptions {
   pollMs?: number

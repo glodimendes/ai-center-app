@@ -107,6 +107,8 @@ export interface AppState {
   /** The last agent runs (status and every tool call, allowed or denied). */
   agents: AgentRun[]
   chatRun?: AgentRun
+  /** Linked runs of an outside harness, read-only. Nothing sets this yet: there is no connector. */
+  runs?: import('./harness').RunsView | null
   /** The agents' own Claude login exists (the app-owned config folder). */
   agentsSignedIn: boolean
   gmail: { configured: boolean; connected: boolean; account?: string; fixturesAvailable?: boolean }

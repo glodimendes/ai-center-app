@@ -2,6 +2,9 @@
 
 export type HarnessState = 'idle' | 'queued' | 'running' | 'waiting_for_you' | 'done' | 'failed' | 'stopped' | 'unknown'
 
+/** A read older than this may no longer be true. */
+export const STALE_MS = 90_000
+
 export interface HarnessRun {
   threadId: string
   projectId: string

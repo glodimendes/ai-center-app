@@ -1,4 +1,4 @@
-import { homeFocus, homeEvents, homeReviewCount, HEADING, STARTS_POINT } from '@/lib/homeReview'
+import { homeFocus, homeEvents, homeReviewCount, homeRuns, HEADING, STARTS_POINT } from '@/lib/homeReview'
 import { isOverdue } from '@shared/deadline'
 import { useEffect, useRef, useState } from 'react'
 import { Bot, LayoutList } from 'lucide-react'
@@ -24,6 +24,7 @@ import { HomeRow, reviewTime } from '@/components/HomeRow'
 import { CalendarBundles } from '@/components/CalendarBundles'
 import { MailDrafts } from '@/components/MailDrafts'
 import { useNow } from '@/components/Timer'
+import { HomeRuns, WaitingRuns } from '@/components/HomeRuns'
 
 const panel = 'rounded-xl border border-line bg-panel px-4 py-3 shadow-sm text-[13px]'
 const groupTitle = 'text-xs font-semibold text-muted uppercase tracking-wide'
@@ -65,6 +66,7 @@ export function Brief({ onReviewCount, onOpenChat }: { onReviewCount: (count: nu
   const related = new Set(s.feed.proposals.flatMap((proposal) => proposal.link && linked.has(proposal.link) ? [proposal.link] : []))
   const followUps = s.feed.results.flatMap((result) => [...new Set(result.tasks)].map((text) => ({ result, text })))
   const count = homeReviewCount(s, suggestions.length, mailCount, bundleCount)
+  const runs = homeRuns(s, now)
   const review = useRef<HTMLElement>(null)
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -208,6 +210,7 @@ export function Brief({ onReviewCount, onOpenChat }: { onReviewCount: (count: nu
               <Button onClick={() => void act(api.saveAssistantWrapUp(run.id))}>Save wrap-up</Button>
               <Button onClick={() => void act(api.dismissAssistantWrapUp(run.id))}>Dismiss wrap-up</Button>
             </HomeRow>)}
+            {runs && <WaitingRuns runs={runs} />}
             {s.feed.proposals.map((proposal) => <ProposedTask key={proposal.id} proposal={proposal} result={linked.get(proposal.link ?? '')} />)}
             {suggestions.map((text) => <HomeRow key={`${today}:${text}`} kind="Inbox" title={inline(text, text)} meta={`Daily brief · ${today}`} action="Review">
               <p className="text-muted">Add to TEMPORARY INBOX</p>
@@ -222,6 +225,7 @@ export function Brief({ onReviewCount, onOpenChat }: { onReviewCount: (count: nu
             <MailDrafts refresh={s.agents} account={s.gmail.account} onCount={setMailCount} />
             <CalendarBundles refresh={s.agents} onCount={setBundleCount} />
           </section>
+          {runs && <HomeRuns runs={runs} className={panel} />}
           {updates.length > 0 && <details className={panel}>
             <summary className="cursor-pointer font-semibold">Updates <span className="font-normal text-muted">· {updates.length}</span></summary>
             <div className="mt-2">{updates}</div>
