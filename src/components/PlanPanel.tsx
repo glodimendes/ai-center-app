@@ -50,9 +50,9 @@ export function PlanPanel({ scope, day, setScope, onPreview, onClose }: Props) {
   const [busy, setBusy] = useState<'plan' | 'chat' | 'accept' | null>(null)
   const end = useRef<HTMLDivElement>(null)
 
-  // A day named in the request narrows the scope.
-  const only = proposal?.wish?.day
-  const blocks = proposal ? newBlocks(proposal.option.plan.blocks, state.plan.blocks, only ? 'day' : scope, only ?? day, new Date()) : []
+  // Days named in the request set the scope.
+  const only = proposal?.wish?.days
+  const blocks = proposal ? newBlocks(proposal.option.plan.blocks, state.plan.blocks, scope, day, new Date(), only) : []
   const shown = blocks.map((b) => `${b.id}${b.start}${b.end}`).join()
   useEffect(() => {
     onPreview(blocks)
@@ -110,10 +110,10 @@ export function PlanPanel({ scope, day, setScope, onPreview, onClose }: Props) {
           value={only ? 'named' : scope}
           onChange={(e) => {
             setScope(e.target.value as PlanScope)
-            // A proposal for a named day holds that day only: widening it means asking again.
+            // A proposal for named days holds those days only: widening it means asking again.
             if (only) setProposal(null)
           }} className="h-7 rounded-md border border-line bg-bg text-[12px]" title="Which days get new blocks">
-          {only && <option value="named">{parseDate(only).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</option>}
+          {only && <option value="named">{only.map((d) => parseDate(d).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })).join(', ')}</option>}
           <option value="day">This day</option>
           <option value="week">This week</option>
           <option value="next">Next 7 days</option>

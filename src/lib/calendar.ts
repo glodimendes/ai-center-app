@@ -66,8 +66,8 @@ export function scopeDays(scope: PlanScope, day: string, now: Date): string[] {
 }
 
 /** What a previewed plan adds in the scope: new blocks still ahead, and tasks put into your own events. */
-export function newBlocks(proposed: Block[], current: Block[], scope: PlanScope, day: string, now: Date): Block[] {
-  const days = new Set(scopeDays(scope, day, now))
+export function newBlocks(proposed: Block[], current: Block[], scope: PlanScope, day: string, now: Date, named?: string[]): Block[] {
+  const days = new Set(named ?? scopeDays(scope, day, now))
   const had = new Map(current.map((b) => [b.id, b]))
   return proposed.flatMap((b) => {
     if (!days.has(b.start.slice(0, 10)) || new Date(b.start).getTime() < now.getTime()) return []

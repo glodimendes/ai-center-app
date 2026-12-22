@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { AppState } from '@shared/api'
 import type { CalEvent, Preferences } from '@shared/types'
 import { clockNow } from '@shared/zones'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Block } from '@shared/types'
@@ -11,7 +11,7 @@ import { GoogleCalendar } from '../electron/main/calendar/google'
 import { planningDay } from '../electron/main/scheduler/cadence'
 import { serve } from '../electron/main/executor/lanes'
 import type { GmailAuth } from '../electron/main/mail/gmail-auth'
-import { keepToDay, namedDay, sanitizeWish } from '../electron/main/scheduler/wish'
+import { keepToDays, namedDays, sanitizeWish } from '../electron/main/scheduler/wish'
 import { VaultService } from '../electron/main/vault/service'
 import { createStarterVault } from '../electron/main/vault/starter'
 import { eventDrag, eventKey, eventLock } from '../src/lib/eventLock'
@@ -232,89 +232,128 @@ describe('event lock', () => {
   })
 })
 
-describe('a day named in a plan request', () => {
+describe('days named in a plan request', () => {
   // A Tuesday.
   const now = new Date('2026-12-22T09:00:00')
 
-  it('narrows to the one day it names', () => {
-    expect(namedDay('plan tomorrow, thesis in the morning', now)).toBe('2026-12-23')
-    expect(namedDay('no calls today', now)).toBe('2026-12-22')
-    expect(namedDay('keep Friday light', now)).toBe('2026-12-25')
-    expect(namedDay('deep work on Tuesday', now)).toBe('2026-12-22')
-    expect(namedDay('next Tuesday: admin', now)).toBe('2026-12-29')
-    expect(namedDay('only 24 December', now)).toBe('2026-12-24')
-    expect(namedDay('plan 28.12.', now)).toBe('2026-12-28')
+  it('narrows to the days it names', () => {
+    expect(namedDays('plan tomorrow, thesis in the morning', now)).toEqual(['2026-12-23'])
+    expect(namedDays('no calls today', now)).toEqual(['2026-12-22'])
+    expect(namedDays('deep work on Tuesday', now)).toEqual(['2026-12-22'])
+    expect(namedDays('next Tuesday: admin', now)).toEqual(['2026-12-29'])
+    expect(namedDays('only 24 December', now)).toEqual(['2026-12-24'])
+    expect(namedDays('plan 28.12.', now)).toEqual(['2026-12-28'])
+    expect(namedDays('tomorrow and Friday', now)).toEqual(['2026-12-23', '2026-12-25'])
+    expect(namedDays('24.12. and 28 December', now)).toEqual(['2026-12-24', '2026-12-28'])
+    expect(namedDays('Wednesday to Friday', now)).toEqual(['2026-12-23', '2026-12-24', '2026-12-25'])
+    expect(namedDays('24–26 December', now)).toEqual(['2026-12-24', '2026-12-25', '2026-12-26'])
+    expect(namedDays('move it from Wednesday to Friday', now)).toEqual(['2026-12-23', '2026-12-25'])
   })
 
-  it('keeps the chosen scope when it names a longer span, several days or none', () => {
-    expect(namedDay('plan my week, light Friday', now)).toBeNull()
-    expect(namedDay('tomorrow and Friday', now)).toBeUndefined()
-    expect(namedDay('at most 1.5 hours of admin, lighter', now)).toBeUndefined()
+  it('tells a longer span from naming no day', () => {
+    expect(namedDays('plan my week, light Friday', now)).toBeNull()
+    expect(namedDays('at most 1.5 hours of admin, lighter', now)).toEqual([])
   })
 
-  it('keeps only a day within the planned dates', () => {
+  it('keeps only days within the planned dates', () => {
     const prefs = { categories: [] } as unknown as Preferences
-    expect(sanitizeWish({ day: '2026-12-23' }, prefs, now).day).toBe('2026-12-23')
-    expect(sanitizeWish({ day: '2027-03-01' }, prefs, now).day).toBeUndefined()
+    expect(sanitizeWish({ days: ['2026-12-23', '2027-03-01'] }, prefs, now).days).toEqual(['2026-12-23'])
+    expect(sanitizeWish({ days: ['2027-03-01'] }, prefs, now).days).toBeUndefined()
   })
 })
 
-describe('accepting a request about one day', () => {
-  const day = isoDate(addDays(new Date(), 2))
-  const other = isoDate(addDays(new Date(), 4))
+describe('accepting a request that names days', () => {
+  const at = (n: number) => isoDate(addDays(new Date(), n))
+  const day = at(2)
+  const second = at(3)
+  const other = at(4)
   const raw = {
-    summary: 'x', day, strategy: 'light',
+    summary: 'x', days: [day], strategy: 'light',
     limits: [{ date: day, areas: [], maxMinutes: 60 }, { date: other, areas: [], maxMinutes: 0 }],
     hours: [{ date: other, area: 'other', hours: 0 }],
     focus: [{ date: other, from: '09:00', to: '10:00', heading: 'x' }]
   }
-  const block = (date: string): Block => ({ id: `proposed:${date}`, kind: 'proposed', category: 'work', title: 'Work', start: `${date}T10:00:00`, end: `${date}T11:00:00`, calendarName: 'Home', chunks: [] })
 
-  it('keeps only that day’s changes', () => {
-    const prefs = { categories: [{ key: 'other' }] } as unknown as Preferences
-    const wish = sanitizeWish(raw, prefs, new Date(), ['x'])
-    expect(keepToDay(wish, false)).toMatchObject({ limits: [{ date: day }], hours: [], focus: [], strategy: undefined })
-    expect(keepToDay(wish, true).strategy).toBe('light')
-  })
-
-  it.each(['manual', 'auto'] as const)('leaves other days alone in %s planning', async (planning) => {
+  /** A controller over a starter vault with exactly one hour of open work, all of it planned on `other`. */
+  async function setup(planning: 'manual' | 'auto') {
     const { Controller } = await import('../electron/main/controller')
     const root = mkdtempSync(join(tmpdir(), 'wish-day-'))
     createStarterVault(join(root, 'vault'))
+    writeFileSync(join(root, 'vault', 'tasks', 'daily-todos.md'), '## Work\n\n- [ ] Only task ~1h\n')
     const vault = new VaultService(join(root, 'vault'), () => false, () => {})
+    const task = vault.state().tasks[0]
+    const block: Block = { id: `${other}:${task.category}:1`, kind: planning === 'manual' ? 'pinned' : 'proposed', ...(planning === 'manual' ? { pinned: true } : {}), category: task.category, title: 'Work', start: `${other}T10:00:00`, end: `${other}T11:00:00`, calendarName: 'Home', chunks: [{ taskId: task.id, minutes: 60 }] }
+    if (planning === 'manual') vault.pin({ blockId: block.id, category: block.category, title: block.title, start: block.start, end: block.end, calendar: 'Home', taskIds: [task.id] })
     const c = Object.create(Controller.prototype)
-    const before = [block(day), block(other)]
     Object.assign(c, {
-      settings: { calendarProvider: 'google', planning }, google: { connected: false }, vault, events: [], unconfirmed: new Map(), writeQueue: Promise.resolve(), writing: 0, writes: 0,
-      variant: { key: 'balanced' }, lastPlan: { blocks: before, warnings: [], taskFinish: {} }, synced: {}, dismissed: [], otherProviderBlocks: new Set(), push: () => {},
+      settings: { calendarProvider: 'google', planning }, google: { connected: false }, context: { running: false }, vault, events: [], unconfirmed: new Map(), writeQueue: Promise.resolve(), writing: 0, writes: 0,
+      variant: { key: 'balanced' }, lastPlan: { blocks: [block], warnings: [], taskFinish: {} }, synced: {}, dismissed: [], otherProviderBlocks: new Set(), push: () => {},
       lastPrefsHash: JSON.stringify(vault.state().preferences), lastFullDay: planningDay(new Date()), clock: clockNow(), lastCacheText: '', planCacheFile: () => join(root, 'plan.json'), planningDay: () => planningDay(new Date())
     })
+    const done = async () => {
+      await vault.close()
+      rmSync(root, { recursive: true, force: true, maxRetries: 5 })
+    }
+    const onOther = (p: { blocks: Block[] }) => p.blocks.filter((b) => b.start.startsWith(other) && b.kind !== 'break').map((b) => ({ id: b.id, start: b.start, end: b.end, chunks: b.chunks }))
+    return { c, vault, block, done, onOther, expected: [{ id: block.id, start: block.start, end: block.end, chunks: block.chunks }] }
+  }
+
+  it('keeps only those days’ changes', () => {
+    const prefs = { categories: [{ key: 'other' }] } as unknown as Preferences
+    const wish = sanitizeWish(raw, prefs, new Date(), ['x'])
+    expect(keepToDays(wish, false)).toMatchObject({ limits: [{ date: day }], hours: [], focus: [], strategy: undefined })
+    expect(keepToDays(wish, true).strategy).toBe('light')
+  })
+
+  it.each(['manual', 'auto'] as const)('leaves other days’ blocks and tasks alone in %s planning, also with scarce work', async (planning) => {
+    const { c, vault, done, onOther, expected } = await setup(planning)
     try {
-      // The preview proposes for the named day and shows every other day as it is.
       answer.wish = raw
       const preview = await c.planWish(`plan ${day}`)
-      expect(preview.wish).toMatchObject({ day, limits: [{ date: day }], hours: [], focus: [] })
-      expect(preview.option.plan.blocks.filter((b: Block) => !b.start.startsWith(day))).toEqual([block(other)])
+      expect(preview.wish).toMatchObject({ days: [day], limits: [{ date: day }], hours: [], focus: [] })
+      expect(onOther(preview.option.plan)).toEqual(expected)
 
-      await c.applyWish(raw, [block(day), block(other)].map((b) => ({ ...b, id: `new:${b.id}`, start: b.start.replace('T10', 'T14'), end: b.end.replace('T11', 'T15') })))
+      await c.applyWish(preview.wish, [])
       const weeks = Object.values(vault.state().weeks)
       expect(weeks.flatMap((w) => w.overrides?.dayRules ?? []).flatMap((r) => r.dates ?? [])).toEqual([day])
       expect(weeks.some((w) => w.overrides?.grid)).toBe(false)
-      expect(weeks.flatMap((w) => w.pins.map((p) => p.start.slice(0, 10)))).toEqual(planning === 'manual' ? [day] : [])
-      // Auto: no full re-plan, and only the named day's blocks are placed anew.
       expect(c.forceFull).toBeFalsy()
       expect(c.variant.key).toBe('balanced')
+      // Also on the next refreshes, not only the first.
+      for (let i = 0; i < 2; i++) expect(onOther(c.computePlan(vault.state()))).toEqual(expected)
       if (planning === 'auto') {
-        expect(c.lastPlan.blocks).toEqual([block(other)])
-        // Enough open work that no block goes empty: the other day's block is filled where it stands.
-        const now = vault.state()
-        const next = c.computePlan({ ...now, tasks: now.tasks.map((t) => ({ ...t, estimateMin: 6000 })) })
-        expect(next.mode).toBe('incremental')
-        expect(next.blocks.filter((b: Block) => b.start.startsWith(other)).map((b: Block) => `${b.id} ${b.start} ${b.end}`)).toContain(`${block(other).id} ${other}T10:00:00 ${other}T11:00:00`)
+        // A change to the tasks ends it: the plan is refreshed as usual again.
+        const v = vault.state()
+        c.computePlan({ ...v, tasks: v.tasks.map((t) => ({ ...t, estimateMin: 120 })) })
+        expect(c.kept).toBeUndefined()
       }
     } finally {
-      await vault.close()
-      rmSync(root, { recursive: true, force: true })
+      await done()
+    }
+  })
+
+  it('follows the conversation’s days', async () => {
+    const { c, done } = await setup('manual')
+    try {
+      const limit = (date: string) => ({ date, areas: [], maxMinutes: 60 })
+      const said: string[] = []
+      let wish: unknown
+      const say = async (text: string, ...dates: string[]) => {
+        answer.wish = { summary: 'x', limits: dates.map(limit), hours: [], focus: [] }
+        const r = await c.planWish(text, { said: [...said], wish })
+        said.push(text)
+        wish = r.wish
+        return { days: r.wish.days, limited: r.wish.limits.map((l: { date: string }) => l.date) }
+      }
+      expect(await say(`plan ${day}`, day, other)).toEqual({ days: [day], limited: [day] })
+      expect(await say(`plan ${day} and ${second}`, day, second, other)).toEqual({ days: [day, second], limited: [day, second] })
+      expect(await say('a bit lighter', day, second, other)).toEqual({ days: [day, second], limited: [day, second] })
+      // A new day is added to the days the proposal still changes.
+      expect(await say(`and ${other}`, day, second, other)).toEqual({ days: [day, second, other], limited: [day, second, other] })
+      // One the proposal moved away from is left alone.
+      expect(await say(`only ${second} instead`, second)).toEqual({ days: [second], limited: [second] })
+    } finally {
+      await done()
     }
   })
 })

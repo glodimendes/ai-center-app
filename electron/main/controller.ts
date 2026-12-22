@@ -52,7 +52,7 @@ import { checkFramework, ensureFrameworkDirs, missingFiles } from './vault/frame
 import type { CliInfo } from '@shared/engines'
 import { askJson } from './context/ask'
 import { sanitizeWrap, wrapPrompt } from './context/wrapup'
-import { describeWish, focusPins, keepToDay, namedDay, sanitizeWish, weeksWithWish, wishPrompt } from './scheduler/wish'
+import { describeWish, focusPins, keepToDays, namedDays, sanitizeWish, weeksWithWish, wishPrompt } from './scheduler/wish'
 
 /** An event with changes under way: as last confirmed (undefined once deleted), and the changes on top. */
 interface Unconfirmed {
@@ -61,8 +61,8 @@ interface Unconfirmed {
   changes: { change: Partial<CalEvent> | null }[]
 }
 
-/** The plan without one day's coming blocks, so planning again moves nothing else. */
-const withoutDay = (p: Plan, day: string, now: Date): Plan => ({ ...p, blocks: p.blocks.filter((b) => b.start.slice(0, 10) !== day || new Date(b.start) <= now) })
+/** The plan without the coming blocks of some days, so planning again moves nothing else. */
+const withoutDays = (p: Plan, days: string[], now: Date): Plan => ({ ...p, blocks: p.blocks.filter((b) => !days.includes(b.start.slice(0, 10)) || new Date(b.start) <= now) })
 
 /** Owns vault, calendar and the current plan; implements the renderer API. */
 export class Controller implements Api {
@@ -429,13 +429,27 @@ export class Controller implements Api {
     return b.calendarName && b.calendarName !== usual ? { calendar: b.calendarName } : {}
   }
 
+  /**
+   * Auto planning after a request that named days: the other days stay as accepted until something the plan
+   * is made from changes (tasks, the weekly files, calendar events) or the next full plan.
+   */
+  private kept?: { days: string[]; key: string }
+
+  private keptKey(v: VaultState) {
+    const from = startOfDay(new Date())
+    const to = addDays(from, v.preferences.horizonDays)
+    const events = this.events.filter((e) => !e.plannerBlockId && new Date(e.end) > from && new Date(e.start) < to)
+    return JSON.stringify([v.tasks, v.weeks, events, this.settings.eventAvailability, this.dismissed])
+  }
+
   private computePlan(input: VaultState): Plan {
     const v = this.manual ? this.keepSynced(input) : input
     const now = new Date()
     const day = this.planningDay()
     const prefsHash = JSON.stringify(v.preferences)
     const full = needsFullPlan({ forced: this.forceFull, hasPlan: Boolean(this.lastPlan), lastFullDay: this.lastFullDay, lastPrefsHash: this.lastPrefsHash, now, prefsHash })
-    const p = this.runPlan(v, this.manual ? { key: 'balanced' } : this.variant, now, full, !this.manual)
+    if (full || this.manual || this.kept?.key !== this.keptKey(v)) this.kept = undefined
+    const p = this.runPlan(v, this.manual ? { key: 'balanced' } : this.variant, now, full, !this.manual, this.lastPlan, this.kept?.days)
     if (full) {
       this.lastFullDay = day
       this.lastPrefsHash = prefsHash
@@ -450,9 +464,10 @@ export class Controller implements Api {
     return p
   }
 
-  private runPlan(v: VaultState, variant: { key: PlanVariant; seed?: number }, now: Date, full: boolean, placeTasks = true, previous = this.lastPlan): Plan {
+  private runPlan(v: VaultState, variant: { key: PlanVariant; seed?: number }, now: Date, full: boolean, placeTasks = true, previous = this.lastPlan, onlyDays?: string[]): Plan {
     return plan({
       placeTasks,
+      onlyDays,
       tasks: v.tasks,
       events: this.events,
       prefs: applyVariant(v.preferences, variant.key),
@@ -500,22 +515,24 @@ export class Controller implements Api {
     const headings = this.headings(v)
     const before = thread && { said: thread.said.map(String), wish: thread.wish && sanitizeWish(thread.wish, v.preferences, now, headings) }
     const wish = sanitizeWish(await askJson<unknown>(this.settings.askEngine, wishPrompt(text, v.preferences, now, headings, before)), v.preferences, now, headings)
-    // The day comes from the user's own words, not the model; a follow-up that names none keeps it.
-    const named = namedDay(text, now)
-    wish.day = named === null ? undefined : (named ?? before?.wish?.day)
-    const asked = keepToDay(wish, this.manual)
-    const { day } = asked
+    // The days come from the user's own words, not the model; a follow-up that names none keeps them. One
+    // that names more keeps the earlier days the proposal still changes ("Friday too").
+    const named = namedDays(text, now)
+    const earlier = before?.wish?.days
+    const touched = new Set([...wish.limits, ...wish.hours, ...wish.focus].map((x) => x.date))
+    wish.days = named === null ? undefined : named.length ? [...new Set([...named, ...(earlier ?? []).filter((d) => touched.has(d))])].sort() : earlier
+    const asked = keepToDays(wish, this.manual)
+    const { days } = asked
     const pins = focusPins(asked, v.tasks, this.busySpans(v), 'preview')
     const unchanged = !asked.limits.length && !asked.hours.length && !pins.length && !asked.strategy
     const weeks = weeksWithWish(v.weeks, asked, v.preferences, 'preview', pins)
-    // As Accept would release it: the named day's held time, else all of it.
-    const freed = Object.fromEntries(Object.entries(weeks).map(([k, w]) => [k, { ...w, overrides: w.overrides && { ...w.overrides, holds: day ? (w.overrides.holds ?? []).filter((h) => h.start.slice(0, 10) !== day) : [] } }]))
+    // As Accept would release it: the named days' held time, else all of it.
+    const freed = Object.fromEntries(Object.entries(weeks).map(([k, w]) => [k, { ...w, overrides: w.overrides && { ...w.overrides, holds: days ? (w.overrides.holds ?? []).filter((h) => !days.includes(h.start.slice(0, 10))) : [] } }]))
     const key = asked.strategy ?? this.variant.key
-    const current = day ? this.currentPlan() : null
-    // Auto planning with a named day: everything on other days stays where it is.
-    const keep = day && !this.manual ? withoutDay(current!, day, now) : undefined
-    let p = this.runPlan({ ...v, weeks: freed }, { key }, now, !keep, true, keep)
-    if (day) p = { ...p, blocks: [...current!.blocks.filter((b) => b.start.slice(0, 10) !== day), ...p.blocks.filter((b) => b.start.slice(0, 10) === day)].sort((a, b) => a.start.localeCompare(b.start)) }
+    // Named days are planned anew around what every other day already has.
+    let p = this.runPlan({ ...v, weeks: freed }, { key }, now, !days || this.manual, true, days ? withoutDays(this.currentPlan(), days, now) : this.lastPlan, days)
+    // Planning on request: what one day can't hold was never going to be placed elsewhere.
+    if (days && this.manual) p = { ...p, warnings: p.warnings.filter((w) => w.kind !== 'unscheduled') }
     const meta = PLAN_VARIANTS.find((x) => x.key === key)!
     const option: PlanOption = { ...meta, label: 'Your wish', desc: asked.summary, plan: p, metrics: planMetrics(p, v.preferences, this.events, now) }
     return { wish: asked, changes: unchanged ? ['No change to your rules: your usual time distribution.'] : describeWish(asked, v.preferences), option }
@@ -524,7 +541,7 @@ export class Controller implements Api {
   async applyWish(raw: Wish, blocks: Block[] = []) {
     const v = this.vault.state()
     const headings = this.headings(v)
-    const wish = keepToDay(sanitizeWish(raw, v.preferences, new Date(), headings), this.manual)
+    const wish = keepToDays(sanitizeWish(raw, v.preferences, new Date(), headings), this.manual)
     const stamp = String(Date.now())
     const pins = focusPins(wish, v.tasks, this.busySpans(v), stamp)
     const next = weeksWithWish(v.weeks, wish, v.preferences, stamp)
@@ -533,13 +550,13 @@ export class Controller implements Api {
       for (const [week, w] of Object.entries(next)) if (w !== v.weeks[week]) this.vault.setWeekPlanOverrides(week, { dayRules: w.overrides?.dayRules, grid: w.overrides?.grid }, label)
       for (const pin of pins) this.vault.pin(pin)
     })
-    if (wish.day) this.replanDay(wish.day)
+    if (wish.days) this.replanDays(wish.days)
     else {
       if (wish.strategy) this.variant = { key: wish.strategy }
       await this.replan()
     }
     await this.mirror(pins.map((p) => p.blockId))
-    if (this.manual) await this.acceptBlocks(blocks.filter((b) => !wish.day || b.start.slice(0, 10) === wish.day))
+    if (this.manual) await this.acceptBlocks(blocks.filter((b) => !wish.days || wish.days.includes(b.start.slice(0, 10))))
   }
 
   async acceptBlocks(blocks: Block[]) {
@@ -564,11 +581,11 @@ export class Controller implements Api {
     await this.mirror(ids)
   }
 
-  /** Like Re-plan, for one day: its held time is released and its coming blocks are placed anew. */
-  private replanDay(day: string) {
-    const now = new Date()
-    this.lastPlan = withoutDay(this.currentPlan(), day, now)
-    for (const h of Object.values(this.vault.state().weeks).flatMap((w) => w.overrides?.holds ?? [])) if (h.start.slice(0, 10) === day) this.vault.releaseHold(h.start, h.end)
+  /** Like Re-plan, for some days: their held time is released and their coming blocks are placed anew. */
+  private replanDays(days: string[]) {
+    this.lastPlan = withoutDays(this.currentPlan(), days, new Date())
+    for (const h of Object.values(this.vault.state().weeks).flatMap((w) => w.overrides?.holds ?? [])) if (days.includes(h.start.slice(0, 10))) this.vault.releaseHold(h.start, h.end)
+    if (!this.manual) this.kept = { days, key: this.keptKey(this.vault.state()) }
     this.push()
   }
 
