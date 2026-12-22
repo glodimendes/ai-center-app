@@ -89,7 +89,8 @@ Builder note: expose the palette as CSS variables plus a helper that sets `--a`,
 ### 1.4 Logo
 
 A mark for "center", "origin" or "root" in the accent green; three options in `logo-options.html` (files in `logo/`), the user picks one. All are drawn on a 32-unit grid with 2.5-unit strokes, so they read at 16px in the sidebar.
-- Sidebar: the bare mark, 18px, in `--color-accent`, before "AI Center". The mockup uses option (a) as a placeholder.
+- Chosen: (c) root (round 3, 2026-12-21): five roots from one point, the side roots forking once into rootlets (2-unit stroke). `logo-c.svg` is for 32px and up and the app tile; `logo-c-small.svg` (the five roots without forks) is for 16–24px, because the rootlets blur there.
+- Sidebar: `logo-c-small.svg`, 18px, in `--color-accent`, before "AI Center". The mockup still shows option (a) as a placeholder.
 - App icon: the mark on a rounded-square tile (Apple's grid: 824 on a 1024 canvas, about 18% corner radius). Light: white to `#e6f0ea` tile, mark in the green-to-teal gradient. Dark: `#1b2b21` to `#0b130e` tile, mark `#6fcf95` to `#3fbfae`. Replaces `scripts/make-icon.swift`'s current drawing.
 
 ### 1.5 Theme

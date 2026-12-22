@@ -7,7 +7,7 @@ Mockup first: no app code changes until the design is settled. Round 2 (2026-12-
 | `style-spec.md` | tokens for both themes, mapped onto `src/styles.css`; area and calendar colours; logo; theme switch; type, spacing, focus, motion; component rules |
 | `variant-a.html` | Home and Calendar in the chosen design |
 | `logo-options.html` | three logo marks (center, origin, root) at 16, 32 and 128px, in the sidebar and as app tiles, light and dark |
-| `logo/` | the marks as SVG (`logo-a.svg`, …) and the app tiles (`logo-a-tile-light.svg`, `logo-a-tile-dark.svg`, …) |
+| `logo/` | the marks as SVG (`logo-a.svg`, …), the app tiles (`logo-a-tile-light.svg`, `logo-a-tile-dark.svg`, …) and the chosen root mark's 16 px variant `logo-c-small.svg` |
 
 Open a file in a browser. In `variant-a.html` the bar at the top switches Home / Calendar and System / Light / Dark (System follows macOS). URL shortcuts: `#cal`, `#dark`, `#light`, combinable (`variant-a.html#cal-dark`). Self-contained: no network requests, system fonts only, made-up data.
 
