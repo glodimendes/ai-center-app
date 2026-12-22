@@ -198,7 +198,7 @@ describe('Gmail sign-in and gate', () => {
     })
     h.start('assistant', { slot: 'afternoon', scope: 'test' })
     await vi.waitFor(() => expect(h.recent()[0]).toMatchObject({
-      gmail: true, status: 'skipped', note: 'Gmail sign-in could not be refreshed. Connect Gmail again in Settings → Mail.'
+      gmail: true, status: 'skipped', note: 'Google sign-in could not be refreshed. Reconnect Google in Settings → Mail.'
     }))
     expect(JSON.stringify(h.recent()[0])).not.toContain('private-token')
     expect(headers).toHaveLength(0)
@@ -223,7 +223,7 @@ describe('Gmail sign-in and gate', () => {
     const id = h.start('assistant', { slot: 'afternoon', scope: 'test' })
     for (let i = 0; i < 100 && ['starting', 'running'].includes(h.recent().find((r) => r.id === id)!.status); i++) await new Promise((r) => setTimeout(r, 20))
     const run = h.recent().find((r) => r.id === id)!
-    expect(run).toMatchObject({ status: 'skipped', gmail: true, note: expect.stringContaining('reconnect Gmail') })
+    expect(run).toMatchObject({ status: 'skipped', gmail: true, note: expect.stringContaining('reconnect Google') })
   })
 })
 
