@@ -28,6 +28,13 @@ AI Center becomes **feed → day plan → log**, plus **one MCP server** that ev
 - **Mail:** Gmail read-only for testing and the pilot, read in a lean Linux VM.
 - **Messaging:** drafts only.
 - **Order:** T1 (agent-runner test on made-up data) → T2 (mail VM) → slice 1 (assistant) → slice 2 (mail, models, pilot) → slice 3 (leaders, proactivity) → stage 2 (sending, calendar, phone) → stage 3 (always-on, local or hosted vault).
+
+**Five steps (2026-12-21, replaces the order above):** the maintainer chose the simplest setup that runs soonest.
+1. **MVP of everything except project management** (coordinating coding and other AI runs): **done 2026-12-21** (branch `mvp`). The assistant runs three times a day (brief, Gmail triage, wrap-up); reply drafts sent only after the user's click; Google Calendar with AI-proposed bundles applied only after the click; notifications; vault retrieval tools on the MCP server. No mail VM.
+2. **MVP stable and secured** (in progress): executor as a separate process with single-use, hash-bound approvals; review findings; cleanup and docs; a live red-team run on the made-up mailbox. `mvp` is merged to `main` only after this step.
+3. **Project management** (harness and UI): outside tool, built in, or a staged hybrid, decided at this step from the research in the maintainer's vault.
+4. **That version stable and secured.**
+5. **Full public release:** downloadable release, onboarding for others, clean history, contributor-ready.
 - **Rules:** rule changes (8 additive, 4, 3) wait for the maintainer's OK on exact wording.
 
 **Progress (2026-12-17):** T1 done: the runner works with Claude's built-in tools off and Codex's account connectors off; Codex's web, image and sub-agent tools are an accepted gap. Rule wording drafted, not applied. T2 is open: the maintainer chooses between the lean VM (Lima needs a host proxy plus an in-VM firewall for an outgoing allowlist) and "T2-lite" (no VM for the first mail pilot, a Claude-only mail role with no built-in tools, injection tests, plus a Codex check).
