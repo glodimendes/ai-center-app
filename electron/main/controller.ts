@@ -64,6 +64,8 @@ interface Unconfirmed {
 /** The plan without the coming blocks of some days, so planning again moves nothing else. */
 const withoutDays = (p: Plan, days: string[], now: Date): Plan => ({ ...p, blocks: p.blocks.filter((b) => !days.includes(b.start.slice(0, 10)) || new Date(b.start) <= now) })
 
+const OUTSIDE_WINDOW = 'I can only plan the next 14 days, so nothing is proposed. Name a day in that range.'
+
 /** Owns vault, calendar and the current plan; implements the renderer API. */
 export class Controller implements Api {
   private settings: Settings = loadSettings()
@@ -514,13 +516,13 @@ export class Controller implements Api {
     const now = new Date()
     const headings = this.headings(v)
     const before = thread && { said: thread.said.map(String), wish: thread.wish && sanitizeWish(thread.wish, v.preferences, now, headings) }
-    const wish = sanitizeWish(await askJson<unknown>(this.settings.askEngine, wishPrompt(text, v.preferences, now, headings, before)), v.preferences, now, headings)
-    // The days come from the user's own words, not the model; a follow-up that names none keeps them. One
-    // that names more keeps the earlier days the proposal still changes ("Friday too").
+    // The days come from the user's own words, never the model; a follow-up that names none keeps them.
     const named = namedDays(text, now)
     const earlier = before?.wish?.days
-    const touched = new Set([...wish.limits, ...wish.hours, ...wish.focus].map((x) => x.date))
-    wish.days = named === null ? undefined : named.length ? [...new Set([...named, ...(earlier ?? []).filter((d) => touched.has(d))])].sort() : earlier
+    // Days that can't be planned end here: an unrestricted plan is not what was asked.
+    if (named === 'unsupported' || (named?.length === 0 && thread?.wish?.days?.length && !earlier)) throw new Error(OUTSIDE_WINDOW)
+    const wish = sanitizeWish(await askJson<unknown>(this.settings.askEngine, wishPrompt(text, v.preferences, now, headings, before)), v.preferences, now, headings)
+    wish.days = named === null ? undefined : named.length ? named : earlier
     const asked = keepToDays(wish, this.manual)
     const { days } = asked
     const pins = focusPins(asked, v.tasks, this.busySpans(v), 'preview')
@@ -542,6 +544,8 @@ export class Controller implements Api {
     const v = this.vault.state()
     const headings = this.headings(v)
     const wish = keepToDays(sanitizeWish(raw, v.preferences, new Date(), headings), this.manual)
+    // Its days may have passed since the preview.
+    if (raw.days?.length && !wish.days) throw new Error(OUTSIDE_WINDOW)
     const stamp = String(Date.now())
     const pins = focusPins(wish, v.tasks, this.busySpans(v), stamp)
     const next = weeksWithWish(v.weeks, wish, v.preferences, stamp)

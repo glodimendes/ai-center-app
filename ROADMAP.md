@@ -70,6 +70,7 @@ Decided: **the app owns the calendar blocks it creates** (2026-11-11). The weekl
 - **Tasks without estimates** use the area default, so blocks are sized by guesses. Tasks → **Suggest estimates** fills them in with approval.
 - **Week overrides** (a week's own grid, day picks, wish rules, focus) stay in that week's file; a wish's hours and the weekly review's hours share the same week grid, so "Back to usual hours" also drops a wish's hours.
 - **"New in your todo list"** goes by task id (file + heading + title), so a task renamed or moved in another editor shows up as new too.
+- **A wish for named days in manual planning** can still change another day after Accept: its focus block may take a task's remaining time away from a block you already have on another day, because pins share a task's time in pin order.
 - **Wish focus blocks** are pins (`wish:` ids), so they don't move; they're listed under "Active wishes" in the Re-plan dialog with Remove. They hold the heading's tasks only, even if those take less than the block.
 - **Checked repeating tasks pile up as `[x]` lines** above each new occurrence until the weekly review archives them. Archiving shifts the open copy's id back to the old one (ids count same-titled tasks in order), which only matters for past blocks and logs naming it.
 - **Codex for one-shot questions** runs with its read-only sandbox from an empty folder: it can't write or reach the network, but unlike Haiku (no tools at all) it could read files on disk; Codex has no switch to turn its shell off.

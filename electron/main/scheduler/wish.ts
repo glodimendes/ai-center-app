@@ -48,11 +48,11 @@ const RANGE = /^\s*(?:(?:morning|afternoon|evening)\s+)?(?:-|–|to|until|till|t
 
 /**
  * The days a request names ("tomorrow and Friday", "24 December", "24.12.", "Monday to Friday"), so only
- * those days are changed. Empty when it names none; null when it speaks of a longer span.
+ * those days are changed. Empty when it names none; null when it speaks of a longer span; 'unsupported' when
+ * it gives a date outside the planned ones (or no date at all, like 31.02.).
  */
-export function namedDays(text: string, now: Date): string[] | null {
+export function namedDays(text: string, now: Date): string[] | null | 'unsupported' {
   const t = text.toLowerCase()
-  if (/\b(week|weeks|weekend|fortnight|month|\d+ days|next days|coming days|every ?day|daily)\b/.test(t)) return null
   const dates = wishDates(now)
   const found: { at: number; end: number; i: number }[] = []
   const add = (m: RegExpMatchArray, i: number) => i >= 0 && found.push({ at: m.index!, end: m.index! + m[0].length, i })
@@ -64,9 +64,17 @@ export function namedDays(text: string, now: Date): string[] | null {
       add(m, dates.findIndex((d, i) => d.getDay() === weekday && (i > 0 || !m[1])))
     }
   })
-  const onDate = (m: RegExpMatchArray, day: number, month: number) => add(m, dates.findIndex((d) => d.getDate() === day && d.getMonth() === month))
-  for (const m of t.matchAll(/\b(\d{4}-\d\d-\d\d)\b/g)) add(m, dates.findIndex((d) => isoDate(d) === m[1]))
-  for (const m of t.matchAll(/(?<![\d.\/])(\d{1,2})[.\/](\d{1,2})(?:\.\d{2,4}|\/\d{2,4}|\.)?(?![\d\/]|\.\d|\s*h)/g)) onDate(m, Number(m[1]), Number(m[2]) - 1)
+  let unsupported = false
+  const explicit = (m: RegExpMatchArray, i: number) => (i < 0 ? (unsupported = true) : add(m, i))
+  const onDate = (m: RegExpMatchArray, day: number, month: number, year = t.slice(m.index! + m[0].length).match(/^,?\s*(20\d\d)\b/)?.[1]) =>
+    explicit(m, dates.findIndex((d) => d.getDate() === day && d.getMonth() === month && (!year || d.getFullYear() % 100 === Number(year) % 100)))
+  for (const m of t.matchAll(/\b(\d{4}-\d\d-\d\d)\b/g)) explicit(m, dates.findIndex((d) => isoDate(d) === m[1]))
+  for (const m of t.matchAll(/(?<![\d.\/])(\d{1,2})[.\/](\d{1,2})([.\/]\d{2,4}|\.)?(?![\d\/]|\.\d|\s*h)/g)) {
+    const [day, month, year] = [Number(m[1]), Number(m[2]) - 1, m[3]?.slice(1) || undefined]
+    // A bare "2.5" or "1/3" is usually a number: it counts as a date only if it is one of the planned ones or reads like one.
+    const reads = m[3] || /(?:^|\b(?:on|for|plan|only|until|till|from|to|and)\s+)$/.test(t.slice(0, m.index))
+    if (reads || dates.some((d) => d.getDate() === day && d.getMonth() === month)) onDate(m, day, month, year)
+  }
   MONTHS.forEach((name, month) => {
     const word = `(?:${name}|${name.slice(0, 3)})`
     const nth = '\\d{1,2}(?:st|nd|rd|th)?'
@@ -80,6 +88,8 @@ export function namedDays(text: string, now: Date): string[] | null {
     ]
     for (const pattern of patterns) for (const m of t.matchAll(new RegExp(pattern, 'g'))) onDate(m, Number(m[0].match(/\d+/)![0]), month)
   })
+  if (unsupported) return 'unsupported'
+  if (/\b(week|weeks|weekend|fortnight|month|\d+ days|next days|coming days|every ?day|daily)\b/.test(t)) return null
   found.sort((a, b) => a.at - b.at)
   const days = new Set(found.map((f) => f.i))
   // "move it from Monday to Friday" names two days, not the ones between.

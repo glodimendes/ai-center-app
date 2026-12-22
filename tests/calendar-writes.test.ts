@@ -255,6 +255,11 @@ describe('days named in a plan request', () => {
     expect(namedDays('at most 1.5 hours of admin, lighter', now)).toEqual([])
   })
 
+  it('refuses dates it cannot plan instead of dropping them', () => {
+    for (const text of ['plan 2027-03-01', 'plan 15.1.', 'on 31.02.', 'plan 5 March', 'the week of 5 March', '24 December 2027', 'tomorrow and 20 January']) expect(namedDays(text, now), text).toBe('unsupported')
+    for (const text of ['at most 2.5 hours', 'give 1/3 of it to admin', 'finish version 2.3']) expect(namedDays(text, now), text).toEqual([])
+  })
+
   it('keeps only days within the planned dates', () => {
     const prefs = { categories: [] } as unknown as Preferences
     expect(sanitizeWish({ days: ['2026-12-23', '2027-03-01'] }, prefs, now).days).toEqual(['2026-12-23'])
@@ -348,10 +353,11 @@ describe('accepting a request that names days', () => {
       expect(await say(`plan ${day}`, day, other)).toEqual({ days: [day], limited: [day] })
       expect(await say(`plan ${day} and ${second}`, day, second, other)).toEqual({ days: [day, second], limited: [day, second] })
       expect(await say('a bit lighter', day, second, other)).toEqual({ days: [day, second], limited: [day, second] })
-      // A new day is added to the days the proposal still changes.
-      expect(await say(`and ${other}`, day, second, other)).toEqual({ days: [day, second, other], limited: [day, second, other] })
-      // One the proposal moved away from is left alone.
-      expect(await say(`only ${second} instead`, second)).toEqual({ days: [second], limited: [second] })
+      // Naming a day replaces the scope, even when the model echoes the earlier ones.
+      expect(await say(`only ${second} instead`, day, second, other)).toEqual({ days: [second], limited: [second] })
+      expect(await say('a bit lighter', day, second, other)).toEqual({ days: [second], limited: [second] })
+      await expect(say(`${at(20)} instead`, day)).rejects.toThrow('next 14 days')
+      await expect(c.applyWish({ ...(wish as object), days: [at(-1)] }, [])).rejects.toThrow('next 14 days')
     } finally {
       await done()
     }
