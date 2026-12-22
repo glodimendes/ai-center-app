@@ -5,6 +5,7 @@ export interface MailText {
 }
 
 export interface MailDraft extends MailText {
+  createdAt?: string
   id: string
   account: string
 }

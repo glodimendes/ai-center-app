@@ -4,10 +4,12 @@ import { areaColor } from '@/lib/areaColor'
 import { calendarColor } from '@/lib/util'
 import { Dot } from './ui'
 import { logFor } from '@/lib/plan'
+import type { AppState } from '@shared/api'
 import { useStore } from '@/store/app'
 import { TimerControl, useNow } from './Timer'
 
 interface Slot {
+  eventId?: string
   title: string
   color: string
   calendar?: string
@@ -16,11 +18,7 @@ interface Slot {
   init: Partial<Omit<Timer, 'startedAt'>>
 }
 
-/** What is on now and what comes after it, with the timer beside it. */
-export function NowNext() {
-  const s = useStore((st) => st.state)!
-  const openCalendar = useStore((st) => st.openCalendar)
-  const now = useNow()
+export function homeSlots(s: AppState, now: Date) {
   const today = isoDate(now)
   const hidden = new Set(s.settings.hiddenCalendars ?? [])
   const ignored = new Set(s.vault.preferences.ignoreCalendars)
@@ -33,12 +31,23 @@ export function NowNext() {
       .map((b) => ({ title: b.title, color: areaColor(s, b.category), start: b.start, end: b.end, init: b.kind === 'break' ? {} : { title: b.title, category: b.category, taskIds: b.chunks.map((c) => c.taskId).filter((id) => open.has(id)) } })),
     ...s.events
       .filter((e) => !e.allDay && !e.plannerBlockId && !backing.has(e.id) && !hidden.has(e.calendarName) && !ignored.has(e.calendarName) && e.start.slice(0, 10) === today)
-      .map((e) => ({ title: e.title, color: calendarColor(s, e.calendarName, e.calendarId) ?? 'var(--area-slate)', calendar: e.calendarName, start: e.start, end: e.end, init: { title: e.title } }))
+      .map((e) => ({ eventId: e.id, title: e.title, color: calendarColor(s, e.calendarName, e.calendarId) ?? 'var(--area-slate)', calendar: e.calendarName, start: e.start, end: e.end, init: { title: e.title } }))
   ]
   const at = now.getTime()
   const current = slots.find((x) => new Date(x.start).getTime() <= at && at < new Date(x.end).getTime())
   const next = slots.filter((x) => new Date(x.start).getTime() > at).sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime())[0]
 
+  return { current, next }
+}
+
+/** What is on now and what comes after it, with the timer beside it. */
+export function NowNext() {
+  const s = useStore((st) => st.state)!
+  const openCalendar = useStore((st) => st.openCalendar)
+  const now = useNow()
+  const today = isoDate(now)
+  const at = now.getTime()
+  const { current, next } = homeSlots(s, now)
   const progress = current
     ? (at - new Date(current.start).getTime()) / (new Date(current.end).getTime() - new Date(current.start).getTime())
     : 0

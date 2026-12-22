@@ -23,7 +23,7 @@ export class MailDrafts {
 
   propose(draft: MailDraft) {
     const entries = this.read()
-    if (!entries.some(({ id, account }) => id === draft.id && account === draft.account)) this.write([...entries, draft])
+    if (!entries.some(({ id, account }) => id === draft.id && account === draft.account)) this.write([...entries, { ...draft, createdAt: new Date().toISOString() }])
   }
 
   consume(draft: MailDraft) {

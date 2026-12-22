@@ -69,7 +69,7 @@ export class CalendarExecutor {
     }
     if (scope !== this.scope()) throw new Error('The calendar connection changed.')
     const id = randomUUID()
-    this.pending.set(id, { scope, bundle: { id, changes: reviewed } })
+    this.pending.set(id, { scope, bundle: { id, createdAt: new Date().toISOString(), changes: reviewed } })
     return { id }
   }
 

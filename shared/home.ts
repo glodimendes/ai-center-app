@@ -1,18 +1,18 @@
-// Home is laid out from an optional vault file: one list line per section, top to bottom.
+// The optional vault file controls Now / Next visibility and the contents of Focus and Updates.
 
 export type HomeSection =
   | { kind: 'now' }
   | { kind: 'triage' }
   /** A section of the day's brief whose heading contains `match`. */
   | { kind: 'brief'; match: string; title?: string }
-  /** The results one outside source posted, in a card of their own instead of in the triage list. */
+  /** The results one outside source posted, grouped in Updates. */
   | { kind: 'source'; source: string; title?: string }
 
 export const DEFAULT_HOME: HomeSection[] = [{ kind: 'now' }, { kind: 'triage' }, { kind: 'brief', match: 'priorit' }, { kind: 'brief', match: 'email' }, { kind: 'brief', match: 'temporary inbox' }]
 
 export const HOME_LAYOUT_TEXT = `# Home layout
 
-The sections of AI Center's Home, top to bottom: one list line each. Edit, reorder or remove lines; text after \`|\` is the card's title.
+Home shows Now / Next, Today, Needs your review, and Updates in a fixed order. Remove \`now\` to hide Now / Next. Decisions always appear in Needs your review. The priorities heading feeds Focus. Other brief and source lines set the order of rows in Updates. Text after \`|\` supplies a title.
 
 - now
 - triage
@@ -25,7 +25,7 @@ Other lines you can add:
     - brief: Calendar | Today
     - source: email-triage | Email to answer
 
-\`brief:\` shows the section of today's brief whose heading contains those words. \`source:\` gives what one outside tool posts (its \`source\` name) a card of its own. The triage list is always shown.
+\`brief:\` shows the section of today's brief whose heading contains those words. \`source:\` places the results from an outside tool (its \`source\` name) in Updates. Temporary Inbox suggestions always appear in Needs your review.
 `
 
 /** Same source however it is spelled: "Email Triage" and "email-triage". */
@@ -46,4 +46,26 @@ export function parseHome(text: string | null): HomeSection[] {
   if (!out.length) return DEFAULT_HOME
   // Proposed tasks wait for a click: they can't be laid out away.
   return out.some((s) => s.kind === 'triage') ? out : [{ kind: 'triage' }, ...out]
+}
+
+/** Pending suggestions are independent of the Updates layout. Duplicate brief bullets are one decision. */
+export function briefSuggestions(sections: { title: string; body: string }[]): string[] {
+  const suggestions = sections.filter(({ title }) => /temporary inbox/i.test(title)).flatMap(({ body }) =>
+    body.split('\n').flatMap((line) => {
+      const text = line.match(/^\s*[-*]\s+(?:\[ \]\s*)?(.+)$/)?.[1]?.trim()
+      return text && !/^(?:none\.?$|\[[xX]\])/i.test(text.replace(/\*\*/g, '')) ? [text] : []
+    })
+  )
+  return [...new Set(suggestions)]
+}
+
+/** Match a brief's bullet or Markdown link to the visible task title. */
+export function focusKey(text: string): string {
+  return text
+    .replace(/^\s*(?:\d+[.)]|[-*])\s+/, '')
+    .replace(/^\s*\[[ xX]\]\s*/, '')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, path, label) => label ?? path)
+    .replace(/[*_`]/g, '')
+    .trim().toLowerCase()
 }

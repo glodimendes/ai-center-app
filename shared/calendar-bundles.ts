@@ -20,6 +20,7 @@ export interface ReviewedChange {
 }
 
 export interface CalendarBundle {
+  createdAt?: string
   id: string
   changes: ReviewedChange[]
 }

@@ -14,6 +14,7 @@ import { InboxView } from '@/views/Inbox'
 import { Docs } from '@/views/Docs'
 import { Review } from '@/views/Review'
 import { Settings } from '@/views/Settings'
+import { checklistSteps, useOpenSettings } from '@/components/SetupPanel'
 import { Setup } from '@/components/Setup'
 import { Alerts, alertItems } from '@/views/Alerts'
 
@@ -82,6 +83,8 @@ function useSidebar(): [boolean, () => void] {
 
 export function App() {
   const { state, view, go } = useStore()
+  const openSettings = useOpenSettings()
+  const setupIncomplete = state && checklistSteps(state, openSettings, go).some((step) => !step.done)
   const [palette, setPalette] = useState(false)
   const [contextOpen, setContextOpen] = useState(false)
   const [contextDraft, setContextDraft] = useState('')
@@ -158,7 +161,7 @@ export function App() {
         </div>
         <nav className="px-2 flex flex-col gap-0.5">
           {NAV.map(({ view: v, label, icon: Icon, key, group }, idx) => {
-            const count = v === 'inbox' && inboxCount > 0 ? inboxCount : v === 'alerts' && alerts.length > 0 ? alerts.length : v === 'brief' ? state.feed.proposals.length + state.feed.results.length : 0
+            const count = v === 'inbox' && inboxCount > 0 ? inboxCount : v === 'alerts' && alerts.length > 0 ? alerts.length : 0
             const countClass = v === 'alerts' ? (urgent ? 'text-danger' : 'text-warn') : 'text-faint'
             return (
               <Fragment key={v}>
@@ -222,6 +225,7 @@ export function App() {
             )}
           >
             <Cog size={15} /> {!rail && 'Settings'}
+            {setupIncomplete && <span title="Setup incomplete" aria-label="Setup incomplete" className="size-1.5 rounded-full bg-accent" />}
           </button>
           {!rail && (
             <div className="px-2.5 pt-2 text-[11px] text-faint leading-snug">

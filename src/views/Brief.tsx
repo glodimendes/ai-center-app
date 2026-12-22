@@ -1,190 +1,242 @@
-import { NO_AREA } from '@shared/categories'
 import { dueDay, isOverdue } from '@shared/deadline'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Inbox, LayoutList, Mail, Plus, Sparkles } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Bot, LayoutList } from 'lucide-react'
 import type { BriefData } from '@shared/types'
-import { addDays, fmtDuration, isoDate } from '@shared/time'
+import { addDays, isoDate } from '@shared/time'
 import { isAppOnlyLog } from '@shared/record'
-import { sourceKey, type HomeSection } from '@shared/home'
+import { sourceKey, briefSuggestions, focusKey } from '@shared/home'
+import { assistantSettings, hhmm } from '@shared/schedule'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
-import { blockMinutes, logFor } from '@/lib/plan'
+import { blockMinutes, logFor, pinFromBlock } from '@/lib/plan'
 import { greetingFor } from '@/lib/greeting'
-import { inline } from '@/lib/markdown'
-import { cx, inlineMd } from '@/lib/util'
+import { inline, Markdown } from '@/lib/markdown'
+import { cx } from '@/lib/util'
 import { Button, Header, MoreMenu } from '@/components/ui'
 import { AgentPanel } from '@/components/AgentPanel'
 import { MissedButton, RateBar } from '@/components/Rate'
-import { Feed } from '@/components/Feed'
-import { NowNext } from '@/components/NowNext'
-import { SetupChecklist, SetupNotice } from '@/components/SetupPanel'
+import { ProposedTask, ResultSuggestion, ResultUpdate } from '@/components/Feed'
+import { homeSlots, NowNext } from '@/components/NowNext'
+import { SetupChecklist, SetupNotice, checklistSteps, useOpenSettings } from '@/components/SetupPanel'
 import { CleanupNotice } from '@/components/CleanupDialog'
+import { HomeRow, reviewTime } from '@/components/HomeRow'
+import { CalendarBundles } from '@/components/CalendarBundles'
+import { MailDrafts } from '@/components/MailDrafts'
+import { useNow } from '@/components/Timer'
 
-/** Home: what needs a decision, then what the day's brief says. */
+const panel = 'rounded-xl border border-line bg-panel px-4 py-3 shadow-sm text-[13px]'
+const groupTitle = 'text-xs font-semibold text-muted uppercase tracking-wide'
+
 export function Brief() {
   const s = useStore((st) => st.state)!
-  const { openCalendar, selectBlock, openDoc } = useStore()
-  const today = isoDate(new Date())
+  const { openCalendar, selectBlock, openDoc, go } = useStore()
+  const openSettings = useOpenSettings()
+  const now = useNow()
+  const today = isoDate(now)
+  const evening = now.getHours() >= 18
   const [brief, setBrief] = useState<BriefData | null>(null)
   const [added, setAdded] = useState<Set<string>>(new Set())
+  const [adding, setAdding] = useState(false)
+  const [mailCount, setMailCount] = useState(0)
+  const [bundleCount, setBundleCount] = useState(0)
+  const [runsOpen, setRunsOpen] = useState(false)
 
   useEffect(() => {
-    void api.getBrief(today).then(setBrief)
+    let current = true
+    void act(api.getBrief(today)).then((data) => { if (current && data) setBrief(data) })
+    return () => { current = false }
   }, [today, s])
 
-  const items = useMemo(() => {
-    const ignored = new Set(s.vault.preferences.ignoreCalendars)
-    const hidden = new Set(s.settings.hiddenCalendars ?? [])
-    const blockEvents = new Set(s.plan.blocks.map((b) => b.eventId).filter(Boolean))
-    const events = s.events.filter(
-      (e) => !e.allDay && !e.plannerBlockId && !blockEvents.has(e.id) && !ignored.has(e.calendarName) && !hidden.has(e.calendarName) && e.start.slice(0, 10) === today
-    )
-    const blocks = s.plan.blocks.filter((b) => b.start.slice(0, 10) === today)
-    return { events, blocks }
-  }, [s, today])
+  const sections = (brief?.date === today ? brief.codex?.sections : null) ?? []
+  const focusConfig = s.home.find((row) => row.kind === 'brief' && /priorit/i.test(row.match))
+  const focus = sections.find((section) => section.title.toLowerCase().includes(focusConfig?.kind === 'brief' ? focusConfig.match : 'priorit'))
+  const priorities = (focus?.body.split('\n').filter((line) => line.trim() && STARTS_POINT(line) && !/^\s*-{3,}\s*$/.test(line)) ?? []).slice(0, 3)
+  const doneTitles = new Set(s.vault.tasks.filter((task) => task.done).map((task) => focusKey(task.title)))
+  const completed = priorities.filter((line) => /^\s*(?:\d+[.)]|[-*])?\s*\[[xX]\]/.test(line) || doneTitles.has(focusKey(line)))
+  const visiblePriorities = evening ? priorities.filter((line) => !completed.includes(line)) : priorities
+  const titlesIn = (line: string) => [focusKey(line), ...Array.from(line.matchAll(/["“]([^"”]+)["”]/g), (match) => focusKey(match[1]))]
+  const focusTitles = new Set(priorities.flatMap(titlesIn))
+  const cutoff = isoDate(addDays(now, -s.vault.preferences.staleOverdueDays))
+  const deadlines = s.vault.tasks.filter((task) => !task.done && task.due && !task.dueFromParent &&
+    (dueDay(task) === today || (dueDay(task) >= cutoff && isOverdue(task))))
+  const due = deadlines.filter((task) => !focusTitles.has(focusKey(task.title)))
+  const focusDeadlines = new Map(priorities.flatMap((line) => {
+    const matched = deadlines.filter((task) => titlesIn(line).includes(focusKey(task.title)))
+    return matched.length ? [[focusKey(line), matched.some((task) => isOverdue(task)) ? 'Overdue' : 'Due today'] as const] : []
+  }))
 
-  const trainingKey = s.vault.preferences.training.category
-  const work = items.blocks.filter((b) => b.kind !== 'break' && !isAppOnlyLog(b.id) && b.category !== trainingKey && b.category !== NO_AREA)
-  const plannedMin = work.reduce((a, b) => a + blockMinutes(b), 0)
-  const busyMin = items.events.reduce((a, e) => a + (new Date(e.end).getTime() - new Date(e.start).getTime()) / 60000, 0)
-  const training = items.blocks.filter((b) => b.category === trainingKey)
-  const toLog = s.plan.blocks.filter((b) => b.start.slice(0, 10) === today && b.kind !== 'break' && new Date(b.end) < new Date() && !logFor(s, b))
+  const toLog = evening ? s.plan.blocks.filter((block) => block.start.slice(0, 10) === today &&
+    block.kind !== 'break' && !isAppOnlyLog(block.id) && new Date(block.end) <= now && !logFor(s, block)) : []
+  const showNow = s.home.some((row) => row.kind === 'now')
+  const { next } = homeSlots(s, now)
+  const backing = new Set(s.plan.blocks.flatMap((block) => block.eventId ? [block.eventId] : []))
+  const hidden = new Set([...(s.settings.hiddenCalendars ?? []), ...s.vault.preferences.ignoreCalendars])
+  const events = s.events.filter((event) => !event.plannerBlockId && !backing.has(event.id) && !hidden.has(event.calendarName) &&
+    (event.start.slice(0, 10) === today || (event.start.slice(0, 10) < today && new Date(event.end) > now)))
+    .sort((a, b) => a.start.localeCompare(b.start))
+  const earlier = events.filter((event) => new Date(event.end) <= now)
+  const upcoming = events.filter((event) => new Date(event.end) > now &&
+    (!showNow || event.id !== next?.eventId || event.start !== next.start)).slice(0, 3)
+  const calendarReady = s.calendar.connected && !s.calendar.error
 
-  const weekEnd = isoDate(addDays(new Date(), 7))
-  const open = s.vault.tasks.filter((t) => !t.done && t.due && !t.dueFromParent)
-  const staleCutoff = isoDate(addDays(new Date(), -s.vault.preferences.staleOverdueDays))
-  const staleIds = new Set(open.filter((t) => dueDay(t) < staleCutoff).map((t) => t.id))
-  const overdue = open.filter((t) => isOverdue(t) && !staleIds.has(t.id))
-  const dueToday = open.filter((t) => dueDay(t) === today && !isOverdue(t))
-  const dueWeek = open.filter((t) => dueDay(t) > today && dueDay(t) <= weekEnd)
-
-  const claimed = new Set(s.home.flatMap((x) => (x.kind === 'source' ? [sourceKey(x.source)] : [])))
-  const briefSection = (match: string) => brief?.codex?.sections.find((x) => x.title.toLowerCase().includes(match))
-
-  /** One section of the layout; null when there is nothing to show for it. `wide` takes a full row. */
-  const render = (x: HomeSection, key: string): { wide: boolean; node: ReactNode } | null => {
-    if (x.kind === 'now') return { wide: true, node: <NowNext key={key} /> }
-    if (x.kind === 'triage')
-      return {
-        wide: true,
-        node: (
-          <div key={key} className="flex flex-col gap-6">
-            <Feed due={[...overdue, ...dueToday].filter((t) => !s.newTaskIds.includes(t.id))} results={s.feed.results.filter((r) => !claimed.has(sourceKey(r.source)))} />
-          </div>
-        )
-      }
-    if (x.kind === 'source') {
-      const results = s.feed.results.filter((r) => sourceKey(r.source) === sourceKey(x.source))
-      return results.length ? { wide: false, node: <Feed key={key} card={x.title ?? x.source} results={results} /> } : null
+  const inboxTitles = new Set(s.vault.tasks.filter((task) => task.section.at(-1)?.toUpperCase() === 'TEMPORARY INBOX')
+    .map((task) => focusKey(task.title)))
+  const suggestions = briefSuggestions(sections).filter((text) => !added.has(`${today}:${text}`) && !inboxTitles.has(focusKey(text)))
+  const wraps = s.agents.filter((run) => run.wrapUp)
+  const linked = new Map(s.feed.results.map((result) => [result.path, result]))
+  const related = new Set(s.feed.proposals.flatMap((proposal) => proposal.link && linked.has(proposal.link) ? [proposal.link] : []))
+  const followUps = s.feed.results.flatMap((result) => [...new Set(result.tasks)].map((text) => ({ result, text })))
+  const count = s.feed.proposals.length + suggestions.length + wraps.length + followUps.length + mailCount + bundleCount
+  const displayed = new Set<string>()
+  const updates = s.home.flatMap((row, index) => {
+    if (row.kind === 'brief') {
+      const section = sections.find((item) => item.title.toLowerCase().includes(row.match))
+      if (!section || section === focus || /temporary inbox/i.test(section.title) || !section.body.trim()) return []
+      return [<HomeRow key={index} title={row.title ?? section.title} meta={`Daily brief · ${today}`} action="Show">
+        <Md text={section.body} limit={4} />
+        <RateBar kind="brief" refKey={`brief:${today}:${section.title}`} />
+      </HomeRow>]
     }
-    const section = briefSection(x.match)
-    if (!section) return null
-    if (!/temporary inbox/i.test(section.title))
-      return {
-        wide: false,
-        node: (
-          <Card key={key} title={x.title ?? section.title} icon={/email/i.test(section.title) ? <Mail size={14} /> : <Sparkles size={14} />} source="Brief">
-            <Md text={section.body} limit={4} />
-            <div className="mt-2"><RateBar kind="brief" refKey={`brief:${today}:${section.title}`} /></div>
-          </Card>
-        )
-      }
-    const suggestions = section.body
-      .split('\n')
-      .map((l) => l.match(/^\s*[-*]\s+(?:\[ \]\s*)?(.+)$/)?.[1]?.trim())
-      .filter((t): t is string => Boolean(t) && !/^none\.?$/i.test(t!))
-    if (!suggestions.length) return null
-    return {
-      wide: true,
-      node: (
-        <Card key={key} title={x.title ?? 'Suggested for TEMPORARY INBOX'} icon={<Inbox size={14} />} source="Nothing is added until you click">
-          <div className="flex flex-col gap-1.5">
-            {suggestions.map((t) => (
-              <div key={t} className="flex items-center gap-2 text-[12.5px]">
-                <span className="flex-1" dangerouslySetInnerHTML={{ __html: inlineMd(t) }} />
-                {added.has(t) ? (
-                  <span className="text-ok text-[11.5px]">Added</span>
-                ) : (
-                  <Button
-                    onClick={async () => {
-                      await act(api.addTask(['TEMPORARY INBOX'], t.replace(/\*\*/g, '')))
-                      setAdded(new Set([...added, t]))
-                    }}
-                  >
-                    <Plus size={12} /> Add
-                  </Button>
-                )}
-              </div>
-            ))}
-          </div>
-        </Card>
-      )
-    }
-  }
-  // Narrow cards that follow each other share a two-column row.
-  const rows: ReactNode[] = [<AgentPanel key="daily-assistant" />]
-  let pair: ReactNode[] = []
-  const flush = () => {
-    if (pair.length)
-      rows.push(
-        <div key={`row${rows.length}`} className="grid grid-cols-2 @max-3xl:grid-cols-1 gap-6 [&>:last-child:nth-child(odd)]:col-span-full">
-          {pair}
-        </div>
-      )
-    pair = []
-  }
-  s.home.forEach((x, i) => {
-    const r = render(x, `home${i}`)
-    if (!r) return
-    if (!r.wide) return void pair.push(r.node)
-    flush()
-    rows.push(r.node)
+    if (row.kind !== 'source') return []
+    return s.feed.results.filter((result) => !related.has(result.path) && !displayed.has(result.path) && sourceKey(result.source) === sourceKey(row.source))
+      .map((result) => {
+        displayed.add(result.path)
+        return <ResultUpdate key={result.path} result={result} title={row.title} />
+      })
   })
-  flush()
-  const summary = [
-    `${fmtDuration(plannedMin)} planned`,
-    items.events.length ? `first event ${items.events.map((e) => e.start).sort()[0].slice(11, 16)} (${fmtDuration(busyMin)} in meetings or classes)` : 'no fixed events',
-    ...(training.length ? [`training ${training.map((b) => b.start.slice(11, 16)).join(', ')}`] : []),
-    `${dueWeek.length} due this week`
-  ]
+  // Outside sources without a custom row still have a place in Updates.
+  for (const result of s.feed.results) {
+    if (!related.has(result.path) && !displayed.has(result.path)) updates.push(<ResultUpdate key={result.path} result={result} />)
+  }
 
-  const greeting = greetingFor(new Date(), today)
+  const editLayout = () => void act(api.openHomeLayout()).then((path) => path && openDoc(path))
+  const schedule = assistantSettings(s.settings.assistantSchedule)
+  const morning = schedule.slots.morning
+  const setupLeft = checklistSteps(s, openSettings, go).filter((step) => !step.done).length
+  const eventRow = (event: (typeof events)[number]) => (
+    <li key={`${event.id}:${event.start}`} className="flex gap-3 py-1">
+      <span className="w-14 shrink-0 tabular-nums text-muted">{event.allDay ? 'All day' : event.start.slice(11, 16)}</span>
+      <span className="min-w-0 break-words">{event.title}</span>
+    </li>
+  )
 
   return (
     <div className="flex-1 min-h-0 flex flex-col">
-      <Header title={greeting} sub={new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}>
-        {toLog.length > 0 && (
-          <Button kind="ghost" onClick={() => (openCalendar(today, 'day'), selectBlock(toLog[0].id))} className="text-accent" title="Blocks from today that have ended and aren't logged yet">
-            {toLog.length} block{toLog.length > 1 ? 's' : ''} to log
-          </Button>
-        )}
+      <Header title={greetingFor(now, today)} sub={now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}>
         <MissedButton />
-        <MoreMenu items={[{ label: 'Edit the Home layout', icon: <LayoutList size={14} />, onClick: () => void act(api.openHomeLayout()).then((path) => path && openDoc(path)) }]} />
-        <Button onClick={() => openCalendar(today, 'day')}>Open calendar</Button>
+        <MoreMenu items={[
+          { label: 'Assistant runs', icon: <Bot size={14} />, onClick: () => {
+            setRunsOpen(true)
+            document.getElementById('home-review')?.scrollIntoView({ block: 'nearest' })
+          } },
+          { label: 'Edit the Home layout', icon: <LayoutList size={14} />, onClick: editLayout }
+        ]} />
       </Header>
-      <div className="flex-1 overflow-y-auto">
-        <div className="max-w-5xl mx-auto px-6 @max-3xl:px-4 py-8 flex flex-col gap-6">
-          <SetupNotice />
-          <SetupChecklist />
-          <CleanupNotice />
-          <div className="text-[13px] text-muted">{summary.join(' · ')}</div>
-          {rows}
+      <div className="flex-1 min-h-0 overflow-y-auto">
+        <div className="mx-auto max-w-[760px] px-4 py-5 flex flex-col gap-4">
+          {showNow && <NowNext />}
+          <section className={panel}>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold">Today</h2>
+              <button className="text-accent hover:underline" onClick={() => openCalendar(today, 'day')}>Open calendar →</button>
+            </div>
+            <div className="mt-3 space-y-3">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className={groupTitle}>{focusConfig?.kind === 'brief' ? focusConfig.title ?? 'Focus' : 'Focus'}</h3>
+                  {focus && <RateBar kind="brief" refKey={`brief:${today}:${focus.title}`} />}
+                </div>
+                {visiblePriorities.length > 0 ? <Md text={visiblePriorities.join('\n')} labels={focusDeadlines} rank /> :
+                  !priorities.length && <p className="mt-1 text-muted">{sections.length ? 'No priorities in the brief.' :
+                    morning.enabled && !schedule.paused && hhmm(now) < morning.time
+                      ? `Up to three priorities arrive with the morning brief at ${morning.time}.` : 'Waiting for the morning brief.'}</p>}
+                {evening && completed.length > 0 && <details className="mt-1 text-muted">
+                  <summary className="cursor-pointer">{completed.length} of {priorities.length} done</summary>
+                  <Md text={completed.join('\n')} />
+                </details>}
+                {focus && brief?.codex && focus.body.split('\n').filter((line) => line.trim() && STARTS_POINT(line)).length > 3 &&
+                  <button className="mt-1 text-accent hover:underline" onClick={() => openDoc(brief.codex!.path)}>Open full brief</button>}
+              </div>
+              {toLog.length > 0 && <div>
+                <h3 className={groupTitle}>Left to log</h3>
+                {toLog.map((block) => (
+                  <div key={block.id} className="flex flex-wrap items-center gap-2 py-1">
+                    <span className="text-muted tabular-nums">{block.start.slice(11, 16)}–{block.end.slice(11, 16)}</span>
+                    <span className="flex-1 min-w-24 break-words">{block.title}</span>
+                    <Button onClick={() => void act(api.logBlock({
+                      blockId: block.id, date: today, category: block.category, title: block.title, start: block.start,
+                      plannedMin: blockMinutes(block), actualMin: blockMinutes(block), status: 'done',
+                      taskIds: block.chunks.map((chunk) => chunk.taskId)
+                    }, block.kind === 'container' ? undefined : pinFromBlock(block, block.start, block.end)), `Logged ${block.title}`)}>Log as planned</Button>
+                    <Button kind="ghost" onClick={() => { openCalendar(today, 'day'); selectBlock(block.id) }}>Adjust</Button>
+                  </div>
+                ))}
+              </div>}
+              {due.length > 0 && <div>
+                <h3 className={groupTitle}>Due</h3>
+                {due.map((task) => <div key={task.id} className="flex items-center gap-2 py-1">
+                  <button onClick={() => go('tasks')} className="flex-1 min-w-0 break-words text-left hover:underline">{inline(task.title, task.id)}</button>
+                  <span className={isOverdue(task) ? 'text-danger' : 'text-muted'}>{isOverdue(task) ? 'Overdue' : 'Today'}</span>
+                  <Button kind="ghost" onClick={() => act(api.completeTask(task.id))}>Done</Button>
+                </div>)}
+              </div>}
+              <div>
+                <h3 className={groupTitle}>Coming up</h3>
+                {!calendarReady && <p className="mt-1 text-muted">Calendar unavailable. <button className="text-accent hover:underline" onClick={() => openSettings('calendar')}>Calendar settings</button></p>}
+                {upcoming.length > 0 && <ul>{upcoming.map(eventRow)}</ul>}
+                {earlier.length > 0 && <details className="mt-1 text-muted">
+                  <summary className="cursor-pointer">{earlier.length} earlier today</summary>
+                  <ul>{earlier.map(eventRow)}</ul>
+                </details>}
+                {calendarReady && !events.length && <p className="mt-1 text-muted">Nothing scheduled today.</p>}
+                {calendarReady && events.length > 0 && !upcoming.length && !earlier.length && <p className="mt-1 text-muted">Nothing else scheduled today.</p>}
+              </div>
+            </div>
+          </section>
+          <section className={panel} id="home-review">
+            <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <h2 className="text-sm font-semibold">Needs your review {count > 0 && <span className="text-muted">· {count}</span>}</h2>
+              <AgentPanel now={now} expanded={runsOpen} onToggle={setRunsOpen} />
+            </div>
+            {!count && <p className="text-muted">Nothing to review.</p>}
+            {wraps.map((run) => <HomeRow key={run.id} kind="Wrap-up" title="Evening wrap-up" action="Review wrap-up"
+              initialOpen={evening && isoDate(new Date(run.startedAt)) === today} meta={`Assistant · ${reviewTime(run.startedAt)}`}>
+              <Markdown text={run.wrapUp?.text ?? ''} onOpenDoc={openDoc} />
+              <Button onClick={() => void act(api.saveAssistantWrapUp(run.id))}>Save wrap-up</Button>
+            </HomeRow>)}
+            {s.feed.proposals.map((proposal) => <ProposedTask key={proposal.id} proposal={proposal} result={linked.get(proposal.link ?? '')} />)}
+            {suggestions.map((text) => <HomeRow key={`${today}:${text}`} kind="Inbox" title={inline(text, text)} meta={`Daily brief · ${today}`} action="Review">
+              <p className="text-muted">Add to TEMPORARY INBOX</p>
+              <Button disabled={adding} onClick={async () => {
+                setAdding(true)
+                const saved = await act(api.addTask(['TEMPORARY INBOX'], text.replace(/\*\*/g, '')).then(() => true))
+                if (saved) setAdded((previous) => new Set([...previous, `${today}:${text}`]))
+                setAdding(false)
+              }}>Add</Button>
+            </HomeRow>)}
+            {followUps.map(({ result, text }) => <ResultSuggestion key={`${result.path}:${text}`} result={result} text={text} />)}
+            <MailDrafts refresh={s.agents} account={s.gmail.account} onCount={setMailCount} />
+            <CalendarBundles refresh={s.agents} onCount={setBundleCount} />
+          </section>
+          {updates.length > 0 && <details className={panel}>
+            <summary className="cursor-pointer font-semibold">Updates <span className="font-normal text-muted">· {updates.length}</span></summary>
+            <div className="mt-2">{updates}</div>
+          </details>}
+          <footer className="space-y-2 text-xs text-muted">
+            {setupLeft > 0 && !s.settings.checklistDismissed && <details>
+              <summary className="cursor-pointer">Setup check · {setupLeft} remaining</summary>
+              <div className="mt-2"><SetupChecklist /></div>
+            </details>}
+            <SetupNotice />
+            <CleanupNotice />
+            <button className="text-accent hover:underline" onClick={editLayout}>Edit the Home layout</button>
+          </footer>
         </div>
       </div>
-    </div>
-  )
-}
-
-function Card({ title, icon, source, children }: { title: string; icon: ReactNode; source?: string; children: ReactNode }) {
-  return (
-    <section className="rounded-xl border border-line bg-panel shadow-sm px-[18px] py-4 min-w-0">
-      <div className="flex items-center gap-2 mb-4">
-        <span className="grid place-items-center w-7 h-7 rounded-lg bg-accent-soft text-accent">{icon}</span>
-        <h2 className="text-[14px] font-semibold flex-1 min-w-0 truncate">{title}</h2>
-        {source && <span className="text-[10.5px] text-faint truncate max-w-[50%]" title={source}>{source}</span>}
+      <div className="border-t border-line bg-panel px-4 py-2">
+        <button disabled className="mx-auto block w-full max-w-[728px] rounded-md bg-sunken px-3 py-2 text-left text-sm text-muted">Ask assistant</button>
       </div>
-      {children}
-    </section>
+    </div>
   )
 }
 
@@ -197,7 +249,7 @@ const STARTS_POINT = (line: string) => !HEADING(line) && !/^\s+[-*]\s/.test(line
  * checkboxes keep their nesting. Built as React nodes, so nothing the model writes can inject markup. With `limit`, only the
  * first points show (a point keeps its nested lines and the heading above it), with a button for the rest.
  */
-function Md({ text, ranked, limit }: { text: string; ranked?: boolean; limit?: number }) {
+function Md({ text, labels, limit, rank }: { text: string; labels?: Map<string, string>; limit?: number; rank?: boolean }) {
   const [expanded, setExpanded] = useState(false)
   const lines = text.replace(/\r\n/g, '\n').split('\n').filter((l) => l.trim() && !/^\s*-{3,}\s*$/.test(l))
   const none = lines.length === 1 && /^(?:[-*]\s*)?none\.?$/i.test(lines[0].trim())
@@ -214,21 +266,22 @@ function Md({ text, ranked, limit }: { text: string; ranked?: boolean; limit?: n
     <div className="text-[13px] leading-snug flex flex-col gap-1.5">
       {shown.map((line, i) => {
         const k = `l${i}`
+        const label = labels?.get(focusKey(line))
+        const dueLabel = label && <span className={cx('ml-auto shrink-0 text-xs', label === 'Overdue' ? 'text-danger' : 'text-muted')}>{label}</span>
         const h = HEADING(line)
         if (h) return <div key={k} className="text-[11px] uppercase tracking-wide font-semibold text-faint pt-2 first:pt-0">{inline(h[1], k)}</div>
-        const n = line.match(/^\s*(\d+)[.)]\s+(.+)/)
+        const n = (rank ? `${i + 1}. ${line.replace(/^\s*(?:\d+[.)]|[-*])\s+/, '')}` : line).match(/^\s*(\d+)[.)]\s+(.+)/)
         if (n) {
           // The number is the marker: a checkbox the model adds after it ("1. [ ] …") is dropped, a checked one strikes the item through.
           const cb = n[2].match(/^\[( |x|X)\]\s*(.*)$/)
           const body = cb ? cb[2] : n[2]
           const done = Boolean(cb && cb[1] !== ' ')
-          return ranked !== false ? (
+          return (
             <div key={k} className="flex items-start gap-3 rounded-xl border border-line/60 bg-bg px-3 py-2">
               <span className="shrink-0 w-5 h-5 rounded-full grid place-items-center text-[11px] font-semibold bg-accent-soft text-accent">{n[1]}</span>
               <span className={cx('min-w-0 break-words pt-px', done && 'text-muted line-through')}>{inline(body, k)}</span>
+              {dueLabel}
             </div>
-          ) : (
-            <div key={k} className="flex gap-2"><span className="text-faint tabular-nums">{n[1]}.</span><span className={cx('min-w-0 break-words', done && 'text-muted line-through')}>{inline(body, k)}</span></div>
           )
         }
         const b = line.match(/^(\s*)[-*]\s+(\[( |x|X)\]\s+)?(.+)/)
@@ -243,10 +296,11 @@ function Md({ text, ranked, limit }: { text: string; ranked?: boolean; limit?: n
                 <span className="shrink-0 mt-[7px] w-1 h-1 rounded-full bg-faint" />
               )}
               <span className={cx('min-w-0 break-words', done && 'text-muted line-through')}>{inline(b[4], k)}</span>
+              {dueLabel}
             </div>
           )
         }
-        return <p key={k} className="min-w-0 break-words">{inline(line.trim(), k)}</p>
+        return <p key={k} className="flex gap-2 min-w-0 break-words">{inline(line.trim(), k)}{dueLabel}</p>
       })}
       {hidden > 0 && (
         <button onClick={() => setExpanded(!expanded)} className="self-start mt-1 text-[12px] font-medium text-accent hover:underline">

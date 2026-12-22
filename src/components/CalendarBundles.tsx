@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { BundleResult, CalendarBundle } from '@shared/calendar-bundles'
+import { HomeRow, reviewTime } from './HomeRow'
 import { Button } from './ui'
 
 declare global {
@@ -16,12 +17,14 @@ declare global {
 const when = (iso: string) => /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso
   : new Date(iso).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
-export function CalendarBundles({ refresh }: { refresh: unknown }) {
+export function CalendarBundles({ refresh, onCount }: { refresh: unknown; onCount: (count: number) => void }) {
   const [pending, setPending] = useState<CalendarBundle[]>([])
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const reload = () => window.calendarBundles.list().then(setPending).catch((error: Error) => setNotice(error.message))
   useEffect(() => { void reload() }, [refresh])
+
+  useEffect(() => { onCount(pending.length) }, [pending, onCount])
 
   const decide = async (bundle: CalendarBundle, accept: boolean) => {
     setBusy(true)
@@ -46,10 +49,10 @@ export function CalendarBundles({ refresh }: { refresh: unknown }) {
 
   if (!pending.length && !notice) return null
   return (
-    <section className="space-y-3">
-      <h3 className="font-semibold">Calendar proposals</h3>
+    <>
       {pending.map((bundle) => (
-        <div key={bundle.id} className="rounded-lg border border-line bg-raised p-3 space-y-2">
+        <HomeRow key={bundle.id} kind="Calendar" title={bundle.changes.map(({ change, before }) => change.action === 'create' ? change.title : before?.title).filter(Boolean).join(' · ')}
+          meta={['Assistant', `${bundle.changes.length} ${bundle.changes.length === 1 ? 'change' : 'changes'}`, bundle.createdAt && reviewTime(bundle.createdAt)].filter(Boolean).join(' · ')} action="Review changes">
           <ol className="list-decimal pl-5 space-y-2">
             {bundle.changes.map(({ change, calendar, before }, index) => (
               <li key={index}>
@@ -64,9 +67,9 @@ export function CalendarBundles({ refresh }: { refresh: unknown }) {
             <Button kind="primary" disabled={busy} onClick={() => void decide(bundle, true)}>Accept all</Button>
             <Button disabled={busy} onClick={() => void decide(bundle, false)}>Reject all</Button>
           </div>
-        </div>
+        </HomeRow>
       ))}
       {notice && <p role="status" className="whitespace-pre-line">{notice}</p>}
-    </section>
+    </>
   )
 }

@@ -35,16 +35,16 @@ Home starts with **To triage**: proposed tasks (edit, pick a heading, Accept or 
 
 ## Home layout
 
-Home's sections can be laid out from `workflows/home-layout.md` (**Home → ⋯ → Edit the Home layout** adds the file; without it the default is used). One list line per section, top to bottom:
+Home shows Now / Next, Today, Needs your review, Updates and the footer in that order. **Home → ⋯ → Edit the Home layout** opens `workflows/home-layout.md` and adds an example if it is missing. Existing files still work.
 
-| Line | Section |
+| Line | Effect |
 |---|---|
-| `- now` | The Now / next strip with the timer |
-| `- triage` | The triage list (added at the top if you leave it out) |
-| `- brief: <words> \| <title>` | The section of today's brief whose heading contains the words |
-| `- source: <name> \| <title>` | One source's results in a card of their own, taken out of the triage list; hidden while it has none |
+| `- now` | Shows the Now / Next strip with the timer in its fixed position |
+| `- triage` | Kept for compatibility. Needs your review is always shown. |
+| `- brief: <words> \| <title>` | Matches a brief heading. Priorities feed Focus, Temporary Inbox suggestions go to review, and other matched sections go to Updates. |
+| `- source: <name> \| <title>` | Places this source's results in Updates. Results linked from pending proposals are available on their review rows. |
 
-The title is optional. Narrow cards that follow each other share a row. `j` / `k` work in the triage list only.
+Titles are optional. Informational rows follow file order inside Updates. Results from other sources follow the configured rows. Pending decisions always appear in Needs your review.
 
 ## Scheduled tasks
 

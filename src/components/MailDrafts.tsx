@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { MailAction, MailApproval, MailDraft, MailText } from '@shared/mail-drafts'
+import { reviewTime } from './HomeRow'
 import { Button, Modal } from './ui'
 
 declare global {
@@ -12,7 +13,7 @@ declare global {
   }
 }
 
-export function MailDrafts({ refresh, account }: { refresh: unknown; account?: string }) {
+export function MailDrafts({ refresh, account, onCount }: { refresh: unknown; account?: string; onCount: (count: number) => void }) {
   const [drafts, setDrafts] = useState<MailDraft[]>([])
   const [editing, setEditing] = useState<MailDraft>()
   const [approval, setApproval] = useState<MailApproval>()
@@ -20,6 +21,9 @@ export function MailDrafts({ refresh, account }: { refresh: unknown; account?: s
   const [notice, setNotice] = useState('')
   const reload = () => window.mailDrafts.list().then(setDrafts).catch((error: Error) => setNotice(error.message))
   useEffect(() => { void reload() }, [refresh, account])
+
+  const count = drafts.length
+  useEffect(() => { onCount(count) }, [count, onCount])
 
   async function review(action: MailAction) {
     if (!editing || busy) return
@@ -51,13 +55,16 @@ export function MailDrafts({ refresh, account }: { refresh: unknown; account?: s
   }
 
   return <>
-    {drafts.length > 0 && <div className="mt-3 border-t border-line pt-3">
-      <h3 className="font-semibold">Mail drafts</h3>
-      {drafts.map((draft) => <div key={draft.id} className="mt-2 flex items-center gap-2 rounded-lg border border-line bg-raised p-3">
-        <span className="flex-1 break-all">{draft.subject}</span>
-        <Button onClick={() => { setEditing(draft); setNotice('') }}>Edit reply</Button>
-      </div>)}
-    </div>}
+    {drafts.map((draft) => (
+      <div key={draft.id} className="flex items-center gap-3 border-t border-line py-2.5">
+        <span className="w-16 shrink-0 text-xs text-muted">Reply</span>
+        <span className="flex-1 min-w-0 break-words">
+          <span className="block font-medium">{draft.subject}</span>
+          <span className="block text-xs text-muted">Mail triage{draft.createdAt && ` · ${reviewTime(draft.createdAt)}`}</span>
+        </span>
+        <Button onClick={() => { setEditing(draft); setNotice('') }}>Review reply</Button>
+      </div>
+    ))}
     {!editing && notice && <p role="status" className="mt-2">{notice}</p>}
     {editing && <Modal onClose={() => { if (!busy) { setApproval(undefined); setEditing(undefined) } }}>
       <div className="space-y-3 p-6">
