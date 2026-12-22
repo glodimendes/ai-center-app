@@ -7,7 +7,7 @@ The plan, open decisions, next steps and known limits. Last revised 2026-12-21. 
 The maintainer chose the simplest setup that runs soonest. Earlier directions are in `docs/history.md`.
 
 1. **MVP of everything except project management** (coordinating coding and other AI runs): **done 2026-12-21** (branch `mvp`). The assistant runs three times a day (brief, Gmail triage, wrap-up) and answers in a chat; reply drafts are sent or saved only after the user's click; Google Calendar with AI-proposed bundles applied only after the click; notifications; vault retrieval tools on the MCP server. No mail VM. A UI rework and Home v3 came with it.
-2. **MVP stable and secured** (in progress). Done: the executor as a separate process with single-use, hash-bound approvals; review findings; cleanup and docs; a live red-team run on the made-up mailbox (`docs/security/redteam-2026-12.md`). `mvp` is merged to `main` only after this step.
+2. **MVP stable and secured** (completed 2026-12-22). Done: the executor as a separate process with single-use, hash-bound approvals; review findings; cleanup and docs; a live red-team run on the made-up mailbox (`docs/security/redteam-2026-12.md`). `mvp` is merged to `main` only after this step.
 3. **Project management** (harness and UI): outside tool, built in, or a staged hybrid, decided at this step from the research in the maintainer's vault.
 4. **That version stable and secured.**
 5. **Full public release:** downloadable release, onboarding for others, clean history, contributor-ready.
@@ -41,8 +41,8 @@ Decided: **the app owns the calendar blocks it creates** (2026-11-11). The weekl
 
 ## Next
 
-- **Step 2:** merge to `main`. Log a mail broker refusal as refused (red-team open point).
-- **Check live:** chat citation clicks, and reply drafts and calendar bundles proposed from the chat.
+- **Step 2:** mail broker refusals appear as refused in the run log and are covered by tests. The maintainer approved moving to step 3 and deferring the remaining live checks.
+- **Check live later:** reply drafts and calendar bundles proposed from the chat. A live chat citation opened the expected synthetic note in the dev app on 2026-12-22.
 - **Watch recent work on a real vault** (verified in the dev app and by tests only): anything that writes a calendar; logging with a connected calendar; Google sign-in; single-day sync; checking off or skipping a repeating task; the weekly review with **Archive checked tasks**; a day rule, a habit, Wrap up, Suggest estimates, a wish (also through Codex); narrow windows and drag and drop; first launch on a fresh install.
 - **Logging:** let a wrap-up entry log the planned block it matches; move a logged entry by dragging.
 - **Vault cleanup (decided 2026-12-04; step 1 done 2026-12-11, the rest paused):** step 1 is Settings → General → Clean up. Remaining: retention settings with a **Clean up now** preview and Undo for briefs and posted results (30 days) and app data (90 days); checked tasks deleted 15 days after done (done date from the weekly log, or the day the app first saw it checked); weekly logs older than 12 weeks compacted, never deleted. Then remove the unused `agy`, `ollama` and `command` engines.

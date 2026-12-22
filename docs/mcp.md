@@ -88,7 +88,7 @@ Off until you enable them in **Settings → Notifications**. Three categories: d
 
 Open chat from Home or press ⌘J on any screen. Chat can read the plan, calendar context, tasks and the same allowed vault content as the retrieval tools. It requests a read-only Gmail snapshot only when the question calls for mail. If Gmail is disconnected or the request fails, chat can answer from the available sources. Conversation history is kept for the current session.
 
-Chat can propose tasks, Gmail reply drafts and Google Calendar bundles. Task proposals show the title and any due date or priority separately. Review proposals in chat or on Home. A task is added only when you accept it, a reply is sent or saved to Gmail only when you click the corresponding action, and a calendar bundle is applied only when you accept the complete bundle.
+Chat can propose tasks, Gmail reply drafts and Google Calendar bundles. Task proposals show the title and any due date or priority separately. Review proposals in chat or on Home. A task is added only when you accept it, a reply is sent or saved to Gmail only when you click the corresponding action, and a calendar proposal is applied only when you accept all changes or a selected subset. Accepting a subset rejects the remaining changes.
 
 ## Gmail for the assistant
 

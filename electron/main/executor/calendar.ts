@@ -85,7 +85,18 @@ export class CalendarExecutor {
 
   approve(shown: CalendarBundle) {
     const pending = this.pending.get(shown?.id)
-    if (!pending || pending.scope !== this.scope() || pending.hash !== payloadHash(shown)) {
+    if (!pending || pending.scope !== this.scope()) {
+      throw new Error('This bundle changed or is no longer available.')
+    }
+    const original = pending.bundle
+    let next = 0
+    const valid = Array.isArray(shown.changes) && shown.changes.length > 0 && shown.changes.every((change) => {
+      while (next < original.changes.length && payloadHash(original.changes[next]) !== payloadHash(change)) next++
+      if (next === original.changes.length) return false
+      next++
+      return true
+    })
+    if (!valid || payloadHash({ ...shown, changes: original.changes }) !== pending.hash) {
       throw new Error('This bundle changed or is no longer available.')
     }
     const ticket = randomUUID()
@@ -101,7 +112,7 @@ export class CalendarExecutor {
     }
     this.pending.delete(shown.id)
     let applied = 0
-    for (const [index, review] of pending.bundle.changes.entries()) {
+    for (const [index, review] of shown.changes.entries()) {
       const audit = (outcome: string) => appendFileSync(this.auditFile, JSON.stringify({
         at: new Date().toISOString(), bundle: shown.id, index, action: review.change.action, outcome
       }) + '\n', { mode: 0o600 })

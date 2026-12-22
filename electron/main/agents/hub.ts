@@ -222,7 +222,10 @@ export class AgentHub {
       try {
         return read()
       } catch (err) {
-        if (logged && err instanceof MailRefused) Object.assign(logged, { allowed: false, reason: err.message })
+        if (logged && err instanceof MailRefused) {
+          Object.assign(logged, { allowed: false, reason: err.message })
+          this.deps.changed()
+        }
         throw err
       }
     }
@@ -264,8 +267,10 @@ export class AgentHub {
     if (tool === 'mail_get') {
       const id = String((args as { id?: unknown } | null)?.id ?? '')
       const mailbox = this.mail.get(s.runId)
-      if (!mailbox) throw new Error('Call mail_list first.')
-      const mail = brokered(() => mailbox.get(id))
+      const mail = brokered(() => {
+        if (!mailbox) throw new MailRefused('Call mail_list first.')
+        return mailbox.get(id)
+      })
       if (logged) logged.detail = mail.id
       return mail
     }

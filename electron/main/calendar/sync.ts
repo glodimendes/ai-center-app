@@ -18,20 +18,22 @@ export function blockDescription(block: Block, tasks: Map<string, Task>): string
 
 export { protectedCalendar }
 
-const RRULES: Record<EventRepeat, string> = { daily: 'FREQ=DAILY', weekdays: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', weekly: 'FREQ=WEEKLY', monthly: 'FREQ=MONTHLY' }
+const RRULES = { daily: 'FREQ=DAILY', weekdays: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', weekly: 'FREQ=WEEKLY', monthly: 'FREQ=MONTHLY' }
 
 /** A repeat as an iCalendar rule (Google); the macOS helper builds the same from the name. */
-export const rrule = (repeat: EventRepeat) => `RRULE:${RRULES[repeat]}`
+export const rrule = (repeat: EventRepeat) => typeof repeat === 'string'
+  ? `RRULE:${RRULES[repeat]}`
+  : `RRULE:FREQ=${repeat.frequency.toUpperCase()};INTERVAL=${repeat.interval}`
 
 /** Why a new event of the user's own can't be created, or null. */
-export function newEventProblem(ev: { calendarId: string; title: string; start: string; end: string; repeat?: string }, calendars: CalendarInfo[], prefs: Preferences): string | null {
+export function newEventProblem(ev: { calendarId: string; title: string; start: string; end: string; repeat?: EventRepeat | string }, calendars: CalendarInfo[], prefs: Preferences): string | null {
   const cal = calendars.find((c) => c.id === ev.calendarId)
   if (!cal) return 'Pick a calendar.'
   if (protectedCalendar(cal.name, prefs.protectedCalendars)) return `"${cal.name}" is protected; the app never changes it.`
   if (!cal.writable) return `"${cal.name}" is read-only.`
   if (!ev.title.trim()) return 'The title can’t be empty.'
   if (!(new Date(ev.end).getTime() > new Date(ev.start).getTime())) return 'The end must be after the start.'
-  if (ev.repeat && !(ev.repeat in RRULES)) return 'Unknown repeat.'
+  if (ev.repeat && (typeof ev.repeat === 'string' ? !Object.hasOwn(RRULES, ev.repeat) : !ev.repeat || !['daily', 'weekly', 'monthly', 'yearly'].includes(ev.repeat.frequency) || !Number.isInteger(ev.repeat.interval) || ev.repeat.interval < 1 || ev.repeat.interval > 999)) return 'Unknown repeat.'
   // The first occurrence is the start date whatever the rule says, so it has to fit the rule.
   if (ev.repeat === 'weekdays' && [0, 6].includes(parseDate(ev.start).getDay())) return 'An event repeating on weekdays starts on a weekday.'
   return null

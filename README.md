@@ -107,7 +107,7 @@ A task line can carry optional details: `~2h` estimate, `due:2026-12-01` or `by 
 - **Outward actions need your click.** A separate executor process holds the Google sign-in. It sends a reply, saves a Gmail draft or applies a calendar bundle only after you approve that exact content; an approval works once and expires after ten minutes. A failed action is never retried by itself.
 - **Nothing is changed behind your back.** Proposals and estimates are shown before anything is written; "Update context" edits are a diff you keep or undo.
 - **Outside tools are limited.** Their results, briefs and logged time appear at once (as files in the vault); a task they propose waits for your click, and no tool of theirs completes a task or writes a calendar.
-- **Calendar safety.** Planner sync only changes events the app created (tagged), and your own events change only when you create, edit or delete them by hand. The assistant can propose up to ten Google Calendar changes at once, applied only after you accept the complete bundle. Calendars you mark as protected are never written.
+- **Calendar safety.** Planner sync only changes events the app created (tagged), and your own events change only when you create, edit or delete them by hand. The assistant can propose up to ten Google Calendar changes at once, applied only after you accept all changes or a selected subset. Accepting a subset rejects the remaining changes. Calendars you mark as protected are never written.
 
 ## Assistant chat
 

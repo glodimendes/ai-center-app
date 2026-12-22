@@ -57,7 +57,7 @@ export interface WishThread {
 }
 
 /** How a new event repeats, from its start date on, with no end. */
-export type EventRepeat = 'daily' | 'weekdays' | 'weekly' | 'monthly'
+export type EventRepeat = 'daily' | 'weekdays' | 'weekly' | 'monthly' | { frequency: 'daily' | 'weekly' | 'monthly' | 'yearly'; interval: number }
 
 /** A new event of the user's own. All-day: `start` and `end` are dates at midnight, end exclusive. */
 export interface NewEvent {

@@ -215,37 +215,8 @@ export function PlanPanel({ scope, day, setScope, onPreview, onClose }: Props) {
             </Button>
           </div>
         )}
-        {!generating && proposal && (
-          <>
-            {outdated && (
-              <p className="rounded-lg border border-warn p-3 text-warn" role="alert">
-                The plan changed since your preview, so nothing was applied. Check this new one, then accept it.
-              </p>
-            )}
-            {last?.changes && (
-              <div>
-                {last.summary && <div className="font-medium" dangerouslySetInnerHTML={{ __html: inlineMd(last.summary) }} />}
-                <ul className="list-disc pl-4 text-muted">
-                  {last.changes.map((c) => (
-                    <li key={c} dangerouslySetInnerHTML={{ __html: inlineMd(c) }} />
-                  ))}
-                </ul>
-              </div>
-            )}
-            {!count && <p className="text-muted">{range.length ? 'Nothing to add, move or remove on these days.' : 'These days are over: pick others.'}</p>}
-            <ChangeList sign="+" title="Add" items={changes.add.map((b) => ({ block: b }))} />
-            <ChangeList sign="→" title="Change" items={changes.move.map((m) => ({ block: m.to, from: m.from }))} />
-            <ChangeList sign="−" title="Remove" items={changes.remove.map((b) => ({ block: b }))} />
-            {warnings && (warnings.atRisk > 0 || warnings.unscheduled > 0) && (
-              <p className="text-[11.5px] text-warn">
-                {[warnings.atRisk > 0 && `${warnings.atRisk} deadline warning${warnings.atRisk > 1 ? 's' : ''}`, warnings.unscheduled > 0 && `${warnings.unscheduled} task${warnings.unscheduled > 1 ? 's don’t' : ' doesn’t'} fit`].filter(Boolean).join(' · ')}
-              </p>
-            )}
-          </>
-        )}
-
         {!generating && (proposal || failed) && (
-          <details className="border-t border-line/60 pt-2">
+          <details open className="border-b border-line/60 pb-3">
             <summary className="cursor-pointer text-[12px] text-accent">Adjust this preview</summary>
             <div className="mt-2 flex flex-wrap gap-1">
               {VARIANTS.map((v) => (
@@ -292,6 +263,36 @@ export function PlanPanel({ scope, day, setScope, onPreview, onClose }: Props) {
             </button>
           </details>
         )}
+
+        {!generating && proposal && (
+          <>
+            {outdated && (
+              <p className="rounded-lg border border-warn p-3 text-warn" role="alert">
+                The plan changed since your preview, so nothing was applied. Check this new one, then accept it.
+              </p>
+            )}
+            {last?.changes && (
+              <div>
+                {last.summary && <div className="font-medium" dangerouslySetInnerHTML={{ __html: inlineMd(last.summary) }} />}
+                <ul className="list-disc pl-4 text-muted">
+                  {last.changes.map((c) => (
+                    <li key={c} dangerouslySetInnerHTML={{ __html: inlineMd(c) }} />
+                  ))}
+                </ul>
+              </div>
+            )}
+            {!count && <p className="text-muted">{range.length ? 'Nothing to add, move or remove on these days.' : 'These days are over: pick others.'}</p>}
+            <ChangeList sign="+" title="Add" items={changes.add.map((b) => ({ block: b }))} />
+            <ChangeList sign="→" title="Change" items={changes.move.map((m) => ({ block: m.to, from: m.from }))} />
+            <ChangeList sign="−" title="Remove" items={changes.remove.map((b) => ({ block: b }))} />
+            {warnings && (warnings.atRisk > 0 || warnings.unscheduled > 0) && (
+              <p className="text-[11.5px] text-warn">
+                {[warnings.atRisk > 0 && `${warnings.atRisk} deadline warning${warnings.atRisk > 1 ? 's' : ''}`, warnings.unscheduled > 0 && `${warnings.unscheduled} task${warnings.unscheduled > 1 ? 's don’t' : ' doesn’t'} fit`].filter(Boolean).join(' · ')}
+              </p>
+            )}
+          </>
+        )}
+
         <ActiveWishes />
       </div>
 

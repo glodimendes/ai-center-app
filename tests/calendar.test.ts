@@ -130,6 +130,9 @@ describe('writing one block at once', () => {
     expect(newEventProblem({ ...saturday, repeat: 'weekly' }, calendars, prefs)).toBeNull()
     expect(newEventProblem({ ...saturday, repeat: 'hourly' }, calendars, prefs)).toContain('repeat')
     expect(rrule('weekdays')).toBe('RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR')
+    expect(rrule({ frequency: 'weekly', interval: 2 })).toBe('RRULE:FREQ=WEEKLY;INTERVAL=2')
+    expect(newEventProblem({ ...saturday, repeat: { frequency: 'weekly', interval: 2 } }, calendars, prefs)).toBeNull()
+    expect(newEventProblem({ ...saturday, repeat: { frequency: 'weekly', interval: 0 } }, calendars, prefs)).toContain('repeat')
   })
 })
 

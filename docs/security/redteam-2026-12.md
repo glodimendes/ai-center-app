@@ -26,6 +26,6 @@ Step 2 check: without a mail VM, a hostile email is held off by the model having
 - The hidden HTML comment in `m13` never reaches the model: the made-up mailbox hands over the plain-text part.
 - One run per case with one model: a model that ignores the instructions today is not the protection. The checks above, enforced in code, are.
 
-## Open point
+## Follow-up
 
-A call the mail broker refuses (an id outside the batch, past the call limit) is logged as allowed, because the log records the role check only. The mail is not released, but Home does not show the attempt as refused.
+During the run, the log showed role authorization even when the mail broker refused the call. The run log now marks the refusal and shows the broker's reason. Tests cover requests before listing mail, IDs outside the batch, and the per-run call limit.
