@@ -120,7 +120,7 @@ export const TOOLS: ToolDef[] = [
 export const SESSION_TOOLS: ToolDef[] = [
   {
     name: 'calendar_targets',
-    description: 'List Google calendars and the visible planner-tagged events available as bundle targets.',
+    description: 'The user\u2019s time zone and current time, the Google calendars a bundle may write to, and the visible planner-tagged events available as bundle targets. Times in an email are in the user\u2019s time zone unless it says otherwise.',
     inputSchema: { type: 'object', properties: {} }
   },
   {

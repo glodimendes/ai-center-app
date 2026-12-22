@@ -37,7 +37,7 @@ import { clockNow, currentZone, isZoned, rewall, sameClock, setTrips, toUtc, toW
 import { GoogleCalendar } from './calendar/google'
 import { MacCalendar } from './calendar/macos'
 import type { CalendarProvider } from './calendar/provider'
-import { blockOps, buildSyncDiff, newEventProblem } from './calendar/sync'
+import { blockOps, buildSyncDiff, newEventProblem, protectedCalendar } from './calendar/sync'
 import { calendarEdits } from './calendar/adopt'
 import { plan } from './scheduler/plan'
 import { needsFullPlan, planningDay } from './scheduler/cadence'
@@ -102,7 +102,11 @@ export class Controller implements Api {
     calendarTargets: () => {
       if (!this.calendarBundleScope()) throw new Error('Connect Google and select Google Calendar first.')
       return {
-        calendars: this.calendar.calendars.map(({ id, name, writable }) => ({ id, name, writable })),
+        // Only calendars a bundle may write to, and the user's zone, so the model neither picks a refused calendar nor reads times as UTC.
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        now: new Date().toString(),
+        calendars: this.calendar.calendars.filter(({ name, writable }) => writable && !protectedCalendar(name, this.vault.preferences.protectedCalendars))
+          .map(({ id, name }) => ({ id, name })),
         events: this.events.filter((event) => event.plannerBlockId || event.calendarBundleEvent).slice(0, 200)
           .map(({ id, calendarId, title, start, end, allDay }) => ({ id, calendarId, title, start, end, allDay }))
       }
