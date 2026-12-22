@@ -1,5 +1,5 @@
 import { areaColor } from '@/lib/areaColor'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChevronDown, ChevronRight, Plus, Sparkles } from 'lucide-react'
 import type { Task } from '@shared/types'
 import { fmtDuration } from '@shared/time'
@@ -10,6 +10,7 @@ import { useSaved } from '@/lib/useSaved'
 import { TASK_VIEW_SORTS } from '@/lib/taskSort'
 import { TaskTree } from '@/components/TaskRow'
 import { TaskBoard } from '@/components/TaskBoard'
+import { TaskDetail } from '@/components/TaskDetail'
 import type { GroupBy } from '@/lib/taskGroups'
 import { QuickAdd } from '@/components/QuickAdd'
 import { Button, Dot, Header, Segmented, MoreMenu, inset } from '@/components/ui'
@@ -58,6 +59,16 @@ export function Tasks() {
     }
   }
   const byId = useMemo(() => new Map(s.vault.tasks.map((t) => [t.id, t])), [s.vault.tasks])
+  const { taskId, selectTask } = useStore()
+  // Ids carry the title, so a renamed task is followed by its line (the task count tells a rename from a deletion).
+  const picked = useRef<{ file: string; line: number; count: number }>(undefined)
+  const selected = taskId
+    ? byId.get(taskId) ?? (picked.current?.count === s.vault.tasks.length ? s.vault.tasks.find((t) => t.file === picked.current!.file && t.line === picked.current!.line) : undefined)
+    : undefined
+  if (selected) picked.current = { file: selected.file, line: selected.line, count: s.vault.tasks.length }
+  useEffect(() => {
+    if (selected && selected.id !== taskId) selectTask(selected.id)
+  }, [selected, taskId, selectTask])
 
   const matches = (t: Task): boolean => {
     if (!showDone && t.done) return false
@@ -130,10 +141,11 @@ export function Tasks() {
           </label>
         )}
       </div>
+      <div className="flex-1 min-h-0 flex relative">
       {layout !== 'list' ? (
         <TaskBoard by={layout} showDone={showDone} tasks={s.vault.tasks.filter((t) => (!cat || t.category === cat) && (!query || t.title.toLowerCase().includes(query.toLowerCase())))} />
       ) : (
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 min-w-0 overflow-y-auto">
         <div className="max-w-4xl mx-auto px-5 @max-3xl:px-2 py-4">
           <QuickAdd />
           {s.vault.sections.map((sec) => {
@@ -183,6 +195,8 @@ export function Tasks() {
         </div>
       </div>
       )}
+      {selected && <TaskDetail key={selected.id} task={selected} />}
+      </div>
       {suggesting && <EstimateSuggestions onClose={() => setSuggesting(false)} />}
     </div>
   )

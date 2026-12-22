@@ -6,8 +6,10 @@ import { addDays, isoDate } from '@shared/time'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
 import { categoryOf, cx } from '@/lib/util'
-import { TaskRow } from '@/components/TaskRow'
-import { Dot, Empty, Header } from '@/components/ui'
+import { Button, Dot, Empty, Header, MoreMenu } from '@/components/ui'
+import { inline } from '@/lib/markdown'
+import { alertSummary } from '@/lib/taskMeta'
+import { readableDates, shortDay } from '@shared/tokens'
 
 // Planner warnings as a worklist: one row per task (all its problems listed), grouped by the
 // most serious one, with the fixes next to it.
@@ -56,7 +58,7 @@ export function alertItems(warnings: PlanWarning[], tasks: Task[]): AlertItem[] 
 }
 
 export function Alerts() {
-  const { state, go, day, openCalendar, selectBlock } = useStore()
+  const { state, go, day, openCalendar, selectBlock, openTask } = useStore()
   const s = state!
   const [area, setArea] = useState<string | null>(null)
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
@@ -71,11 +73,30 @@ export function Alerts() {
     openCalendar(b.start.slice(0, 10), 'day')
     selectBlock(b.id)
   }
-  const due = (task: Task, iso: string | null) => act(api.patchTask(task.id, { due: iso }), iso ? `Deadline moved to ${iso}` : 'Deadline removed')
+  const now = new Date()
+  const due = (task: Task, iso: string | null) => act(api.patchTask(task.id, { due: iso }), iso ? `Deadline moved to ${shortDay(iso, now)}` : 'Deadline removed')
+  const inDays = (n: number) => isoDate(addDays(now, n))
+  const planned = (taskId: string) => s.plan.blocks.some((b) => b.chunks.some((c) => c.taskId === taskId) && new Date(b.end) > now)
+
+  /** One next step that fits the problem; the rest wait in the row's menu. */
+  const steps = (task: Task, group: Group) => {
+    const all = [
+      { key: 'today', label: 'Move to today', onClick: () => void due(task, inDays(0)) },
+      { key: 'tomorrow', label: 'Move to tomorrow', onClick: () => void due(task, inDays(1)) },
+      { key: '3d', label: 'Move 3 days out', onClick: () => void due(task, inDays(3)) },
+      { key: 'week', label: 'Move 1 week out', onClick: () => void due(task, inDays(7)) },
+      { key: 'remove', label: 'Remove deadline', onClick: () => void due(task, null), hidden: !task.due || task.dueFromParent },
+      { key: 'done', label: 'Mark done', onClick: () => void act(api.completeTask(task.id), 'Marked done') },
+      { key: 'plan', label: 'Show in plan', onClick: () => showInPlan(task.id), hidden: !planned(task.id) },
+      { key: 'open', label: 'Open task', onClick: () => openTask(task.id) }
+    ]
+    const first = group === 'overdue' || group === 'stale' ? 'today' : group === 'risk' || task.due ? 'week' : 'open'
+    return { next: all.find((a) => a.key === first)!, rest: all.filter((a) => a.key !== first) }
+  }
 
   return (
     <div className="flex-1 min-h-0 flex flex-col">
-      <Header title="Alerts" sub={items.length ? `${items.length} to look at` : 'All clear'} />
+      <Header title="Alerts" sub={items.length ? alertSummary(items.map((i) => i.group)) : 'All clear'} />
       <div className="px-7 @max-3xl:px-4 py-2.5 border-b border-line/50">
         <div className="flex flex-wrap gap-1">
           <Chip active={!area} onClick={() => setArea(null)}>
@@ -112,43 +133,11 @@ export function Alerts() {
                 {!closed && <div className="mt-2 rounded-lg bg-panel shadow-sm divide-y divide-line">
                   {list.map((item, i) =>
                     item.task ? (
-                      <div key={item.task.id} className="px-2 py-2">
-                        <TaskRow task={item.task} showSection />
-                        <div className="pl-8 pr-2 flex flex-col gap-0.5">
-                          {item.warnings.map((w, j) => (
-                            <div key={j} className={cx('text-[12px]', j === 0 ? g.tone : 'text-muted')}>
-                              {w.detail ?? w.message}
-                            </div>
-                          ))}
-                          <div className="flex flex-wrap gap-1 mt-1.5">
-                            {(item.task.due || item.group === 'overdue' || item.group === 'risk' || item.group === 'stale') && (
-                              <>
-                                <span className="text-[11px] text-faint self-center mr-1">Deadline</span>
-                                {[
-                                  ['Today', 0],
-                                  ['Tomorrow', 1],
-                                  ['+3 days', 3],
-                                  ['+1 week', 7]
-                                ].map(([label, d]) => (
-                                  <Small key={label} onClick={() => due(item.task!, isoDate(addDays(new Date(), d as number)))}>
-                                    {label}
-                                  </Small>
-                                ))}
-                                {item.task.due && !item.task.dueFromParent && <Small onClick={() => due(item.task!, null)}>Remove</Small>}
-                                <span className="w-2" />
-                              </>
-                            )}
-                            <Small onClick={() => act(api.completeTask(item.task!.id), 'Marked done')}>Mark done</Small>
-                            {s.plan.blocks.some((b) => b.chunks.some((c) => c.taskId === item.task!.id) && new Date(b.end) > new Date()) && (
-                              <Small onClick={() => showInPlan(item.task!.id)}>Show in plan</Small>
-                            )}
-                          </div>
-                        </div>
-                      </div>
+                      <TaskAlert key={item.task.id} item={item} task={item.task} tone={g.tone} steps={steps(item.task, item.group)} onOpen={() => openTask(item.task!.id)} />
                     ) : (
                       <div key={i} className="px-4 py-2.5 flex items-center gap-3">
                         {item.warnings[0].category && <Dot color={areaColor(s, item.warnings[0].category)} />}
-                        <span className="flex-1 text-[12.5px]">{item.warnings[0].message}</span>
+                        <span className="flex-1 min-w-0 text-[12.5px]">{readableDates(item.warnings[0].message, now)}</span>
                         {(g.key === 'budget' || g.key === 'training') && <Small onClick={() => go('settings')}>Open Settings</Small>}
                         {g.key === 'conflict' && <Small onClick={() => openCalendar(day, 'week')}>Open week</Small>}
                       </div>
@@ -160,6 +149,33 @@ export function Alerts() {
           })}
         </div>
       </div>
+    </div>
+  )
+}
+
+function TaskAlert({ item, task, tone, steps, onOpen }: {
+  item: AlertItem
+  task: Task
+  tone: string
+  steps: { next: { label: string; onClick: () => void }; rest: { label: string; onClick: () => void; hidden?: boolean }[] }
+  onOpen: () => void
+}) {
+  const s = useStore((st) => st.state)!
+  const now = new Date()
+  return (
+    <div className="flex items-start gap-3 px-3 py-2.5">
+      <Dot color={areaColor(s, task.category)} className="mt-1.5" />
+      <div className="flex-1 min-w-0">
+        <button onClick={onOpen} className="block max-w-full text-left text-[13px] break-words hover:underline">{inline(task.title, task.id)}</button>
+        <div className="text-[11px] text-faint truncate">{task.section.join(' › ')}</div>
+        {item.warnings.map((w, j) => (
+          <div key={j} className={cx('text-[12px]', j === 0 ? tone : 'text-muted')}>
+            {readableDates(w.detail ?? w.message, now)}
+          </div>
+        ))}
+      </div>
+      <Button onClick={steps.next.onClick}>{steps.next.label}</Button>
+      <MoreMenu items={steps.rest} />
     </div>
   )
 }

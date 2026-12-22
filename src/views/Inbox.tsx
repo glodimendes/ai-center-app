@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { ArrowRight, Check, Trash2 } from 'lucide-react'
 import type { InboxItem, Task } from '@shared/types'
 import { inlineMd } from '@/lib/util'
+import { shortDay, taskInWords } from '@shared/tokens'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
 import { Button, Dot, Empty, Header } from '@/components/ui'
@@ -41,7 +42,7 @@ export function InboxView() {
           {!s.vault.inbox.length && <Empty>Inbox is empty.</Empty>}
           {[...byDate].map(([date, items]) => (
             <section key={date} className="mt-6">
-              <h3 className="text-[12px] text-faint mb-1">{date}</h3>
+              <h3 className="text-[12px] text-faint mb-1">{date ? shortDay(date, new Date()) : 'No date'}</h3>
               {items.map((i) => (
                 <Item key={i.id} item={i} />
               ))}
@@ -62,13 +63,13 @@ function Item({ item }: { item: InboxItem }) {
     <div className="group py-1.5 px-2 -mx-2 rounded-lg hover:bg-hover/70">
       <div className="flex items-center gap-2">
         <span className="flex-1 min-w-0 break-words text-[13px]">
-          <span dangerouslySetInnerHTML={{ __html: inlineMd(item.text) }} />
+          <span dangerouslySetInnerHTML={{ __html: inlineMd(taskInWords(item.text, new Date())) }} />
           {item.topic && <span className="ml-2 text-[11px] text-faint">{item.topic}</span>}
         </span>
-        <Button kind="ghost" onClick={() => setMoving(!moving)} label="Make task" className="opacity-0 group-hover:opacity-100">
-          <ArrowRight size={13} />
+        <Button kind="ghost" onClick={() => setMoving(!moving)}>
+          <ArrowRight size={13} /> Make task
         </Button>
-        <Button kind="danger" onClick={() => act(api.removeInbox(item.id))} className="opacity-0 group-hover:opacity-100" title="Remove">
+        <Button kind="danger" onClick={() => act(api.removeInbox(item.id))} className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100" title="Remove">
           <Trash2 size={13} />
         </Button>
       </div>

@@ -1,5 +1,6 @@
 import type { CalendarBundle } from '@shared/calendar-bundles'
 import { weekStart } from '@shared/time'
+import { taskInWords } from '@shared/tokens'
 import { useEffect, useRef, useState } from 'react'
 import { chatPrompt, type ChatDecision } from '@/lib/assistantChat'
 import { api } from '@/lib/api'
@@ -133,7 +134,7 @@ export function AssistantChat({ open, close, view, onBundles }: { open: boolean;
         <MailDrafts chatOnly account={state.gmail.account} refresh={state.agents} />
         <CalendarBundles chatOnly refresh={state.agents} onPending={onBundles} />
         {decisions.map(({ title, outcome }, index) => <div key={index} className="rounded-md border border-line p-2">
-          <p className="font-medium">{title}</p>
+          <p className="font-medium">{taskInWords(title, new Date())}</p>
           <p className="whitespace-pre-wrap text-muted">{outcome}</p>
         </div>)}
       </div>

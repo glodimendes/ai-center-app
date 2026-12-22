@@ -39,7 +39,7 @@ export function CommandPalette({ onClose, onUpdateContext }: { onClose: () => vo
     out.push({ id: 'refresh', label: 'Refresh calendar', run: () => void act(api.refreshCalendar(), 'Calendar refreshed') })
     for (const d of docs) out.push({ id: 'doc:' + d.path, label: d.title, hint: d.group, run: () => openDoc(d.path) })
     for (const t of state?.vault.tasks.filter((t) => !t.done) ?? [])
-      out.push({ id: 'task:' + t.id, label: plainTitle(t), hint: t.section.join(' › '), run: () => go('tasks') })
+      out.push({ id: 'task:' + t.id, label: plainTitle(t), hint: t.section.join(' › '), run: () => useStore.getState().openTask(t.id) })
     return out
   }, [q, docs, state, go, openDoc, onUpdateContext])
 

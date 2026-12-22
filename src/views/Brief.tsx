@@ -8,6 +8,7 @@ import { isoDate } from '@shared/time'
 import { isAppOnlyLog } from '@shared/record'
 import { sourceKey, briefSuggestions, focusKey } from '@shared/home'
 import { assistantSettings, hhmm } from '@shared/schedule'
+import { taskInWords } from '@shared/tokens'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
 import { blockMinutes, logFor, pinFromBlock } from '@/lib/plan'
@@ -31,7 +32,7 @@ const groupTitle = 'text-xs font-semibold text-muted uppercase tracking-wide'
 
 export function Brief({ onReviewCount, onOpenChat }: { onReviewCount: (count: number) => void; onOpenChat: () => void }) {
   const s = useStore((st) => st.state)!
-  const { openCalendar, selectBlock, openDoc, go } = useStore()
+  const { openCalendar, selectBlock, openDoc, openTask, go } = useStore()
   const openSettings = useOpenSettings()
   const now = useNow()
   const today = isoDate(now)
@@ -179,7 +180,7 @@ export function Brief({ onReviewCount, onOpenChat }: { onReviewCount: (count: nu
               {due.length > 0 && <div>
                 <h3 className={groupTitle}>Due</h3>
                 {due.map((task) => <div key={task.id} className="flex items-center gap-2 py-1">
-                  <button onClick={() => go('tasks')} className="flex-1 min-w-0 break-words text-left hover:underline">{inline(task.title, task.id)}</button>
+                  <button onClick={() => openTask(task.id)} className="flex-1 min-w-0 break-words text-left hover:underline">{inline(task.title, task.id)}</button>
                   <span className={isOverdue(task) ? 'text-danger' : 'text-muted'}>{isOverdue(task) ? 'Overdue' : 'Today'}</span>
                   <Button kind="ghost" onClick={() => act(api.completeTask(task.id))}>Done</Button>
                 </div>)}
@@ -210,7 +211,7 @@ export function Brief({ onReviewCount, onOpenChat }: { onReviewCount: (count: nu
               <Button onClick={() => void act(api.dismissAssistantWrapUp(run.id))}>Dismiss wrap-up</Button>
             </HomeRow>)}
             {s.feed.proposals.map((proposal) => <ProposedTask key={proposal.id} proposal={proposal} result={linked.get(proposal.link ?? '')} />)}
-            {suggestions.map((text) => <HomeRow key={`${today}:${text}`} kind="Inbox" title={inline(text, text)} meta={`Daily brief · ${today}`} action="Review">
+            {suggestions.map((text) => <HomeRow key={`${today}:${text}`} kind="Inbox" title={inline(taskInWords(text, now), text)} meta={`Daily brief · ${today}`} action="Review">
               <p className="text-muted">Add to TEMPORARY INBOX</p>
               <Button disabled={adding} onClick={async () => {
                 setAdding(true)

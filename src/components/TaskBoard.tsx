@@ -5,7 +5,8 @@ import type { Task } from '@shared/types'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
 import { dropPatch, groupTasks, statusOf, type GroupBy } from '@/lib/taskGroups'
-import { categoryOf, cx, inlineMd, relDay } from '@/lib/util'
+import { categoryOf, cx, inlineMd } from '@/lib/util'
+import { shortDay } from '@shared/tokens'
 import { TaskRow } from './TaskRow'
 import { Dot, Popover } from './ui'
 
@@ -72,7 +73,7 @@ function Card({ task, movable }: { task: Task; movable: boolean }) {
         <div className="mt-1 flex items-center gap-1.5 text-[10.5px] text-faint">
           <Dot color={areaColor(s, task.category)} />
           <span className="truncate">{parent ? parent.title.replace(/\*\*|`/g, '') : task.section.join(' › ') || cat.label}</span>
-          {task.due && <span className={cx('ml-auto shrink-0', isOverdue(task) && !task.done && 'text-danger font-semibold')}>{relDay(dueDay(task))}</span>}
+          {task.due && <span className={cx('ml-auto shrink-0', isOverdue(task) && !task.done && 'text-danger font-semibold')}>{shortDay(dueDay(task), new Date())}</span>}
         </div>
       </button>
       {open && (

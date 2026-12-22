@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { proseInWords } from '@shared/tokens'
 import { renderMath } from './math'
 import { MATH_INLINE_SOURCE, parseSegments, type Block, type Item } from './mdparse'
 
@@ -14,6 +15,7 @@ export function inline(text: string, key = '', opts: MdOptions = {}): ReactNode[
   let last = 0
   let m: RegExpExecArray | null
   let i = 0
+  const today = new Date()
   const doc = (label: string, path: string, k: string) =>
     opts.onOpenDoc ? (
       <button key={k} onClick={() => opts.onOpenDoc!(path)} className="text-accent underline underline-offset-2 decoration-dotted hover:decoration-solid">
@@ -23,7 +25,7 @@ export function inline(text: string, key = '', opts: MdOptions = {}): ReactNode[
       <span key={k} className="text-accent">{label}</span>
     )
   while ((m = re.exec(text))) {
-    if (m.index > last) out.push(text.slice(last, m.index))
+    if (m.index > last) out.push(proseInWords(text.slice(last, m.index), today))
     const t = m[0]
     const k = `${key}${i++}`
     if (t === '\\$') out.push('$')
@@ -41,7 +43,7 @@ export function inline(text: string, key = '', opts: MdOptions = {}): ReactNode[
     } else out.push(<em key={k}>{inline(t.slice(1, -1), k, opts)}</em>)
     last = m.index + t.length
   }
-  if (last < text.length) out.push(text.slice(last))
+  if (last < text.length) out.push(proseInWords(text.slice(last), today))
   return out
 }
 

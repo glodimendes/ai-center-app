@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { ChevronLeft, ChevronRight, ClipboardCheck } from 'lucide-react'
 import { addDays, fmtDuration, isoDate, isoWeek, parseDate, weekStart } from '@shared/time'
 import { summarizeBaseline } from '@shared/ratings'
+import { dayWords } from '@shared/tokens'
 import { useStore } from '@/store/app'
 import { cx, inlineMd } from '@/lib/util'
 import { BudgetBars } from '@/components/BudgetBars'
@@ -21,6 +22,7 @@ export function Review() {
   const actual = log.reduce((a, l) => a + l.actualMin, 0)
   const planned = log.reduce((a, l) => a + l.plannedMin, 0)
   const base = summarizeBaseline(s.vault.weeks[week])
+  const missed = s.vault.weeks[week]?.ratings?.filter((r) => r.missed) ?? []
   const skipped = log.filter((l) => l.status === 'skipped').length
   const weekEnd = isoDate(addDays(start, 6))
   const slipped = s.vault.tasks.filter((t) => !t.done && t.due && !t.dueFromParent && t.due <= weekEnd)
@@ -57,6 +59,18 @@ export function Review() {
             <Stat label="Rated useful" value={base.rated ? `${base.useful} of ${base.rated}` : 'No taps yet'} note="triage cards and the brief" />
             <Stat label="Missed" value={String(base.misses)} note="“Something was missed” on Home" />
           </div>
+
+          {missed.length > 0 && (
+            <div className="-mt-3 mb-6">
+              <h3 className="text-[12.5px] font-semibold mb-1">Missed this week</h3>
+              {missed.map((r, i) => (
+                <div key={i} className="flex gap-3 py-1 text-[12.5px]">
+                  <span className="shrink-0 text-muted">{dayWords(r.date, new Date())}</span>
+                  <span className="min-w-0 break-words">{r.note || 'No note'}</span>
+                </div>
+              ))}
+            </div>
+          )}
 
           <h2 className="text-[14px] font-semibold mb-3">Budgets</h2>
           <BudgetBars week={week} wide />

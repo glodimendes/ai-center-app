@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { parseTokens } from '@shared/tokens'
+import { parseTokens, taskInWords } from '@shared/tokens'
 import { defaultSection, type Proposal, type ResultItem } from '@shared/feed'
 import { reportChatDecision } from '@/lib/assistantChat'
 import { api } from '@/lib/api'
@@ -16,8 +16,11 @@ export function ProposedTask({ proposal, result }: { proposal: Proposal; result?
   const openDoc = useStore((st) => st.openDoc)
   const section = defaultSection(sections, heading)
   const meta = [proposal.source, reviewTime(proposal.createdAt), proposal.source === 'Chat' && 'Nothing happens until you click'].filter(Boolean).join(' · ')
-  const { title, due, dueZone, priority } = parseTokens(text, new Date())
-  const trailing = [due && `Due ${due}${dueZone ? ` (${dueZone})` : ''}`, priority && `${priority[0].toUpperCase()}${priority.slice(1)} priority`].filter(Boolean).join(' · ')
+  const now = new Date()
+  const { title } = parseTokens(text, now)
+  // Everything after the title; empty for a plain line.
+  const words = taskInWords(text, now)
+  const trailing = words === text ? '' : words.slice(title.length).replace(/^ · /, '')
   return (
     <HomeRow kind="Task" title={inline(title || 'Proposed task', proposal.id)} meta={meta} trailing={trailing} initialOpen={proposal.source === 'Chat'}>
       {result ? (
@@ -28,7 +31,7 @@ export function ProposedTask({ proposal, result }: { proposal: Proposal; result?
       ) : proposal.link && <p className="break-all text-muted">{proposal.link}</p>}
       {proposal.note && <Markdown text={proposal.note} onOpenDoc={openDoc} />}
       {/* The chat column is narrow: the input cuts a long line off, so the whole of it is shown too. */}
-      {proposal.source === 'Chat' && <p className="whitespace-pre-wrap break-words">{text}</p>}
+      {proposal.source === 'Chat' && <p className="whitespace-pre-wrap break-words">{taskInWords(text, now)}</p>}
       <form className="flex flex-wrap items-center gap-2" onSubmit={(event) => {
         event.preventDefault()
         if (section && text.trim()) void act(api.feedAccept(proposal.id, text, section).then(() => reportChatDecision(proposal.source, text, 'Added to Tasks by your click.')), `Added to ${section.join(' › ')}`)
@@ -72,7 +75,7 @@ export function ResultSuggestion({ result, text }: { result: ResultItem; text: s
   const openDoc = useStore((st) => st.openDoc)
   const section = defaultSection(sections, heading)
   return (
-    <HomeRow kind="Task" title={inline(text, text)} meta={`${result.source} · ${reviewTime(result.created)}`}>
+    <HomeRow kind="Task" title={inline(taskInWords(text, new Date()), text)} meta={`${result.source} · ${reviewTime(result.created)}`}>
       <button className="text-accent underline" onClick={() => openDoc(result.path)}>{result.title}</button>
       <div className="flex flex-wrap items-center gap-2">
         <SectionSelect sections={sections} value={section} onChange={setHeading} />

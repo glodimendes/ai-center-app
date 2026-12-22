@@ -35,6 +35,10 @@ interface Store {
   planOpen: boolean
   setPlanOpen: (open: boolean) => void
   selectedBlockId: string | null
+  /** The task whose details the Tasks view shows. */
+  taskId: string | null
+  selectTask: (id: string | null) => void
+  openTask: (id: string) => void
   docPath: string | null
   toasts: Toast[]
   setState: (s: AppState) => void
@@ -72,6 +76,9 @@ export const useStore = create<Store>((set, get) => ({
   planOpen: false,
   setPlanOpen: (planOpen) => set({ planOpen, ...(planOpen ? { selectedBlockId: null } : {}) }),
   selectedBlockId: null,
+  taskId: null,
+  selectTask: (taskId) => set({ taskId }),
+  openTask: (taskId) => set({ taskId, view: 'tasks' }),
   docPath: null,
   toasts: [],
   setState: (state) => {
