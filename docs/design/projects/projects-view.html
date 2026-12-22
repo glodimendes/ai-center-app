@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Projects view mockup</title>
+<!-- AI Center · Projects view (step 3) mockup. Self-contained: no network, system font only. Made-up neutral data. -->
+<style>
+/* ---------- AI Center tokens (copied from src/styles.css) + proposed ones (marked NEW) ---------- */
+.win {
+  --bg:#f5f5f7; --panel:#fff; --sunken:#e9e9ed; --line:#e0e0e4; --line-strong:#c9c9cf;
+  --ink:#1d1d1f; --muted:#5d5d63; --faint:#67676e;
+  --accent:#24633d; --accent-soft:#e1efe6; --accent-btn:#265537; --focus:rgba(38,85,55,.24);
+  --danger:#bf2d2a; --danger-soft:#fdeceb; --warn:#a8500a; --warn-soft:#fff4e5; --ok:#1c723c; --ok-soft:#e6f5eb;
+  --raised:#fff; --window:#fff; --seg:#fff; --sidebar:#e9e9ec; --panel-side:#fafafb; --hover:rgba(0,0,0,.045);
+  --shadow-xs:0 0 0 .5px rgb(0 0 0/8%),0 1px 1px rgb(0 0 0/5%);
+  --shadow-sm:0 0 0 .5px rgb(0 0 0/9%),0 1px 2px rgb(0 0 0/4%);
+  --shadow-pop:0 22px 60px rgb(0 0 0/25%),0 0 0 .5px rgb(0 0 0/18%);
+  --area-blue:#3b6fe0; --area-orange:#dd7a22; --area-violet:#7c5ce6; --area-cyan:#1a90c4; --area-slate:#6b7489;
+  /* NEW (proposed for src/styles.css) */
+  --size-topbar:52px; --size-projects:240px; --size-chat-lane:46rem; --size-side-panel:280px;
+  --radius-composer:16px;
+  --shadow-composer:0 0 0 .5px rgb(0 0 0/9%),0 4px 14px rgb(0 0 0/6%);
+  --chart-fill:color-mix(in srgb,var(--accent) 12%,transparent);
+  --chart-grid:#ededf0;
+  --page-label:color-mix(in srgb,var(--sunken) 70%,var(--window));
+}
+.win[data-theme=dark] {
+  color-scheme:dark;
+  --bg:#1e1e20; --panel:#28282b; --sunken:#1a1a1c; --line:#38383c; --line-strong:#4a4a4f;
+  --ink:#f2f2f4; --muted:#a9a9b0; --faint:#98989f;
+  --accent:#6fcb92; --accent-soft:#1b3324; --accent-btn:#367f53; --focus:rgba(95,191,134,.32);
+  --danger:#ff7b72; --danger-soft:#3a1818; --warn:#f0b35a; --warn-soft:#2e2312; --ok:#6fd291; --ok-soft:#12301e;
+  --raised:#2e2e31; --window:#1e1e20; --seg:#4a4a4f; --sidebar:#2a2a2d; --panel-side:#232325; --hover:rgba(255,255,255,.06);
+  --shadow-xs:0 0 0 .5px rgb(255 255 255/8%); --shadow-sm:0 0 0 .5px rgb(255 255 255/8%);
+  --shadow-pop:0 22px 60px rgb(0 0 0/60%),0 0 0 .5px rgb(255 255 255/12%);
+  --area-blue:#6f9bff; --area-orange:#ff9f4a; --area-violet:#a58cff; --area-cyan:#4cb8e6; --area-slate:#9aa3b8;
+  --shadow-composer:0 0 0 .5px rgb(255 255 255/10%),0 4px 14px rgb(0 0 0/40%);
+  --chart-grid:#303033;
+}
+
+/* ---------- page + mockup controls (not part of the design) ---------- */
+* { box-sizing:border-box; }
+html,body { margin:0; height:100%; }
+body { background:#d9d9de; font:13px/1.45 -apple-system,BlinkMacSystemFont,'SF Pro Text',system-ui,sans-serif; -webkit-font-smoothing:antialiased; color:#1d1d1f; }
+body.dark { background:#0f0f10; color:#f2f2f4; }
+.mock { display:flex; flex-wrap:wrap; gap:8px 18px; align-items:center; padding:10px 16px; font-size:12px; }
+.mock b { font-weight:600; margin-right:4px; }
+.mock .grp { display:flex; align-items:center; gap:6px; }
+.mock button { font:inherit; border:0; border-radius:6px; padding:3px 9px; background:rgb(127 127 127/.18); color:inherit; cursor:pointer; }
+.mock button[aria-pressed=true] { background:#265537; color:#fff; }
+.mock .hint { opacity:.7; }
+.stage { padding:0 16px 16px; display:flex; justify-content:center; }
+
+/* ---------- window ---------- */
+.win { width:100%; max-width:1320px; height:calc(100vh - 64px); min-height:620px; display:flex; position:relative; overflow:hidden;
+  border-radius:12px; box-shadow:var(--shadow-pop); background:var(--window); color:var(--ink); font-size:13px; }
+.win[data-narrow=true] { max-width:640px; }
+.win button { font:inherit; color:inherit; }
+.win :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.lights { display:flex; gap:8px; padding:18px 0 0 18px; height:var(--size-topbar); }
+.lights i { width:12px; height:12px; border-radius:50%; background:var(--line-strong); }
+svg.i { width:15px; height:15px; flex:none; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+
+/* app rail (variant A, and narrow) */
+.rail { width:84px; flex:none; background:var(--sidebar); border-right:1px solid var(--line); display:flex; flex-direction:column; align-items:center; }
+.rail .lights { padding:18px 0 0; justify-content:center; width:100%; }
+.rail a { width:44px; height:36px; display:grid; place-items:center; border-radius:8px; color:var(--accent); margin:2px 0; }
+.rail a svg.i { width:18px; height:18px; }
+.rail a.on { background:var(--accent-btn); color:#fff; }
+.rail a:not(.on):hover { background:var(--hover); }
+.rail .sp { flex:1; }
+
+/* sidebars */
+.side { flex:none; background:var(--sidebar); border-right:1px solid var(--line); display:flex; flex-direction:column; overflow-y:auto; }
+.side.projects { width:var(--size-projects); }
+.side.app { width:216px; }
+.side .lights.inrow { padding-left:18px; }
+.side .head { display:flex; align-items:center; justify-content:space-between; padding:0 14px 6px 18px; height:var(--size-topbar); }
+.side .head h2 { margin:0; font-size:15px; font-weight:700; }
+.brand { display:flex; align-items:center; gap:7px; font-weight:700; font-size:13px; padding:4px 18px 10px; }
+.brand svg { width:18px; height:18px; color:var(--accent); }
+.search { margin:0 10px 8px; height:28px; border-radius:8px; background:var(--sunken); display:flex; align-items:center; gap:6px; padding:0 9px; color:var(--faint); font-size:12.5px; }
+.label { font-size:11px; font-weight:600; color:var(--muted); padding:12px 18px 4px; }
+.row { display:flex; align-items:center; gap:9px; height:30px; margin:1px 8px; padding:0 10px; border-radius:8px; cursor:pointer; border:0; background:none; width:calc(100% - 16px); text-align:left; }
+.row:hover { background:var(--hover); }
+.row .ic { color:var(--accent); display:grid; }
+.row .dot { width:8px; height:8px; border-radius:50%; flex:none; background:var(--a); }
+.row .nm { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.row .ct { font-size:11.5px; color:var(--faint); font-variant-numeric:tabular-nums; }
+.row.sub { padding-left:30px; }
+.row.on { background:var(--accent-btn); color:#fff; }
+.row.on .ic, .row.on .ct { color:#fff; }
+.row.on .dot { box-shadow:0 0 0 1.5px #fff; }
+
+/* main */
+.main { flex:1; min-width:0; display:flex; flex-direction:column; }
+.top { height:var(--size-topbar); flex:none; display:flex; align-items:center; gap:10px; padding:0 14px 0 20px; border-bottom:1px solid var(--line); background:var(--window); }
+.top .sp { flex:1; }
+.tabs { display:flex; gap:2px; padding:2px; background:var(--sunken); border-radius:7px; }
+.tabs button { white-space:nowrap; border:0; background:none; height:24px; padding:0 12px; border-radius:5px; font-size:12.5px; font-weight:500; color:var(--muted); cursor:pointer; }
+.tabs button[aria-selected=true] { background:var(--seg); color:var(--ink); box-shadow:var(--shadow-xs); }
+.tabs.small button { height:22px; padding:0 9px; font-size:12px; }
+.btn { height:28px; padding:0 10px; display:inline-flex; align-items:center; gap:6px; border-radius:8px; border:0; background:none; color:var(--muted); font-size:12.5px; font-weight:500; cursor:pointer; white-space:nowrap; }
+.btn:hover { background:var(--hover); color:var(--ink); }
+.btn.def { background:var(--panel); color:var(--ink); box-shadow:var(--shadow-xs); }
+.btn.pri { background:var(--accent-btn); color:#fff; }
+.btn.icon { width:28px; padding:0; justify-content:center; }
+.btn[aria-pressed=true] { background:var(--sunken); color:var(--ink); }
+.fresh { font-size:11.5px; color:var(--faint); white-space:nowrap; }
+.picker { height:28px; display:inline-flex; align-items:center; gap:7px; padding:0 8px 0 10px; border-radius:8px; border:0; background:var(--panel); box-shadow:var(--shadow-xs); font-weight:600; cursor:pointer; max-width:190px; }
+.picker .dot { width:8px; height:8px; border-radius:50%; background:var(--a); flex:none; }
+.picker span.nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.menu { position:absolute; top:46px; left:94px; width:230px; background:var(--raised); border-radius:10px; box-shadow:var(--shadow-pop); padding:5px 0; z-index:30; }
+.menu .row { height:28px; }
+.body { flex:1; min-height:0; display:flex; position:relative; }
+.scroll { flex:1; min-width:0; overflow-y:auto; background:var(--bg); }
+
+/* dashboard */
+.dash { max-width:1080px; margin:0 auto; padding:22px 28px 32px; }
+.win[data-narrow=true] .dash { padding:16px; }
+.title { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 12px; margin-bottom:16px; }
+.title h1 { margin:0; font-size:22px; font-weight:700; letter-spacing:-.01em; }
+.chip { display:inline-flex; align-items:center; gap:6px; font-size:11.5px; color:var(--muted); }
+.chip .dot { width:8px; height:8px; border-radius:50%; background:var(--a); }
+.grid2 { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); gap:16px; }
+.grid3 { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin-top:16px; }
+.win[data-narrow=true] .grid2, .win[data-narrow=true] .grid3 { grid-template-columns:1fr; }
+@container (max-width:860px) { .grid3 { grid-template-columns:1fr 1fr; } }
+.card { background:var(--panel); border-radius:10px; box-shadow:var(--shadow-sm); padding:14px 16px; min-width:0; }
+.card h3 { margin:0; font-size:13px; font-weight:600; color:var(--muted); }
+.card .kpi { font-size:20px; font-weight:700; font-variant-numeric:tabular-nums; margin-top:4px; }
+.card .kpi small { font-size:12px; font-weight:500; color:var(--muted); margin-left:6px; }
+.card .cap { font-size:11.5px; color:var(--faint); }
+.chart { display:block; width:100%; height:auto; margin-top:8px; }
+.chart text { font-size:10.5px; fill:var(--faint); font-variant-numeric:tabular-nums; }
+.donutwrap { display:flex; align-items:center; gap:18px; margin-top:10px; flex-wrap:wrap; }
+.donut text.big { font-size:20px; font-weight:700; fill:var(--ink); }
+.donut text.small { font-size:11px; fill:var(--muted); }
+.legend { list-style:none; margin:0; padding:0; display:grid; gap:6px; font-size:12.5px; }
+.legend li { display:flex; align-items:center; gap:8px; }
+.legend i { width:10px; height:10px; border-radius:3px; background:var(--c); }
+.legend b { font-weight:600; font-variant-numeric:tabular-nums; margin-left:auto; padding-left:14px; }
+.list { list-style:none; margin:8px 0 0; padding:0; }
+.list li { display:flex; gap:10px; align-items:baseline; padding:7px 0; border-top:1px solid var(--line); }
+.list li:first-child { border-top:0; }
+.list .t { flex:1; min-width:0; overflow-wrap:anywhere; }
+.list .m { font-size:11.5px; color:var(--muted); white-space:nowrap; }
+.list .m.warn { color:var(--warn); font-weight:600; } .list .m.danger { color:var(--danger); font-weight:600; }
+.list .b { width:6px; height:6px; border-radius:50%; background:var(--line-strong); flex:none; transform:translateY(-2px); }
+.empty { color:var(--muted); padding:8px 0 2px; }
+.foot { margin-top:16px; display:flex; flex-wrap:wrap; gap:6px 16px; align-items:center; color:var(--muted); font-size:12px; }
+.foot a { color:var(--accent); text-decoration:none; font-weight:500; }
+
+/* own page */
+.pagelabel { display:flex; align-items:center; gap:7px; min-height:28px; padding:5px 12px; font-size:11.5px; color:var(--muted); background:var(--page-label); border-bottom:1px solid var(--line); border-radius:10px 10px 0 0; }
+.pagelabel code { font:11.5px ui-monospace,'SF Mono',monospace; color:var(--ink); overflow-wrap:anywhere; }
+.pagebox { border-radius:10px; box-shadow:var(--shadow-sm); overflow:hidden; background:var(--panel); }
+.pagebox iframe { display:block; width:100%; height:520px; border:0; background:#fff; }
+
+/* workspace */
+.ws { flex:1; min-width:0; display:flex; flex-direction:column; background:var(--window); position:relative; }
+.lane { flex:1; overflow-y:auto; }
+.lane .inner { max-width:var(--size-chat-lane); margin:0 auto; padding:28px 24px 12px; }
+.msg-u { margin:0 0 18px auto; max-width:78%; background:var(--sunken); padding:9px 13px; border-radius:16px; width:fit-content; }
+.msg-a { margin:0 0 18px; line-height:1.6; }
+.msg-a .who { font-size:11.5px; color:var(--faint); margin-bottom:2px; }
+.msg-a p { margin:0 0 6px; }
+.res { display:flex; gap:10px; align-items:center; background:var(--panel); box-shadow:var(--shadow-sm); border-radius:10px; padding:10px 12px; margin:8px 0; }
+.res .ic { color:var(--accent); display:grid; }
+.res .t { flex:1; } .res .m { font-size:11.5px; color:var(--muted); }
+.composer-wrap { padding:0 24px 18px; }
+.composer { max-width:var(--size-chat-lane); margin:0 auto; background:var(--raised); border-radius:var(--radius-composer); box-shadow:var(--shadow-composer); padding:12px 12px 8px 16px; }
+.composer textarea { width:100%; border:0; resize:none; background:none; font:inherit; font-size:13.5px; color:var(--ink); height:44px; outline:none; }
+.composer textarea::placeholder { color:var(--faint); }
+.composer .bar { display:flex; align-items:center; gap:6px; }
+.composer .bar .sp { flex:1; }
+.composer .send { width:28px; height:28px; border-radius:50%; border:0; background:var(--accent-btn); color:#fff; display:grid; place-items:center; cursor:pointer; }
+.composer.off { opacity:.55; }
+.composer.off .send { background:var(--line-strong); cursor:default; }
+.pill { height:24px; display:inline-flex; align-items:center; gap:5px; padding:0 8px; border-radius:7px; font-size:12px; color:var(--muted); background:var(--sunken); }
+.placeholder { position:absolute; inset:0 0 96px 0; display:grid; place-items:center; padding:24px; }
+.placeholder .box { max-width:380px; text-align:center; }
+.placeholder .mark { width:40px; height:40px; border-radius:12px; display:grid; place-items:center; margin:0 auto 12px; background:var(--accent-soft); color:var(--accent); }
+.placeholder .mark svg.i { width:20px; height:20px; }
+.placeholder h2 { margin:0 0 6px; font-size:15px; font-weight:600; }
+.placeholder p { margin:0 0 14px; color:var(--muted); line-height:1.5; }
+.placeholder .stage-tag { display:inline-block; font-size:11px; font-weight:600; color:var(--muted); background:var(--sunken); border-radius:6px; padding:2px 7px; margin-bottom:10px; }
+
+/* side panel */
+.panel { width:var(--size-side-panel); flex:none; border-left:1px solid var(--line); background:var(--panel-side); display:flex; flex-direction:column; min-height:0; }
+.panel .ph { display:flex; align-items:center; gap:6px; padding:10px 10px 8px 12px; }
+.panel .ph .sp { flex:1; }
+.panel .pb { flex:1; overflow-y:auto; padding:0 12px 14px; }
+.panel .sect { font-size:11px; font-weight:600; color:var(--muted); margin:10px 2px 4px; }
+.prow { display:flex; gap:9px; align-items:flex-start; padding:7px 4px; border-top:1px solid var(--line); font-size:12.5px; }
+.prow:first-of-type { border-top:0; }
+.prow .cb { width:14px; height:14px; border-radius:50%; border:1.5px solid var(--line-strong); flex:none; margin-top:2px; }
+.prow .cb.done { background:var(--ok); border-color:var(--ok); }
+.prow .t { flex:1; min-width:0; overflow-wrap:anywhere; }
+.prow .m { display:block; font-size:11px; color:var(--muted); }
+.prow .m.warn { color:var(--warn); } .prow .m.danger { color:var(--danger); }
+.prow .fi { color:var(--muted); display:grid; margin-top:1px; }
+.panel .open { margin:10px 2px 0; font-size:12px; color:var(--accent); font-weight:500; }
+.win[data-narrow=true] .panel { position:absolute; top:0; right:0; bottom:0; width:calc(100% - 48px); max-width:340px; z-index:20; box-shadow:var(--shadow-pop); border-left:0; }
+.scrim { position:absolute; inset:0; background:rgb(0 0 0/.25); z-index:19; }
+.win[data-theme=dark] .scrim { background:rgb(0 0 0/.55); }
+@media (prefers-reduced-motion:no-preference) { .panel { animation:slide .24s ease-out; } .menu { animation:pop .18s ease-out; } }
+@keyframes slide { from { transform:translateX(12px); opacity:0; } }
+@keyframes pop { from { transform:translateY(4px); opacity:0; } }
+.dash-wrap { container-type:inline-size; }
+</style>
+</head>
+<body>
+<div class="mock" id="mock" aria-label="Mockup controls (not part of the design)"></div>
+<div class="stage"><div class="win" id="win" data-theme="light" data-narrow="false"></div></div>
+
+<script>
+// ---------- made-up neutral data ----------
+const WEEKS = ['W45','W46','W47','W48','W49','W50','W51','W52']
+const P = [
+  { id:'product-launch', name:'Product Launch', hue:'blue', area:'Work', page:true,
+    mins:[95,140,120,180,210,190,260,300], done:14, open:7, overdue:2, proposals:2,
+    next:['Write the press note draft','Book the venue walkthrough','Collect quotes for the banner print'],
+    due:[['Partner onboarding call','overdue 2 days','danger'],['Final pricing sheet','due Wed','warn'],['Launch day','due 15 Jan','']],
+    results:[['Competitor feature table','Researcher · 21 Dec'],['Landing page copy, draft 2','Writer · 19 Dec'],['Budget check','Project lead · 17 Dec']],
+    files:[['product-launch.md','hub · edited today'],['product-launch/pricing.md','edited 20 Dec'],['product-launch/press-note.md','edited 18 Dec'],['product-launch/dashboard.html','own dashboard page']] },
+  { id:'garden', name:'Garden', hue:'orange', area:'Home', page:false,
+    mins:[60,45,30,20,25,0,40,55], done:6, open:5, overdue:0, proposals:0,
+    next:['Order seed potatoes','Sketch the bed layout for spring','Fix the rain barrel tap'],
+    due:[['Seed order closes','due Fri','warn']],
+    results:[['Companion planting notes','Researcher · 12 Dec']],
+    files:[['garden.md','hub · edited 19 Dec'],['garden/bed-layout.md','edited 2 Dec']] },
+  { id:'workshop', name:'Workshop', hue:'violet', area:'Teaching', page:false,
+    mins:[0,0,30,45,60,90,75,120], done:3, open:6, overdue:1, proposals:1,
+    next:['Draft the session outline','Send the room request','Prepare the handout'],
+    due:[['Room request','overdue 1 day','danger'],['Session outline to co-host','due 8 Jan','']],
+    results:[['Three session outline options','Project lead · 20 Dec']],
+    files:[['workshop.md','hub · edited 20 Dec'],['workshop/outline.md','edited 20 Dec']] },
+  { id:'reading-circle', name:'Reading Circle', hue:'cyan', area:'Personal', page:false,
+    mins:[0,0,0,0,0,0,0,0], done:0, open:0, overdue:0, proposals:0, next:[], due:[], results:[],
+    files:[['reading-circle.md','hub · created today']] },
+]
+const S = { pid:'product-launch', tab:'dashboard', panel:true, ptab:'tasks', theme:'light', narrow:false, layout:'A', showPage:true, ws:'placeholder', menu:false }
+
+// ---------- icons (own simple strokes) ----------
+const I = {
+  home:'<path d="M3 8.5 10 3l7 5.5V17H3z"/><path d="M8 17v-5h4v5"/>',
+  cal:'<rect x="3" y="4.5" width="14" height="12.5" rx="2"/><path d="M3 8.5h14M7 3v3M13 3v3"/>',
+  tasks:'<path d="M4 6l1.5 1.5L8 5M4 13l1.5 1.5L8 12M10.5 6.5H16M10.5 13.5H16"/>',
+  proj:'<rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.5"/>',
+  docs:'<path d="M5 2.5h6.5L15 6v11.5H5z"/><path d="M11.5 2.5V6H15M7.5 10h5M7.5 13h5"/>',
+  feed:'<path d="M4 4h12v9H8l-4 3z"/>',
+  gear:'<circle cx="10" cy="10" r="2.5"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4"/>',
+  panel:'<rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M12.5 3.5v13"/>',
+  ext:'<path d="M11 3.5h5.5V9M16.5 3.5 9.5 10.5M14 12v4.5H3.5V6H8"/>',
+  refresh:'<path d="M16 10a6 6 0 1 1-1.8-4.3M16 3.5v3.5h-3.5"/>',
+  plus:'<path d="M10 4v12M4 10h12"/>',
+  up:'<path d="M10 16V4M5 9l5-5 5 5"/>',
+  chev:'<path d="M6 8l4 4 4-4"/>',
+  chat:'<path d="M4 4.5h12a1 1 0 0 1 1 1v7.5a1 1 0 0 1-1 1H9l-4 3v-3H4a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1z"/><path d="M7 8.5h6M7 11h4"/>',
+  file:'<path d="M5 2.5h6.5L15 6v11.5H5z"/><path d="M11.5 2.5V6H15"/>',
+  x:'<path d="M5 5l10 10M15 5 5 15"/>',
+  search:'<circle cx="9" cy="9" r="5"/><path d="M13 13l3.5 3.5"/>',
+  shield:'<path d="M10 2.5 16 5v5c0 3.5-2.6 6.3-6 7.5C6.6 16.3 4 13.5 4 10V5z"/>',
+  result:'<path d="M4 10.5l3.5 3.5L16 5.5"/>',
+}
+const ic = (n, cls='i') => `<svg class="${cls}" viewBox="0 0 20 20" aria-hidden="true">${I[n]}</svg>`
+const logo = '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="6" r="3.2" fill="currentColor"/><path d="M16 9c0 6-1 10-6 19M16 9c0 7 0 12 0 19M16 9c0 6 1 10 6 19M16 9c-1 4-5 7-10 9M16 9c1 4 5 7 10 9" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>'
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]))
+const cur = () => P.find((p) => p.id === S.pid)
+const hue = (p) => `--a:var(--area-${p.hue})`
+const fmtMin = (m) => m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}` : `${m} min`
+const openCount = (p) => p.open + p.overdue
+
+// ---------- mockup controls ----------
+function mock() {
+  const b = (k, v, label) => `<button aria-pressed="${S[k] === v}" data-set="${k}" data-val="${v}">${label}</button>`
+  document.getElementById('mock').innerHTML = `
+    <div class="grp"><b>Mockup</b></div>
+    <div class="grp">Theme ${b('theme','light','Light')}${b('theme','dark','Dark')}</div>
+    <div class="grp">Width ${b('narrow',false,'Wide')}${b('narrow',true,'640 px')}</div>
+    <div class="grp">Layout ${b('layout','A','A · project column')}${b('layout','B','B · in app sidebar')}</div>
+    <div class="grp">Dashboard ${b('showPage',false,'Default')}${b('showPage',true,'Own page')}</div>
+    <div class="grp">Workspace ${b('ws','placeholder','Stage 1 placeholder')}${b('ws','finished','Stage 2 look')}</div>
+    <span class="hint">Only Product Launch has its own dashboard.html. Reading Circle shows the empty states.</span>`
+}
+
+// ---------- sidebars ----------
+function rail() {
+  const items = [['home','Home'],['cal','Calendar'],['tasks','Tasks'],['feed','Feed'],['proj','Projects'],['docs','Docs']]
+  return `<nav class="rail" aria-label="App">
+    <div class="lights"><i></i><i></i><i></i></div>
+    ${items.map(([n, l]) => `<a href="#" class="${n === 'proj' ? 'on' : ''}" title="${l}" aria-label="${l}" ${n === 'proj' ? 'aria-current="page"' : ''}>${ic(n)}</a>`).join('')}
+    <div class="sp"></div><a href="#" title="Settings" aria-label="Settings">${ic('gear')}</a><div style="height:10px"></div></nav>`
+}
+const projRow = (p, sub) => `<button class="row${sub ? ' sub' : ''}${p.id === S.pid ? ' on' : ''}" style="${hue(p)}" data-pid="${p.id}" ${p.id === S.pid ? 'aria-current="true"' : ''}>
+    <span class="dot"></span><span class="nm">${esc(p.name)}</span><span class="ct">${openCount(p) || ''}</span></button>`
+function projectColumn() {
+  return `<nav class="side projects" aria-label="Projects">
+    <div class="head"><h2>Projects</h2><button class="btn icon" title="Search projects" aria-label="Search projects">${ic('search')}</button></div>
+    <div class="label" style="padding-top:2px">Active</div>
+    ${P.map((p) => projRow(p)).join('')}
+    <div class="label">Archived</div>
+    <div class="row" style="cursor:default;color:var(--faint)"><span class="nm">None</span></div>
+  </nav>`
+}
+function appSidebar() {
+  const items = [['home','Home'],['cal','Calendar'],['tasks','Tasks'],['feed','Feed'],['docs','Docs']]
+  return `<nav class="side app" aria-label="App">
+    <div class="lights inrow"><i></i><i></i><i></i></div>
+    <div class="brand">${logo}AI Center</div>
+    ${items.map(([n, l]) => `<button class="row"><span class="ic">${ic(n)}</span><span class="nm">${l}</span></button>`).join('')}
+    <div class="label">Projects</div>
+    ${P.map((p) => projRow(p, true)).join('')}
+    <div style="flex:1"></div>
+    <button class="row" style="margin-bottom:10px"><span class="ic">${ic('gear')}</span><span class="nm">Settings</span></button>
+  </nav>`
+}
+
+// ---------- charts ----------
+function lineChart(p) {
+  const W = 520, H = 170, L = 34, R = 14, T = 12, B = 24
+  const max = Math.max(60, ...p.mins), top = Math.ceil(max / 60) * 60
+  const x = (i) => L + i * (W - L - R) / (p.mins.length - 1)
+  const y = (v) => T + (H - T - B) * (1 - v / top)
+  const pts = p.mins.map((v, i) => [x(i), y(v)])
+  const line = pts.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' ')
+  const area = `${line} L${x(p.mins.length - 1)} ${y(0)} L${x(0)} ${y(0)} Z`
+  const ticks = [0, top / 2, top]
+  const last = pts[pts.length - 1]
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Time logged per week, ${WEEKS[0]} to ${WEEKS[WEEKS.length - 1]}: ${p.mins.map(fmtMin).join(', ')}">
+    ${ticks.map((t) => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--chart-grid)" stroke-width="1"/><text x="${L - 8}" y="${y(t) + 3.5}" text-anchor="end">${t / 60} h</text>`).join('')}
+    <path d="${area}" fill="var(--chart-fill)"/>
+    <path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    ${pts.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${i === pts.length - 1 ? 4 : 2.5}" fill="${i === pts.length - 1 ? 'var(--accent)' : 'var(--panel)'}" stroke="var(--accent)" stroke-width="1.5"><title>${WEEKS[i]}: ${fmtMin(p.mins[i])}</title></circle>`).join('')}
+    ${WEEKS.map((w, i) => `<text x="${x(i)}" y="${H - 6}" text-anchor="middle"${i === WEEKS.length - 1 ? ' style="fill:var(--ink);font-weight:600"' : ''}>${w}</text>`).join('')}
+    <text x="${last[0] - 9}" y="${last[1] < 26 ? last[1] + 16 : last[1] - 9}" text-anchor="end" style="fill:var(--ink);font-weight:600">${fmtMin(p.mins[p.mins.length - 1])}</text>
+  </svg>`
+}
+function donut(p) {
+  const segs = [['Done', p.done, 'var(--accent)'], ['Open', p.open, 'var(--line-strong)'], ['Overdue', p.overdue, 'var(--danger)']]
+  const total = p.done + p.open + p.overdue, r = 50, C = 2 * Math.PI * r
+  let off = 0
+  const arcs = segs.filter((s) => s[1]).map(([n, v, c]) => {
+    const len = C * v / total, gap = 2
+    const s = `<circle cx="64" cy="64" r="${r}" fill="none" stroke="${c}" stroke-width="14" stroke-dasharray="${Math.max(len - gap, 0.1)} ${C}" stroke-dashoffset="${-off}" transform="rotate(-90 64 64)"><title>${n}: ${v}</title></circle>`
+    off += len; return s
+  }).join('')
+  const pct = Math.round(100 * p.done / total)
+  return `<div class="donutwrap"><svg class="donut" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="${p.done} of ${total} tasks done, ${p.open} open, ${p.overdue} overdue">
+      <circle cx="64" cy="64" r="${r}" fill="none" stroke="var(--sunken)" stroke-width="14"/>${arcs}
+      <text class="big" x="64" y="66" text-anchor="middle">${pct}%</text><text class="small" x="64" y="83" text-anchor="middle">done</text></svg>
+    <ul class="legend">${segs.map(([n, v, c]) => `<li style="--c:${c}"><i></i>${n}<b>${v}</b></li>`).join('')}</ul></div>`
+}
+
+// ---------- dashboard ----------
+function ownPage(p) {
+  return `<div class="pagebox">
+    <div class="pagelabel" role="note">${ic('shield')}<span>Your own page: <code>projects/${p.id}/dashboard.html</code>. Nothing here can approve, send or change anything.</span></div>
+    <iframe id="own" title="Your own dashboard page for ${esc(p.name)}" sandbox=""></iframe></div>`
+}
+const OWN_PAGE = `<!doctype html><html><head><style>
+  body{margin:0;font:14px/1.5 Georgia,serif;background:#fbf8f2;color:#2b2a27;padding:28px 32px}
+  h1{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#8a7f6c;margin:0 0 6px}
+  .count{font-size:64px;font-weight:700;line-height:1}.count small{font-size:18px;font-weight:400;color:#8a7f6c;margin-left:8px}
+  .cols{display:flex;gap:24px;margin-top:26px;flex-wrap:wrap}.col{flex:1;min-width:160px;background:#fff;border:1px solid #e8e1d3;border-radius:6px;padding:12px 14px}
+  .col h2{font-size:12px;margin:0 0 8px;color:#8a7f6c;text-transform:uppercase;letter-spacing:.08em}
+  .col p{margin:0 0 6px;font-size:13px}.bar{height:8px;background:#eee6d6;border-radius:4px;margin-top:22px}.bar i{display:block;height:8px;width:64%;background:#c26a3d;border-radius:4px}
+</style></head><body>
+  <h1>Launch countdown</h1><div class="count">24<small>days to launch day</small></div>
+  <div class="bar"><i></i></div><p style="color:#8a7f6c;font-size:12px">Readiness 64% (my own weighting)</p>
+  <div class="cols"><div class="col"><h2>Press</h2><p>Press note draft</p><p>Photo set</p></div>
+  <div class="col"><h2>Venue</h2><p>Walkthrough</p><p>Banner print</p></div><div class="col"><h2>Partners</h2><p>Onboarding call</p><p>Pricing sheet</p></div></div>
+</body></html>`
+
+function dashboard(p) {
+  const total = p.done + p.open + p.overdue
+  const thisW = p.mins[p.mins.length - 1], lastW = p.mins[p.mins.length - 2], d = thisW - lastW
+  const head = `<div class="title"><h1>${esc(p.name)}</h1><span class="chip" style="${hue(p)}"><span class="dot"></span>${esc(p.area)}</span></div>`
+  if (p.page && S.showPage) return head + ownPage(p)
+  const none = `No open tasks under a heading for “${esc(p.name)}”.`
+  const anyTime = p.mins.some((m) => m)
+  return head + `
+  <div class="grid2">
+    <section class="card" aria-labelledby="h-time"><h3 id="h-time">Time logged per week</h3>
+      ${anyTime ? `<div class="kpi">${fmtMin(thisW)}<small>this week · ${d === 0 ? 'same as' : (d > 0 ? '+' : '−') + fmtMin(Math.abs(d)) + ' vs'} last week</small></div>${lineChart(p)}`
+        : `<p class="empty">No time logged yet. Time you record or an AI tool logs with log_work shows up here by week.</p>`}
+    </section>
+    <section class="card" aria-labelledby="h-prog"><h3 id="h-prog">Progress</h3>
+      ${total ? `<div class="kpi">${p.done} of ${total}<small>tasks done</small></div>${donut(p)}` : `<p class="empty">No tasks yet. Tasks under a heading for this project count here.</p>`}
+    </section>
+  </div>
+  <div class="grid3">
+    <section class="card"><h3>Next actions</h3>
+      ${p.next.length ? `<ul class="list">${p.next.map((t) => `<li><span class="b"></span><span class="t">${esc(t)}</span></li>`).join('')}</ul>` : `<p class="empty">${none}</p>`}</section>
+    <section class="card"><h3>Deadlines</h3>
+      ${p.due.length ? `<ul class="list">${p.due.map(([t, w, k]) => `<li><span class="t">${esc(t)}</span><span class="m ${k}">${w}</span></li>`).join('')}</ul>` : `<p class="empty">No deadlines.</p>`}</section>
+    <section class="card"><h3>Latest results</h3>
+      ${p.results.length ? `<ul class="list">${p.results.map(([t, m]) => `<li><span class="t">${esc(t)}</span><span class="m">${m}</span></li>`).join('')}</ul>` : `<p class="empty">No results for this project.</p>`}</section>
+  </div>
+  <div class="foot">${p.proposals ? `<span>${p.proposals} proposed task${p.proposals > 1 ? 's' : ''} for this project wait for Accept.</span><a href="#">Review in Home</a>` : '<span>No proposals waiting.</span>'}
+    <span style="margin-left:auto;color:var(--faint)">Data as of 22 Dec, 14:05 · read-only</span></div>`
+}
+
+// ---------- workspace ----------
+function conversation(p) {
+  return `<div class="msg-u">What is left before ${esc(p.name)} can move to the next stage?</div>
+  <div class="msg-a"><div class="who">Project lead</div>
+    <p>${p.overdue ? `${p.overdue} task${p.overdue > 1 ? 's are' : ' is'} overdue, starting with “${esc(p.due[0] ? p.due[0][0] : '')}”.` : 'Nothing is overdue.'} The next actions on the hub are “${esc(p.next[0] || 'none yet')}” and two more.</p>
+    <p>I wrote a short checklist for the rest:</p>
+    <div class="res"><span class="ic">${ic('result')}</span><span class="t">Stage checklist<span class="m" style="display:block">results · posted just now</span></span><button class="btn def">Open</button></div>
+    <p>I also proposed one task; it waits for your Accept in Home.</p></div>`
+}
+function workspace(p) {
+  const placeholder = S.ws === 'placeholder'
+  return `<div class="ws">
+    <div class="lane"><div class="inner">${placeholder ? '' : conversation(p)}</div></div>
+    ${placeholder ? `<div class="placeholder"><div class="box">
+      <div class="mark">${ic('chat')}</div><span class="stage-tag">Coming in stage 2</span>
+      <h2>Chat for ${esc(p.name)} isn't connected yet</h2>
+      <p>This project's threads and agents will show here. Until then, work with them in Up.computer. The side panel already shows the project's tasks, files and results.</p>
+      <button class="btn def">${ic('ext')}Open in Up.computer</button></div></div>` : ''}
+    <div class="composer-wrap"><div class="composer${placeholder ? ' off' : ''}">
+      <textarea aria-label="Message" placeholder="${placeholder ? 'Not connected yet' : 'Ask about ' + esc(p.name) + '…'}" ${placeholder ? 'disabled' : ''}></textarea>
+      <div class="bar"><button class="btn icon" aria-label="Attach a vault file" ${placeholder ? 'disabled' : ''}>${ic('plus')}</button>
+        <span class="pill">Project lead ${ic('chev')}</span><span class="sp"></span>
+        <button class="send" aria-label="Send" ${placeholder ? 'disabled' : ''}>${ic('up')}</button></div>
+    </div></div></div>`
+}
+function sidePanel(p) {
+  const tabs = [['tasks','Tasks'],['files','Files'],['results','Results']]
+  let body = ''
+  if (S.ptab === 'tasks') {
+    const open = [...p.due.filter((d) => d[2]).map((d) => [d[0], d[1], d[2]]), ...p.next.map((t) => [t, '', ''])]
+    body = open.length ? `<div class="sect">Open · ${openCount(p)}</div>${open.map(([t, m, k]) => `<div class="prow"><span class="cb"></span><span class="t">${esc(t)}${m ? `<span class="m ${k}">${m}</span>` : ''}</span></div>`).join('')}
+      ${p.done ? `<div class="sect">Done · ${p.done}</div><div class="prow"><span class="cb done"></span><span class="t" style="color:var(--muted)">Kickoff notes shared<span class="m">done 18 Dec</span></span></div>` : ''}
+      <div class="open">Open in Tasks</div>` : `<p class="empty">${`No open tasks under a heading for “${esc(p.name)}”.`}</p>`
+  } else if (S.ptab === 'files') {
+    body = `<div class="sect">projects/</div>${p.files.map(([f, m]) => `<div class="prow"><span class="fi">${ic('file')}</span><span class="t">${esc(f)}<span class="m">${m}</span></span></div>`).join('')}`
+  } else {
+    body = p.results.length ? p.results.map(([t, m]) => `<div class="prow"><span class="fi" style="color:var(--accent)">${ic('result')}</span><span class="t">${esc(t)}<span class="m">${m}</span></span></div>`).join('') : `<p class="empty">No results for this project.</p>`
+  }
+  return `${S.narrow ? '<div class="scrim" data-act="panel"></div>' : ''}<aside class="panel" aria-label="Project side panel">
+    <div class="ph"><div class="tabs small" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${S.ptab === k}" data-ptab="${k}">${l}</button>`).join('')}</div>
+      <span class="sp"></span><button class="btn icon" aria-label="Close side panel" data-act="panel">${ic('x')}</button></div>
+    <div class="pb">${body}</div></aside>`
+}
+
+// ---------- render ----------
+function render() {
+  const p = cur(), win = document.getElementById('win')
+  win.dataset.theme = S.theme; win.dataset.narrow = S.narrow
+  document.body.classList.toggle('dark', S.theme === 'dark')
+  mock()
+  const left = S.narrow ? rail() : (S.layout === 'A' ? rail() + projectColumn() : appSidebar())
+  const dash = S.tab === 'dashboard'
+  const actions = dash
+    ? `${p.page ? `<div class="tabs small" role="tablist" aria-label="Dashboard source"><button role="tab" aria-selected="${S.showPage}" data-page="1">Own page</button><button role="tab" aria-selected="${!S.showPage}" data-page="0">Default</button></div>` : ''}
+       ${S.narrow ? '' : '<span class="fresh">Read 14:05</span>'}<button class="btn icon" title="Refresh" aria-label="Refresh">${ic('refresh')}</button>`
+    : `${S.narrow ? '' : `<button class="btn">${ic('ext')}Open in Up.computer</button>`}
+       <button class="btn icon" aria-pressed="${S.panel}" aria-label="${S.panel ? 'Hide' : 'Show'} side panel" title="Side panel" data-act="panel">${ic('panel')}</button>`
+  const picker = S.narrow ? `<button class="picker" style="${hue(p)}" aria-haspopup="menu" aria-expanded="${S.menu}" data-act="menu"><span class="dot"></span><span class="nm">${esc(p.name)}</span>${ic('chev')}</button>` : ''
+  win.innerHTML = `${left}
+    <div class="main">
+      <div class="top">${picker}<div class="tabs" role="tablist" aria-label="Project view">
+        <button role="tab" aria-selected="${dash}" data-tab="dashboard">Dashboard</button>
+        <button role="tab" aria-selected="${!dash}" data-tab="workspace">Workspace</button></div>
+        <span class="sp"></span>${actions}</div>
+      <div class="body">${dash ? `<div class="scroll dash-wrap"><div class="dash">${dashboard(p)}</div></div>` : workspace(p) + (S.panel ? sidePanel(p) : '')}</div>
+    </div>
+    ${S.narrow && S.menu ? `<div class="menu" role="menu">${P.map((q) => projRow(q)).join('')}</div>` : ''}`
+  const f = document.getElementById('own'); if (f) f.srcdoc = OWN_PAGE
+}
+
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button,a,[data-act]'); if (!t) return
+  if (t.tagName === 'A') e.preventDefault()
+  const d = t.dataset
+  if (d.set) { const v = d.val === 'true' ? true : d.val === 'false' ? false : d.val; S[d.set] = v; if (d.set === 'showPage' && v) { S.pid = 'product-launch'; S.tab = 'dashboard' } if (d.set === 'ws') S.tab = 'workspace'; if (d.set === 'narrow' && v) S.panel = false }
+  else if (d.pid) { S.pid = d.pid; S.menu = false }
+  else if (d.tab) S.tab = d.tab
+  else if (d.page) S.showPage = d.page === '1'
+  else if (d.ptab) S.ptab = d.ptab
+  else if (d.act === 'panel') S.panel = !S.panel
+  else if (d.act === 'menu') S.menu = !S.menu
+  else return
+  render()
+})
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (S.menu || (S.narrow && S.panel))) { S.menu = false; if (S.narrow) S.panel = false; render() } })
+render()
+</script>
+</body>
+</html>
