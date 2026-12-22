@@ -4,9 +4,9 @@ import type { HarnessAdapter } from './adapter'
 /** Where the adapter gets its text from. Only fakes exist so far. */
 export interface UpComputerSource {
   /** What `up --version` prints, or null when Up.computer isn't installed. */
-  version(): Promise<string | null>
+  version(signal?: AbortSignal): Promise<string | null>
   /** What `up thread list --project <id> --json` prints. */
-  threadList(projectId: string): Promise<string>
+  threadList(projectId: string, signal?: AbortSignal): Promise<string>
 }
 
 /** Versions whose thread list was checked. Anything else reads as a limited connection. */
@@ -74,12 +74,14 @@ export function parseThreadList(json: string, projectId: string): HarnessSnapsho
 
 export function upComputerAdapter(source: UpComputerSource): HarnessAdapter {
   return {
-    async listRuns(projectId) {
-      const printed = await source.version()
+    async listRuns(projectId, signal) {
+      const printed = await source.version(signal)
+      // A version answered after the read was given up must not start the list call.
+      signal?.throwIfAborted()
       if (printed === null) return { connection: 'absent' }
       const version = VERSION.exec(printed.trim())?.[1]
       if (!version || !SUPPORTED_VERSIONS.includes(version)) return { connection: 'limited', reason: 'unsupported_version' }
-      return parseThreadList(await source.threadList(projectId), projectId)
+      return parseThreadList(await source.threadList(projectId, signal), projectId)
     }
   }
 }

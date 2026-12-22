@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { HarnessAdapter } from '../electron/main/harness/adapter'
-import { MIN_POLL_MS, POLL_MS, RunSnapshots, STALE_MS, TIMEOUT_MS } from '../electron/main/harness/snapshot'
+import { TIMEOUT_MS, type HarnessAdapter } from '../electron/main/harness/adapter'
+import { MIN_POLL_MS, POLL_MS, RunSnapshots, STALE_MS } from '../electron/main/harness/snapshot'
 import type { HarnessRun, HarnessSnapshot, RunLink } from '../shared/harness'
 
 const links: RunLink[] = JSON.parse(readFileSync(join(__dirname, 'sample/harness/links.json'), 'utf8'))
@@ -15,8 +15,8 @@ const down: HarnessSnapshot = { connection: 'limited', reason: 'unavailable' }
 
 /** Every call stays open until the test answers it. */
 function fake() {
-  const calls: { projectId: string; answer: (s: HarnessSnapshot) => void }[] = []
-  const adapter: HarnessAdapter = { listRuns: (projectId) => new Promise((answer) => void calls.push({ projectId, answer })) }
+  const calls: { projectId: string; signal?: AbortSignal; answer: (s: HarnessSnapshot) => void }[] = []
+  const adapter: HarnessAdapter = { listRuns: (projectId, signal) => new Promise((answer) => void calls.push({ projectId, signal, answer })) }
   const answer = async (s: HarnessSnapshot) => {
     calls.at(-1)!.answer(s)
     await vi.advanceTimersByTimeAsync(0)
@@ -92,22 +92,50 @@ describe('linked run snapshot', () => {
     expect(s.view()!.stale).toBe(true)
   })
 
-  it('gives up on a slow call without starting a second one, and drops its late answer', async () => {
+  it('aborts a call that never answers and polls again', async () => {
     const f = fake()
     const s = new RunSnapshots(f.adapter)
     s.setProject('project-a')
     await f.answer(ok(run('t-running')))
-    await after(POLL_MS + TIMEOUT_MS)
-    expect(s.view()).toMatchObject({ connection: 'limited', stale: true })
-    await after(POLL_MS * 3)
-    void s.refresh()
-    expect(f.calls).toHaveLength(2)
+    await after(POLL_MS + TIMEOUT_MS - 1)
+    expect(f.calls[1].signal!.aborted).toBe(false)
+    await after(1)
+    expect(f.calls[1].signal!.aborted).toBe(true)
+    expect(s.view()).toMatchObject({ connection: 'limited', reason: 'unavailable', stale: true })
+    await after(POLL_MS)
+    expect(f.calls).toHaveLength(3)
+    await f.answer(ok(run('t-completed')))
+    f.calls[1].answer(ok(run('t-late')))
+    await after(0)
+    expect(s.view()).toMatchObject({ connection: 'ok', stale: false })
+    expect(s.view()!.runs.map((r) => r.threadId)).toEqual(['t-completed'])
+  })
+
+  it('does not blame a new project for the old one timing out', async () => {
+    const f = fake()
+    const s = new RunSnapshots(f.adapter)
+    s.setProject('project-a')
+    await after(TIMEOUT_MS - 1)
     s.setProject('project-b')
-    expect(s.view()).toMatchObject({ connection: 'limited', runs: [] })
-    await f.answer(ok(run('t-late')))
-    expect(f.calls.map((c) => c.projectId)).toEqual(['project-a', 'project-a', 'project-b'])
+    expect(f.calls).toHaveLength(1)
+    await after(1)
+    expect(f.calls.map((c) => c.projectId)).toEqual(['project-a', 'project-b'])
+    expect(s.view()).toMatchObject({ projectId: 'project-b', connection: 'loading' })
     await f.answer(ok(run('t-other', 'project-b')))
-    expect(s.view()!.runs.map((r) => r.threadId)).toEqual(['t-other'])
+    expect(s.view()).toMatchObject({ connection: 'ok', stale: false })
+  })
+
+  it('keeps its cache apart from what the adapter and readers hold', async () => {
+    const f = fake()
+    const s = new RunSnapshots(f.adapter)
+    s.setProject('project-a')
+    const source = run('t-running')
+    await f.answer(ok(source))
+    source.title = 'changed'
+    const view = s.view(links)!
+    view.runs[0].threadId = 'changed'
+    view.links[0].run!.title = 'changed'
+    expect(s.view(links)!.links[0].run).toMatchObject({ threadId: 't-running', title: 't-running' })
   })
 
   it('drops the answer for a project that is no longer asked for', async () => {

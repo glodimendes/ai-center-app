@@ -23,7 +23,7 @@ describe('harness run status', () => {
   it('lists only the asked project and asks the source for it', async () => {
     const source = fake()
     const snapshot = await read(source)
-    expect(source.threadList).toHaveBeenCalledWith('project-a')
+    expect(source.threadList).toHaveBeenCalledWith('project-a', expect.any(AbortSignal))
     expect(snapshot.connection === 'ok' && snapshot.runs.every((r) => r.projectId === 'project-a')).toBe(true)
     expect((await runs())['t-other']).toBeUndefined()
     await expect(readRuns(upComputerAdapter(source), ' ')).rejects.toThrow('project is required')
