@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowUp, Check, Dices, Loader2, X } from 'lucide-react'
 import type { PlanOption, PlanVariant, Wish } from '@shared/api'
 import type { Block } from '@shared/types'
-import { parseDate } from '@shared/time'
+import { addDays, isoDate, parseDate } from '@shared/time'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
-import { newBlocks, type PlanScope } from '@/lib/calendar'
-import { askerName, cx, inlineMd } from '@/lib/util'
+import { newBlocks, planChanges, scopeDays, type PlanChanges, type PlanScope } from '@/lib/calendar'
+import { areaHues, areaVars } from '@/lib/areaColor'
+import { askerName, cx, inlineMd, plainTitle } from '@/lib/util'
 import { Button } from './ui'
 
 const VARIANTS: { key: PlanVariant; label: string }[] = [
@@ -16,9 +17,18 @@ const VARIANTS: { key: PlanVariant; label: string }[] = [
   { key: 'light', label: 'Light' }
 ]
 
+/** What the calendar draws for the preview on screen. */
+export interface PlanPreview {
+  /** The dates it is about. */
+  days: string[]
+  blocks: Block[]
+  /** Current blocks that would go or move, by id. */
+  leaving: Record<string, string>
+}
+
 interface Proposal {
   option: PlanOption
-  /** Set when it came from the conversation: accepting also saves the wish. */
+  /** Set when it came from an instruction: accepting also saves the wish. */
   wish?: Wish
 }
 
@@ -32,14 +42,22 @@ interface Props {
   scope: PlanScope
   day: string
   setScope: (s: PlanScope) => void
-  /** The blocks proposed for the scope, to draw on the calendar. */
-  onPreview: (blocks: Block[]) => void
+  onPreview: (preview: PlanPreview | null) => void
   onClose: () => void
 }
 
+const shortDay = (d: string) => parseDate(d).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
+
+function rangeLabel(days: string[]) {
+  if (!days.length) return 'No days left'
+  const last = days[days.length - 1]
+  if (days.length > 1 && isoDate(addDays(parseDate(days[0]), days.length - 1)) === last) return `${shortDay(days[0])} – ${shortDay(last)}`
+  return days.map(shortDay).join(', ')
+}
+
 /**
- * Planning on request: one click plans with your time distribution, or say how you want it. Nothing
- * is saved or written to the calendar before Accept.
+ * Planning the dates shown: a preview from your time distribution first, then optionally said how you
+ * want it. Nothing is saved or written to the calendar before Accept.
  */
 export function PlanPanel({ scope, day, setScope, onPreview, onClose }: Props) {
   const state = useStore((s) => s.state)!
@@ -48,164 +66,257 @@ export function PlanPanel({ scope, day, setScope, onPreview, onClose }: Props) {
   const [turns, setTurns] = useState<Turn[]>([])
   const [text, setText] = useState('')
   const [busy, setBusy] = useState<'plan' | 'chat' | 'accept' | null>(null)
-  const end = useRef<HTMLDivElement>(null)
+  const [failed, setFailed] = useState<{ message: string; retry: () => void } | null>(null)
 
+  const now = new Date()
+  const today = isoDate(now)
   // Days named in the request set the scope.
   const only = proposal?.wish?.days
-  const blocks = proposal ? newBlocks(proposal.option.plan.blocks, state.plan.blocks, scope, day, new Date(), only) : []
-  const shown = blocks.map((b) => `${b.id}${b.start}${b.end}`).join()
+  // Auto planning re-plans every coming day; manual planning only adds, to the chosen days.
+  const lastPlanned = [...state.plan.blocks, ...(proposal?.option.plan.blocks ?? [])].reduce((max, b) => (b.start.slice(0, 10) > max ? b.start.slice(0, 10) : max), today)
+  const coming: string[] = []
+  for (let d = today; d <= lastPlanned; d = isoDate(addDays(parseDate(d), 1))) coming.push(d)
+  const range = only ?? (manual ? scopeDays(scope, day, now).filter((d) => d >= today) : coming)
+
+  const changes: PlanChanges = !proposal
+    ? { add: [], move: [], remove: [] }
+    : manual
+      ? { add: newBlocks(proposal.option.plan.blocks, state.plan.blocks, scope, day, now, only), move: [], remove: [] }
+      : planChanges(proposal.option.plan.blocks, state.plan.blocks, only ?? null, now)
+  const count = changes.add.length + changes.move.length + changes.remove.length
+  const drawn = [...changes.add, ...changes.move.map((m) => m.to)]
+  const leaving = Object.fromEntries([
+    ...changes.remove.map((b) => [b.id, b.kind === 'container' ? 'Changes' : 'Removes']),
+    ...changes.move.map((m) => [m.from.id, m.from.kind === 'container' ? 'Changes' : 'Moves'])
+  ])
+
+  const shown = JSON.stringify([range, drawn.map((b) => [b.id, b.start, b.end]), leaving])
   useEffect(() => {
-    onPreview(blocks)
+    onPreview({ days: range, blocks: drawn, leaving })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown])
-  useEffect(() => () => onPreview([]), []) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    end.current?.scrollIntoView({ block: 'end' })
-  }, [turns.length, busy, proposal])
+  useEffect(() => () => onPreview(null), []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const propose = async (key: PlanVariant, seed?: number) => {
     setBusy('plan')
-    const option = await act(api.planOption(key, seed))
-    if (option) setProposal({ option })
+    setFailed(null)
+    try {
+      setProposal({ option: await api.planOption(key, seed) })
+    } catch (error) {
+      setFailed({ message: (error as Error).message, retry: () => void propose(key, seed) })
+    }
+    setBusy(null)
+  }
+  // Opening the panel is asking for the preview.
+  useEffect(() => void propose('balanced'), []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const say = async (said: string) => {
+    if (!said || busy) return
+    setText('')
+    setFailed(null)
+    setBusy('chat')
+    try {
+      const r = await api.planWish(said, { said: turns.map((t) => t.said), wish: proposal?.wish })
+      setProposal({ option: r.option, wish: r.wish })
+      setTurns((t) => [...t, { said, summary: r.wish.summary, changes: r.changes }])
+    } catch (error) {
+      setText(said)
+      setFailed({ message: (error as Error).message, retry: () => void say(said) })
+    }
     setBusy(null)
   }
 
-  const say = async () => {
-    const said = text.trim()
-    if (!said || busy) return
-    setText('')
-    setBusy('chat')
-    setTurns((t) => [...t, { said }])
-    const r = await act(api.planWish(said, { said: turns.map((t) => t.said), wish: proposal?.wish }))
-    if (r) {
-      setProposal({ option: r.option, wish: r.wish })
-      setTurns((t) => [...t.slice(0, -1), { said, summary: r.wish.summary, changes: r.changes }])
-    } else {
-      setTurns((t) => t.slice(0, -1))
-      setText(said)
-    }
-    setBusy(null)
+  const discard = () => {
+    setProposal(null)
+    setTurns([])
+    setFailed(null)
   }
 
   const accept = async () => {
     if (!proposal) return
     setBusy('accept')
-    const call = proposal.wish ? api.applyWish(proposal.wish, manual ? blocks : undefined) : manual ? api.acceptBlocks(blocks) : api.applyPlanOption(proposal.option.key, proposal.option.seed)
+    const call = proposal.wish ? api.applyWish(proposal.wish, manual ? drawn : undefined) : manual ? api.acceptBlocks(drawn) : api.applyPlanOption(proposal.option.key, proposal.option.seed)
     const ok = await act(call.then(() => true), manual ? 'Added to your calendar' : 'Re-planned')
     setBusy(null)
-    if (ok) {
-      setProposal(null)
-      setTurns([])
-    }
+    if (ok) discard()
   }
 
-  const minutes = blocks.reduce((sum, b) => sum + (new Date(b.end).getTime() - new Date(b.start).getTime()) / 60_000, 0)
-  const m = proposal?.option.metrics
+  const generating = busy === 'plan' || busy === 'chat'
+  const status = generating ? 'generating' : failed ? 'failed' : proposal ? (count || proposal.wish ? 'ready' : 'nothing to change') : 'empty'
+  const warnings = proposal?.option.metrics
+  const last = turns[turns.length - 1]
 
   return (
-    <aside className="w-80 shrink-0 border-l border-line bg-panel-side flex flex-col min-h-0 @max-6xl:absolute @max-6xl:inset-y-0 @max-6xl:right-0 @max-6xl:z-30 @max-6xl:max-w-[92%] @max-6xl:shadow-pop">
-      <div className="flex items-center gap-2 px-4 pt-3 pb-2">
-        <h2 className="flex-1 text-[14px] font-semibold">Plan</h2>
-        <select
-          value={only ? 'named' : scope}
-          onChange={(e) => {
-            setScope(e.target.value as PlanScope)
-            // A proposal for named days holds those days only: widening it means asking again.
-            if (only) setProposal(null)
-          }} className="h-7 rounded-md border border-line bg-bg text-[12px]" title="Which days get new blocks">
-          {only && <option value="named">{only.map((d) => parseDate(d).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })).join(', ')}</option>}
-          <option value="day">This day</option>
-          <option value="week">This week</option>
-          <option value="next">Next 7 days</option>
-        </select>
-        <Button kind="ghost" onClick={onClose} title="Close">
-          <X size={14} />
-        </Button>
-      </div>
-      <div className="px-4 pb-3 border-b border-line/60">
-        <div className="flex flex-wrap gap-1">
-          {VARIANTS.map((v) => (
-            <button
-              key={v.key}
-              disabled={Boolean(busy)}
-              onClick={() => void propose(v.key)}
-              className={cx('px-2 h-6 rounded-full border text-[11.5px] disabled:opacity-40', proposal && !proposal.wish && proposal.option.key === v.key ? 'border-accent bg-accent-soft' : 'border-line text-muted hover:bg-hover')}
-            >
-              {v.label}
-            </button>
-          ))}
+    <aside aria-label="Plan preview" className="w-[340px] shrink-0 border-l border-line bg-panel-side flex flex-col min-h-0 @max-6xl:absolute @max-6xl:inset-y-0 @max-6xl:right-0 @max-6xl:z-30 @max-6xl:max-w-[92%] @max-6xl:shadow-pop">
+      <div className="px-4 pt-3 pb-3 border-b border-line/60 bg-bg">
+        <div className="flex items-center gap-2">
+          <h2 className="flex-1 text-[11.5px] text-faint" aria-live="polite">Plan preview · {status}</h2>
+          <Button kind="ghost" onClick={onClose} title="Close">
+            <X size={14} />
+          </Button>
         </div>
-        <p className="mt-1.5 text-[11px] text-faint">“My usual” follows your area hours, day rules and deadlines.</p>
+        <div className="text-[17px] font-semibold leading-tight">{rangeLabel(range)}</div>
+        <p className="mt-1 text-[12px] text-muted">
+          {only ? 'Changes only these days. Other days keep their blocks.' : manual ? 'Adds blocks on these days. Nothing is moved or removed.' : 'Re-plans every coming day. Sync writes it to your calendar.'}
+        </p>
+        {(manual || only) && (
+          <select
+            value={only ? 'named' : scope}
+            onChange={(e) => {
+              setScope(e.target.value as PlanScope)
+              // A proposal for named days holds those days only: widening it means previewing again.
+              if (only) discard()
+            }} className="mt-2 h-7 rounded-md border border-line bg-bg text-[12px]" aria-label="Which days get new blocks">
+            {only && <option value="named">Days you named</option>}
+            <option value="day">This day</option>
+            <option value="week">This week</option>
+            <option value="next">Next 7 days</option>
+          </select>
+        )}
       </div>
 
       <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3 flex flex-col gap-3 text-[12.5px] select-text">
-        {!turns.length && !proposal && !busy && <p className="text-faint">Pick a style above, or say how you want it: “plan my week, light Friday, thesis on Tuesday morning”.</p>}
-        {turns.map((t, i) => (
-          <div key={i} className="flex flex-col gap-1.5">
-            <div className="self-end max-w-[90%] rounded-xl bg-accent-soft px-3 py-1.5">{t.said}</div>
-            {t.changes && (
+        {generating && (
+          <div className="flex items-center gap-2 text-muted" role="status">
+            <Loader2 size={13} className="animate-spin" /> {busy === 'chat' ? `Asking ${askerName(state.settings.askEngine)}…` : 'Planning…'}
+          </div>
+        )}
+        {!generating && failed && (
+          <div className="rounded-lg border border-danger p-3" role="alert">
+            <div className="font-semibold text-danger">The preview failed</div>
+            <p className="mt-1 break-words">{failed.message}</p>
+            <div className="mt-2">
+              <Button onClick={failed.retry}>Retry</Button>
+            </div>
+          </div>
+        )}
+        {!generating && !failed && !proposal && (
+          <div className="flex flex-col items-start gap-2">
+            <p className="text-muted">No preview. See what planning these days would change.</p>
+            <Button kind="primary" disabled={!range.length || Boolean(busy)} onClick={() => void propose('balanced')}>
+              Preview plan
+            </Button>
+          </div>
+        )}
+        {!generating && proposal && (
+          <>
+            {last?.changes && (
               <div>
-                {t.summary && <div className="font-medium" dangerouslySetInnerHTML={{ __html: inlineMd(t.summary) }} />}
+                {last.summary && <div className="font-medium" dangerouslySetInnerHTML={{ __html: inlineMd(last.summary) }} />}
                 <ul className="list-disc pl-4 text-muted">
-                  {t.changes.map((c) => (
+                  {last.changes.map((c) => (
                     <li key={c} dangerouslySetInnerHTML={{ __html: inlineMd(c) }} />
                   ))}
                 </ul>
               </div>
             )}
-          </div>
-        ))}
-        {(busy === 'plan' || busy === 'chat') && (
-          <div className="flex items-center gap-2 text-muted">
-            <Loader2 size={13} className="animate-spin" /> {busy === 'chat' ? `Asking ${askerName(state.settings.askEngine)}…` : 'Planning…'}
-          </div>
-        )}
-        {proposal && !busy && (
-          <div className="rounded-lg border border-accent p-3">
-            <div className="font-semibold">
-              {manual ? `${blocks.length} new block${blocks.length === 1 ? '' : 's'} · ${Math.round(minutes / 6) / 10}h` : `${proposal.option.label}`}
-            </div>
-            <div className="text-[11.5px] text-muted">{manual ? 'Drawn dashed on the calendar.' : 'Accepting re-plans; Sync writes it.'}</div>
-            {m && (
-              <div className="mt-1.5 text-[11.5px] text-muted">
-                Next 7 days: {Math.round(m.workHours * 10) / 10}h work, {Math.round(m.freeHours * 10) / 10}h free
-                {m.atRisk > 0 && <span className="text-warn"> · {m.atRisk} deadline warning{m.atRisk > 1 ? 's' : ''}</span>}
-                {m.unscheduled > 0 && <span className="text-warn"> · {m.unscheduled} task{m.unscheduled > 1 ? 's don’t' : ' doesn’t'} fit</span>}
-              </div>
+            {!count && <p className="text-muted">{range.length ? 'Nothing to add, move or remove on these days.' : 'These days are over: pick others.'}</p>}
+            <ChangeList sign="+" title="Add" items={changes.add.map((b) => ({ block: b }))} />
+            <ChangeList sign="→" title="Move" items={changes.move.map((m) => ({ block: m.to, from: m.from }))} />
+            <ChangeList sign="−" title="Remove" items={changes.remove.map((b) => ({ block: b }))} />
+            {warnings && (warnings.atRisk > 0 || warnings.unscheduled > 0) && (
+              <p className="text-[11.5px] text-warn">
+                {[warnings.atRisk > 0 && `${warnings.atRisk} deadline warning${warnings.atRisk > 1 ? 's' : ''}`, warnings.unscheduled > 0 && `${warnings.unscheduled} task${warnings.unscheduled > 1 ? 's don’t' : ' doesn’t'} fit`].filter(Boolean).join(' · ')}
+              </p>
             )}
-            <div className="flex flex-wrap gap-2 mt-2.5">
-              <Button kind="primary" onClick={() => void accept()} disabled={manual && !blocks.length && !proposal.wish}>
-                <Check size={13} /> Accept
-              </Button>
-              <Button onClick={() => setProposal(null)}>Discard</Button>
-              {!proposal.wish && (
-                <Button kind="ghost" onClick={() => void propose(proposal.option.key, Math.floor(Math.random() * 1_000_000))} title="Another arrangement, same style">
+          </>
+        )}
+
+        {!generating && (proposal || failed) && (
+          <details className="border-t border-line/60 pt-2">
+            <summary className="cursor-pointer text-[12px] text-accent">Adjust this preview</summary>
+            <div className="mt-2 flex flex-wrap gap-1">
+              {VARIANTS.map((v) => (
+                <button
+                  key={v.key}
+                  disabled={Boolean(busy)}
+                  onClick={() => {
+                    setTurns([])
+                    void propose(v.key)
+                  }}
+                  aria-pressed={Boolean(proposal && !proposal.wish && proposal.option.key === v.key)}
+                  className={cx('px-2 h-6 rounded-full border text-[11.5px] disabled:opacity-40', proposal && !proposal.wish && proposal.option.key === v.key ? 'border-accent bg-accent-soft' : 'border-line text-muted hover:bg-hover')}
+                >
+                  {v.label}
+                </button>
+              ))}
+              {proposal && !proposal.wish && (
+                <Button kind="ghost" disabled={Boolean(busy)} onClick={() => void propose(proposal.option.key, Math.floor(Math.random() * 1_000_000))} title="Another arrangement, same style">
                   <Dices size={13} /> Shuffle
                 </Button>
               )}
             </div>
-          </div>
+            {turns.length > 0 && (
+              <ul className="mt-2 text-[11.5px] text-muted">
+                {turns.map((t, i) => (
+                  <li key={i}>You said: {t.said}</li>
+                ))}
+              </ul>
+            )}
+            <form
+              className="mt-2 flex gap-2"
+              onSubmit={(e) => {
+                e.preventDefault()
+                void say(text.trim())
+              }}
+            >
+              <input value={text} onChange={(e) => setText(e.target.value)} aria-label="How to change this preview" placeholder="Keep Friday afternoon light…" className="flex-1 min-w-0 h-8 px-2.5 rounded-md border border-line bg-bg text-[12.5px] outline-none focus:border-accent" />
+              <button type="submit" disabled={!text.trim() || Boolean(busy)} className="w-8 h-8 shrink-0 grid place-items-center rounded-md bg-accent text-white disabled:opacity-40" title="Send">
+                <ArrowUp size={14} />
+              </button>
+            </form>
+            <button type="button" onClick={() => window.dispatchEvent(new Event('open-chat'))} className="mt-1.5 text-left text-[11px] text-faint hover:text-accent">
+              About these dates only · questions across the vault: Ask ⌘J
+            </button>
+          </details>
         )}
         <ActiveWishes />
-        <div ref={end} />
       </div>
 
-      <button type="button" onClick={() => window.dispatchEvent(new Event('open-chat'))} className="px-3 pt-2 border-t border-line/60 text-left text-[11px] text-faint hover:text-accent" title="Questions and calendar events go to the assistant chat">
-        Question or calendar event? Ask assistant ⌘J
-      </button>
-      <form
-        className="px-3 pt-2 pb-3 flex gap-2"
-        onSubmit={(e) => {
-          e.preventDefault()
-          void say()
-        }}
-      >
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Plan your time blocks…" className="flex-1 min-w-0 h-8 px-2.5 rounded-md border border-line bg-bg text-[12.5px] outline-none focus:border-accent" />
-        <button type="submit" disabled={!text.trim() || Boolean(busy)} className="w-8 h-8 shrink-0 grid place-items-center rounded-md bg-accent text-white disabled:opacity-40" title="Send">
-          <ArrowUp size={14} />
-        </button>
-      </form>
+      {proposal && !generating && (
+        <div className="px-4 py-3 border-t border-line/60 flex flex-col gap-2">
+          <p className="text-[11.5px] text-muted">{manual ? 'Nothing is written to your calendar until you accept.' : 'Nothing changes until you accept.'}</p>
+          <div className="flex justify-end gap-2">
+            <Button kind="ghost" disabled={Boolean(busy)} onClick={discard}>Discard</Button>
+            <Button kind="primary" onClick={() => void accept()} disabled={Boolean(busy) || (manual && !count && !proposal.wish)}>
+              <Check size={13} /> {count ? `Accept ${count} change${count === 1 ? '' : 's'}` : 'Accept'}
+            </Button>
+          </div>
+        </div>
+      )}
     </aside>
+  )
+}
+
+/** One kind of change, one row per block: what, when (and from when, for a move). */
+function ChangeList({ sign, title, items }: { sign: string; title: string; items: { block: Block; from?: Block }[] }) {
+  const state = useStore((s) => s.state)!
+  if (!items.length) return null
+  const hues = areaHues(state.vault.preferences.categories)
+  const tasks = new Map(state.vault.tasks.map((t) => [t.id, plainTitle(t)]))
+  const at = (b: Block) => `${shortDay(b.start.slice(0, 10))} ${b.start.slice(11, 16)}`
+  return (
+    <section>
+      <h3 className="mb-1 text-[12px] font-semibold text-muted">
+        <span aria-hidden>{sign}</span> {title} {items.length}
+      </h3>
+      <ul className="rounded-lg border border-line/60 bg-panel divide-y divide-line/60">
+        {items.map(({ block, from }) => {
+          const names = block.chunks.filter((c) => c.minutes > 0).map((c) => tasks.get(c.taskId)).filter(Boolean)
+          return (
+            <li key={`${block.id}${block.start}`} className="flex gap-2 px-3 py-1.5">
+              <span className="mt-1.5 size-1.5 shrink-0 rounded-full" style={{ background: areaVars(hues.get(block.category))['--a'] }} />
+              <span className="flex-1 min-w-0 break-words">
+                <span className="block">{names.length ? names.join(' · ') : block.title}</span>
+                <span className="block text-[11.5px] text-muted">
+                  {from ? `${at(from)} → ` : ''}{at(block)}–{block.end.slice(11, 16)}{names.length ? ` · ${block.title}` : ''}
+                </span>
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
   )
 }
 

@@ -65,7 +65,7 @@ export function CalendarBundles({ refresh, onCount, chatOnly, onPending }: { ref
     <>
       {pending.filter((item) => !chatOnly || item.source === 'Chat').map((bundle) => (
         <HomeRow key={bundle.id} kind="Calendar" title={bundle.changes.map(({ change, before }) => change.action === 'create' ? change.title : before?.title).filter(Boolean).join(' · ')}
-          meta={[bundle.source ?? 'Assistant', `${bundle.changes.length} ${bundle.changes.length === 1 ? 'change' : 'changes'}`, bundle.createdAt && reviewTime(bundle.createdAt)].filter(Boolean).join(' · ')} action="Review changes">
+          meta={[bundle.source ?? 'Assistant', `${bundle.changes.length} ${bundle.changes.length === 1 ? 'change' : 'changes'}`, bundle.createdAt && reviewTime(bundle.createdAt)].filter(Boolean).join(' · ')} action="Review changes" initialOpen={chatOnly}>
           {chatOnly && <p className="text-muted">Nothing happens until you click</p>}
           <ol className="list-decimal pl-5 space-y-2">
             {bundle.changes.map(({ change, calendar, before }, index) => (

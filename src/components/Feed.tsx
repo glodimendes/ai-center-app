@@ -19,7 +19,7 @@ export function ProposedTask({ proposal, result }: { proposal: Proposal; result?
   const { title, due, dueZone, priority } = parseTokens(text, new Date())
   const trailing = [due && `Due ${due}${dueZone ? ` (${dueZone})` : ''}`, priority && `${priority[0].toUpperCase()}${priority.slice(1)} priority`].filter(Boolean).join(' · ')
   return (
-    <HomeRow kind="Task" title={inline(title || 'Proposed task', proposal.id)} meta={meta} trailing={trailing}>
+    <HomeRow kind="Task" title={inline(title || 'Proposed task', proposal.id)} meta={meta} trailing={trailing} initialOpen={proposal.source === 'Chat'}>
       {result ? (
         <>
           <button className="text-accent underline" onClick={() => openDoc(result.path)}>{result.title}</button>
@@ -27,6 +27,8 @@ export function ProposedTask({ proposal, result }: { proposal: Proposal; result?
         </>
       ) : proposal.link && <p className="break-all text-muted">{proposal.link}</p>}
       {proposal.note && <Markdown text={proposal.note} onOpenDoc={openDoc} />}
+      {/* The chat column is narrow: the input cuts a long line off, so the whole of it is shown too. */}
+      {proposal.source === 'Chat' && <p className="whitespace-pre-wrap break-words">{text}</p>}
       <form className="flex flex-wrap items-center gap-2" onSubmit={(event) => {
         event.preventDefault()
         if (section && text.trim()) void act(api.feedAccept(proposal.id, text, section).then(() => reportChatDecision(proposal.source, text, 'Added to Tasks by your click.')), `Added to ${section.join(' › ')}`)

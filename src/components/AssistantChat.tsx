@@ -95,7 +95,7 @@ export function AssistantChat({ open, close, view, onBundles }: { open: boolean;
         }
       }}>
       <header className="flex items-center gap-2 border-b border-line p-3">
-        <h2 className="flex-1 font-semibold">Assistant</h2>
+        <h2 className="flex-1 font-semibold">Ask your vault</h2>
         <Button kind="ghost" disabled={busy} onClick={() => { setTurns([]); setDecisions([]); setQuestion(''); composer.current?.focus() }}>New</Button>
         <button aria-label="Close chat" onClick={close}>×</button>
       </header>
@@ -138,10 +138,12 @@ export function AssistantChat({ open, close, view, onBundles }: { open: boolean;
         </div>)}
       </div>
       <form className="space-y-2 border-t border-line p-3" onSubmit={(event) => { event.preventDefault(); void send(question) }}>
-        {useContext && <button type="button" className="rounded-full bg-sunken px-2 py-1 text-xs" onClick={() => setUseContext(false)} title="Remove context">{context} ×</button>}
+        <button type="button" className={cx('rounded-full px-2 py-1 text-xs', useContext ? 'bg-sunken' : 'border border-dashed border-line text-muted')} onClick={() => setUseContext(!useContext)} title={useContext ? 'Remove context' : 'Send this with your question'}>
+          {useContext ? `Context: ${context} ×` : `No context · add ${context}`}
+        </button>
         <div className="flex items-end gap-2">
-          <textarea ref={composer} className="w-full resize-none rounded-md border border-line bg-bg p-2" rows={2} aria-label="Ask assistant"
-            placeholder="Ask assistant" value={question} maxLength={4000} onChange={(event) => setQuestion(event.target.value)} />
+          <textarea ref={composer} className="w-full resize-none rounded-md border border-line bg-bg p-2" rows={2} aria-label="Ask about your plan or vault"
+            placeholder="Ask about your plan or vault…" value={question} maxLength={4000} onChange={(event) => setQuestion(event.target.value)} />
           <button disabled={busy || !question.trim()} className="rounded-md bg-accent-btn px-3 py-2 text-white disabled:opacity-40">Send</button>
         </div>
         <p className="text-xs text-muted">Reads your plan and vault · can only propose</p>

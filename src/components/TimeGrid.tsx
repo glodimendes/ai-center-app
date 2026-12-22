@@ -64,6 +64,8 @@ interface Props {
   slot?: { start: string; end: string } | null
   /** Short labels under a day's date (e.g. a day rule). */
   dayBadges?: Record<string, string[]>
+  /** When given, days outside it are dimmed (the dates a plan preview is about). */
+  focusDays?: string[]
 }
 
 const HOUR_PX = 48
@@ -106,7 +108,7 @@ function layout(items: GridItem[], startHour: number): Placed[] {
   return out
 }
 
-export function TimeGrid({ days, items, allDay = [], flags, startHour = 0, endHour = 24, selectedId, onSelect, onMove, onDropTask, onDropTaskOnBlock, onDayClick, onCreate, onSlot, slot, dayBadges }: Props) {
+export function TimeGrid({ days, items, allDay = [], flags, startHour = 0, endHour = 24, selectedId, onSelect, onMove, onDropTask, onDropTaskOnBlock, onDayClick, onCreate, onSlot, slot, dayBadges, focusDays }: Props) {
   const scroller = useRef<HTMLDivElement>(null)
   const cols = useRef<HTMLDivElement>(null)
   const [drag, setDrag] = useState<{ id: string; dy: number; dDay: number; resize: boolean } | null>(null)
@@ -227,7 +229,7 @@ export function TimeGrid({ days, items, allDay = [], flags, startHour = 0, endHo
               {days.map((d, i) => {
                 const date = parseDate(d)
                 return (
-                  <button key={d} onClick={() => onDayClick?.(d)} className="flex-1 min-w-0 py-2 text-center hover:bg-sunken">
+                  <button key={d} onClick={() => onDayClick?.(d)} className={cx('flex-1 min-w-0 py-2 text-center hover:bg-sunken', focusDays && !focusDays.includes(d) && 'opacity-40')}>
                     <div className={cx('text-[12px] ', i === todayIdx ? 'text-accent font-semibold' : 'text-muted')}>
                       {date.toLocaleDateString(undefined, { weekday: 'short' })}
                     </div>
@@ -292,7 +294,7 @@ export function TimeGrid({ days, items, allDay = [], flags, startHour = 0, endHo
               return (
                 <div
                   key={d}
-                  className={cx('flex-1 min-w-0 relative border-l border-grid', di !== todayIdx && [0, 6].includes(parseDate(d).getDay()) && 'bg-weekend')}
+                  className={cx('flex-1 min-w-0 relative border-l border-grid', di !== todayIdx && [0, 6].includes(parseDate(d).getDay()) && 'bg-weekend', focusDays && !focusDays.includes(d) && 'opacity-40')}
                   onMouseDown={(e) => e.target === e.currentTarget && onSelect?.(null)}
                   onPointerDown={(e) => startDraw(e, di)}
                   style={onCreate ? { cursor: 'crosshair' } : undefined}

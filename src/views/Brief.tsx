@@ -239,7 +239,7 @@ export function Brief({ onReviewCount, onOpenChat }: { onReviewCount: (count: nu
         </div>
       </div>
       <div className="border-t border-line bg-panel px-4 py-2">
-        <button aria-haspopup="dialog" onClick={onOpenChat} className="mx-auto block w-full max-w-[728px] rounded-md bg-sunken px-3 py-2 text-left text-sm text-muted">Ask assistant</button>
+        <button aria-haspopup="dialog" onClick={onOpenChat} className="mx-auto block w-full max-w-[728px] rounded-md bg-sunken px-3 py-2 text-left text-sm text-muted">Ask about your plan or vault…</button>
       </div>
     </div>
   )

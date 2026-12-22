@@ -94,6 +94,35 @@ export function newBlocks(proposed: Block[], current: Block[], scope: PlanScope,
   })
 }
 
+export interface PlanChanges {
+  add: Block[]
+  move: { from: Block; to: Block }[]
+  remove: Block[]
+}
+
+/** What accepting a re-plan changes among the blocks still ahead. `days` null: every coming day. */
+export function planChanges(proposed: Block[], current: Block[], days: string[] | null, now: Date): PlanChanges {
+  const coming = (list: Block[]) => list
+    .filter((b) => b.kind !== 'break' && (b.kind !== 'container' || b.chunks.some((c) => c.minutes > 0)) && new Date(b.start).getTime() >= now.getTime() && (!days || days.includes(b.start.slice(0, 10))))
+    .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime())
+  // Ids of proposed blocks are renumbered by a re-plan, so a block is known by what it holds.
+  const what = (b: Block) => JSON.stringify([b.category, b.title, b.chunks.filter((c) => c.minutes > 0).map((c) => c.taskId).sort()])
+  const when = (b: Block) => `${new Date(b.start).getTime()}-${new Date(b.end).getTime()}`
+  const old = coming(current)
+  const take = (match: (o: Block) => boolean) => {
+    const i = old.findIndex(match)
+    return i < 0 ? undefined : old.splice(i, 1)[0]
+  }
+  const changed = coming(proposed).filter((b) => !take((o) => what(o) === what(b) && when(o) === when(b)))
+  const out: PlanChanges = { add: [], move: [], remove: old }
+  for (const to of changed) {
+    const from = take((o) => what(o) === what(to))
+    if (from) out.move.push({ from, to })
+    else out.add.push(to)
+  }
+  return out
+}
+
 /** Open tasks with a deadline, under the last day here on which each can still be done. */
 export function dueFlags(tasks: Task[], days: string[]): Map<string, Task[]> {
   const shown = new Set(days)

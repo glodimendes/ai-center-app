@@ -6,7 +6,7 @@ import type { Block, CalendarInfo, Preferences, Task } from '@shared/types'
 import { blockOps, newEventProblem, rrule } from '../electron/main/calendar/sync'
 import { plan } from '../electron/main/scheduler/plan'
 import { wishPrompt } from '../electron/main/scheduler/wish'
-import { monthCells, newBlocks, rangeDays, shiftDate } from '../src/lib/calendar'
+import { monthCells, newBlocks, planChanges, rangeDays, shiftDate } from '../src/lib/calendar'
 import { dropPatch, groupTasks } from '../src/lib/taskGroups'
 import { patchTask, takeDone } from '../electron/main/vault/edits'
 import { parseTasks } from '../electron/main/vault/parser'
@@ -76,6 +76,20 @@ describe('manual planning', () => {
     const full = plan({ tasks: [due], events: [], prefs, weeks: { '2026-W46': week }, now })
     const added = newBlocks(full.blocks, p.blocks, 'day', '2026-11-09', now)
     expect(added.every((b) => b.start.startsWith('2026-11-09') && b.id !== 'pin:a')).toBe(true)
+  })
+})
+
+describe('planChanges', () => {
+  const b = (id: string, start: string, ...tasks: string[]): Block => ({ id, kind: 'proposed', category: 'thesis', title: 'Work', start: `${start}:00`, end: `${start.slice(0, 11)}${Number(start.slice(11, 13)) + 1}:00:00`, calendarName: '', chunks: tasks.map((taskId) => ({ taskId, minutes: 60 })) })
+
+  it('lists additions, moves and removals by what a block holds, not by its id', () => {
+    const current = [b('1', '2026-11-09T09:00', 'a'), b('2', '2026-11-09T11:00', 'b'), b('3', '2026-11-10T09:00', 'c'), b('4', '2026-11-08T09:00', 'past')]
+    const proposed = [b('9', '2026-11-09T09:00', 'a'), b('1', '2026-11-10T14:00', 'b'), b('2', '2026-11-11T09:00', 'd')]
+    const out = planChanges(proposed, current, null, now)
+    expect(out.add.map((x) => x.id)).toEqual(['2'])
+    expect(out.move.map((m) => [m.from.id, m.to.id])).toEqual([['2', '1']])
+    expect(out.remove.map((x) => x.id)).toEqual(['3'])
+    expect(planChanges(proposed, current, ['2026-11-09'], now).remove.map((x) => x.id)).toEqual(['2'])
   })
 })
 

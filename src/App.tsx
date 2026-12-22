@@ -233,9 +233,9 @@ export function App() {
             <Wand2 size={15} />
             {!rail && <><span className="flex-1 truncate">Update context</span><span className="text-[10px] text-muted">⌘U</span></>}
           </button>
-          <button onClick={openChat} aria-haspopup="dialog" title="Ask assistant · ⌘J" className={navRow(false, rail)}>
+          <button onClick={openChat} aria-haspopup="dialog" title="Ask your vault · ⌘J" className={navRow(false, rail)}>
             <MessageSquare size={15} />
-            {!rail && <><span className="flex-1 truncate">Ask assistant</span><span className="text-[10px] text-muted">⌘J</span></>}
+            {!rail && <><span className="flex-1 truncate">Ask your vault</span><span className="text-[10px] text-muted">⌘J</span></>}
           </button>
           <button onClick={() => go('settings')} title={rail ? 'Settings · ⌘,' : undefined} className={navRow(view === 'settings', rail)}>
             <Cog size={15} />

@@ -16,7 +16,7 @@ import { TaskPane } from '@/components/TaskPane'
 import { CalendarList } from '@/components/CalendarFilter'
 import { BlockPanel } from '@/components/BlockPanel'
 import { BudgetBars } from '@/components/BudgetBars'
-import { PlanPanel } from '@/components/PlanPanel'
+import { PlanPanel, type PlanPreview } from '@/components/PlanPanel'
 import { SyncDialog } from '@/components/SyncDialog'
 import { Shutdown } from '@/components/Shutdown'
 import { NewSlot, type SlotDraft } from '@/components/NewSlot'
@@ -32,7 +32,7 @@ export function Calendar({ chatBundles }: { chatBundles?: import('@shared/calend
   const [tasksOpen, setTasksOpen] = useSaved('calendar-tasks', false)
   const [dragging, setDragging] = useState(false)
   const [scope, setScope] = useState<PlanScope>('week')
-  const [proposed, setProposed] = useState<Block[]>([])
+  const [preview, setPreview] = useState<PlanPreview | null>(null)
   const manual = s.settings.planning !== 'auto'
 
   const days = useMemo(() => rangeDays(calMode, day), [calMode, day])
@@ -47,8 +47,12 @@ export function Calendar({ chatBundles }: { chatBundles?: import('@shared/calend
         color: 'var(--color-accent)', look: 'dashed' as const
       }]
     }))
-    return { ...base, items: [...base.items, ...ghostItems(s, proposed), ...chatItems] }
-  }, [s, days, proposed, chatBundles])
+    // What a preview would move or remove stays drawn, marked, until Accept or Discard.
+    const marked = base.items.map((item) => preview?.leaving[item.id]
+      ? { ...item, title: `${preview.leaving[item.id]}: ${item.title}`, look: 'dashed' as const, dim: true, draggable: false }
+      : item)
+    return { ...base, items: [...marked, ...ghostItems(s, preview?.blocks ?? []), ...chatItems] }
+  }, [s, days, preview, chatBundles])
   const flags = useMemo(() => dueFlags(s.vault.tasks, days), [s.vault.tasks, days])
   const today = isoDate(new Date())
   const date = parseDate(day)
@@ -167,7 +171,7 @@ export function Calendar({ chatBundles }: { chatBundles?: import('@shared/calend
           </Button>
         )}
         <CalendarMenu commands={[...commands, { label: tasksShown ? 'Close the task drawer' : 'Open the task drawer', icon: <ListChecks size={14} />, onClick: toggleTasks }]} />
-        <Button kind={planOpen ? 'primary' : 'default'} onClick={() => setPlanOpen(!planOpen)} label="Plan" title="Plan on request: your usual way, or say how">
+        <Button kind={planOpen ? 'primary' : 'default'} onClick={() => setPlanOpen(!planOpen)} label="Preview plan" title="See what planning these dates would change">
           <Sparkles size={13} />
         </Button>
         <span className="flex @max-4xl:hidden">
@@ -202,6 +206,7 @@ export function Calendar({ chatBundles }: { chatBundles?: import('@shared/calend
             onSelect={select}
             onDayClick={(d) => openCalendar(d, 'day')}
             dayBadges={badges}
+            focusDays={planOpen ? preview?.days : undefined}
             onMove={onMove}
             onCreate={(start, end) => setDraft({ start, end })}
             onSlot={planOpen ? undefined : (start, end) => setDraft({ start, end, kind: 'block' })}
@@ -210,7 +215,7 @@ export function Calendar({ chatBundles }: { chatBundles?: import('@shared/calend
             onDropTaskOnBlock={(taskId, blockId) => act(api.addTaskToBlock(blockId, taskId), 'Added to block')}
           />
         )}
-        {planOpen ? <PlanPanel scope={scope} setScope={setScope} day={day} onPreview={setProposed} onClose={() => setPlanOpen(false)} /> : <BlockPanel />}
+        {planOpen ? <PlanPanel scope={scope} setScope={setScope} day={day} onPreview={setPreview} onClose={() => setPlanOpen(false)} /> : <BlockPanel />}
         {tasksShown && (
           // Narrow windows: the panel lies over the calendar, and steps aside while a task is dragged onto it.
           <aside
