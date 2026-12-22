@@ -1,7 +1,7 @@
 import type { CategoryPref, Task, TaskPatch } from '@shared/types'
 import { HEADING_RE, STATUS_MARK, TASK_RE, parseInbox, parseTasks, splitLines } from './parser'
 import { nextOccurrence } from '@shared/repeat'
-import { editTokens, isoDate } from './tokens'
+import { editTokens, isoDate } from '@shared/tokens'
 
 // Pure text transforms. Each one re-parses the current file text, locates its target
 // by stable id, and changes only the lines it must. Everything else stays byte-identical.

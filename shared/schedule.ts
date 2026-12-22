@@ -6,7 +6,6 @@ export interface AgentSchedule {
   paused: boolean
 }
 
-export const NO_SCHEDULE: AgentSchedule = { times: [], paused: false }
 /** A slot this recent (and not yet seen by a tick) still runs; an older one counts as missed. */
 export const GRACE_MS = 5 * 60_000
 

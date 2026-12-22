@@ -4,7 +4,7 @@ import { act, useStore } from '@/store/app'
 import { Button } from '@/components/ui'
 import { input } from './AreaSettings'
 
-/** Settings → Mail: which mailbox the mail-triage agent reads, and Gmail through Google's Gmail MCP server (read-only). */
+/** Settings → Mail: which mailbox triage reads, and the Google sign-in that Gmail and Google Calendar share. */
 export function MailSettings() {
   const s = useStore((st) => st.state)!
   const set = s.settings
@@ -17,13 +17,13 @@ export function MailSettings() {
     <section className="rounded-xl border border-line bg-panel shadow-sm px-[18px] py-4 max-w-2xl">
       <h2 className="text-[14px] font-semibold">Mail</h2>
       <p className="text-[12.5px] text-muted mt-1">
-        The mail-triage agent reads at most 10 unread mails, fetched by the app before the run (sender, subject, date and the first 2,000 characters). It cannot send, reply, label or delete: the app only calls three read tools of Google's Gmail MCP server, and the agent never sees that server.
+        Mail triage only reads: the app fetches at most 10 unread mails before a run (sender, subject, date and the first 2,000 characters). Assistant chat reads mail the same way when your question needs it. The AI can draft a reply or propose a calendar change, but it cannot send or write. AI Center sends the reply, saves it as a Gmail draft or changes the calendar only after you click to approve that exact action. It never labels or deletes mail.
       </p>
       <label className="flex flex-wrap items-center gap-2 mt-4 text-[12.5px]">
         <span className="text-muted">Mailbox</span>
         <select className={input} value={s.gmail.fixturesAvailable ? set.mailSource ?? 'fixtures' : 'gmail'} onChange={(e) => act(api.saveSettings({ mailSource: e.target.value as 'fixtures' | 'gmail' }))}>
           {s.gmail.fixturesAvailable && <option value="fixtures">Made-up test mailbox (dev only)</option>}
-          <option value="gmail">Gmail (read-only)</option>
+          <option value="gmail">Gmail</option>
         </select>
       </label>
       <div className="mt-4 flex flex-col gap-2 text-[12.5px]">
@@ -44,6 +44,15 @@ export function MailSettings() {
           </Button>
         </div>
       </div>
+      {s.gmail.oldSignIn && (
+        <div className="mt-4 flex flex-col items-start gap-2 text-[12.5px]">
+          <span className="text-muted">
+            An earlier version left a separate Google Calendar sign-in (a token file and client settings). This version does not use it.
+            {s.gmail.connected ? ' Removing it is permanent: an earlier version would have to sign in again.' : ' You can remove it once Google is connected here.'}
+          </span>
+          <Button disabled={!s.gmail.connected} onClick={() => act(api.cleanupOldGoogle(), 'Old Google sign-in removed')}>Remove the old sign-in</Button>
+        </div>
+      )}
       <p className="text-[12.5px] text-muted mt-4">
         Last Gmail triage {lastTriage ? `${new Date(lastTriage.startedAt).toLocaleString()} · ${lastTriage.status}` : 'has not run yet'}
       </p>

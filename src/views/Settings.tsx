@@ -183,7 +183,7 @@ export function Settings() {
           {page === 'connect' && <ConnectSettings />}
           {page === 'calendar' && (
             <>
-            <Card title="Calendar" desc="Reads all your calendars to find free time and writes approved blocks into each area's calendar. Only events the planner created are ever changed, and edits you make in your calendar win.">
+            <Card title="Calendar" desc="Reads all your calendars to find free time and writes approved blocks into each area's calendar. The planner only changes events it created, accepted proposals only events AI Center created, and your own events change only when you edit them by hand. Edits you make in your calendar win.">
               <div className="flex rounded-md border border-line overflow-hidden w-fit mb-4">
                 {(
                   [

@@ -14,7 +14,7 @@ import { parseResult, patchResult, serializeResult } from './results'
 import { hasNaiveTimes, parseWeekly, serializeWeekly } from './weekly'
 import { currentZone, legacyToUtc, toWall, type ZoneHistory } from '@shared/zones'
 import { deadlineEnd, isZone } from '@shared/deadline'
-import { editTokens, parseTokens } from './tokens'
+import { editTokens, parseTokens } from '@shared/tokens'
 import { VaultGit } from './git'
 
 const DOC_GROUPS: [string, string][] = [

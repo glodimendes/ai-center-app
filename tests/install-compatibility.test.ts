@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { expect, it, vi } from 'vitest'
@@ -136,6 +136,26 @@ it('keeps macOS sync records isolated when switching to Google and back', async 
     await controller.saveSettings({ calendarProvider: 'macos' })
     expect(controller.synced).toEqual(synced)
     expect(controller.dismissed).toEqual(['previously-deleted'])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+it.each([true, false])('removes the old Google sign-in only when the shared connection answers (%s)', async (answers) => {
+  const dir = mkdtempSync(join(tmpdir(), 'old-google-'))
+  try {
+    app.getPath.mockReturnValue(dir)
+    const token = join(dir, 'google-tokens.bin')
+    writeFileSync(token, 'old')
+    const controller = Object.assign(Object.create(Controller.prototype), {
+      settings: { ...loadSettings(), googleClientSecret: 'fixture-secret' },
+      executor: { call: vi.fn(async () => { if (!answers) throw new Error('Offline.') }) },
+      push: vi.fn()
+    })
+    if (answers) await controller.cleanupOldGoogle()
+    else await expect(controller.cleanupOldGoogle()).rejects.toThrow('Nothing was deleted')
+    expect(existsSync(token)).toBe(!answers)
+    expect('googleClientSecret' in controller.settings).toBe(!answers)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
