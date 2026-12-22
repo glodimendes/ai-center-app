@@ -158,29 +158,24 @@ export class AgentHub {
     if (!existsSync(this.dir)) return []
     return keepRuns(readdirSync(this.dir)
       .filter((f) => f.endsWith('.json'))
-      .flatMap((f) => {
-        try {
-          const r = JSON.parse(readFileSync(join(this.dir, f), 'utf8')) as AgentRun
-          if (typeof r?.startedAt !== 'string' || !Array.isArray(r.calls)) return []
-          // A run that was going when the app quit did not finish.
-          return [r.status === 'starting' || r.status === 'running' ? { ...r, status: 'failed' as const, reason: 'The app closed during the run.' } : r]
-        } catch {
-          return []
-        }
-      })
+      .flatMap((f) => this.loadRun(f))
       .sort((a, b) => b.startedAt.localeCompare(a.startedAt)))
   }
 
+  /** The only way a run record is read: a damaged one is skipped, so it can't break the state the app is built from. */
+  private loadRun(file: string): AgentRun[] {
+    try {
+      const r = JSON.parse(readFileSync(join(this.dir, file), 'utf8')) as AgentRun
+      if (typeof r?.startedAt !== 'string' || !Array.isArray(r.calls) || !r.calls.every((call) => call && typeof call === 'object')) return []
+      // A run that was going when the app quit did not finish.
+      return [r.status === 'starting' || r.status === 'running' ? { ...r, status: 'failed' as const, reason: 'The app closed during the run.' } : r]
+    } catch {
+      return []
+    }
+  }
+
   recent(include: string[] = []): AgentRun[] {
-    const earlier = include.flatMap((id) => {
-      if (!/^[0-9a-f-]{36}$/.test(id) || this.runs.some((run) => run.id === id)) return []
-      try {
-        const run = JSON.parse(readFileSync(join(this.dir, `${id}.json`), 'utf8')) as AgentRun
-        return [run]
-      } catch {
-        return []
-      }
-    })
+    const earlier = include.flatMap((id) => !/^[0-9a-f-]{36}$/.test(id) || this.runs.some((run) => run.id === id) ? [] : this.loadRun(`${id}.json`))
     return [...this.runs, ...earlier]
   }
 

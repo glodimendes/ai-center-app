@@ -482,6 +482,20 @@ describe('round 2: the security core', () => {
     expect(hubWith({ dataDir }).recent().filter((run) => run.wrapUp)).toEqual([])
   })
 
+  it('skips a damaged run record, also one the schedule still references', () => {
+    const dataDir = tmp()
+    const dir = join(dataDir, 'agent-runs')
+    mkdirSync(dir)
+    const bad = ['null', '{"startedAt":"2026-12-01","calls":null}', '{"startedAt":"2026-12-01","calls":[null]}', '{'].map((text, i) => {
+      const id = `00000000-0000-4000-8000-00000000000${i}`
+      writeFileSync(join(dir, `${id}.json`), text)
+      return id
+    })
+    const h = hubWith({ dataDir })
+    expect(h.recent()).toEqual([])
+    expect(h.recent(bad)).toEqual([])
+  })
+
   it('fails a morning run that returns text without writing the brief', async () => {
     const h = hubWith({
       mailSource: () => null,

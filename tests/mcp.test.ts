@@ -1,16 +1,17 @@
-import { appendFileSync, copyFileSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { connect } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { importQueue, startBridge } from '../electron/main/mcp/bridge'
+import { sweepVaultSearch } from '../electron/main/mcp/retrieval'
 import { FeedService } from '../electron/main/mcp/service'
 import { asksForMcp, connectInfo } from '../electron/main/mcp/connect'
 import { INBOX_QUEUE, SOCKET } from '../electron/main/mcp/wire'
 import { createStarterVault } from '../electron/main/vault/starter'
 import { VaultService } from '../electron/main/vault/service'
 import { isoWeek } from '../shared/time'
-import { PROJECTS_DIR, PROTOCOL_FILE, TODOS_FILE } from '../shared/paths'
+import { PROJECTS_DIR, PROTOCOL_FILE, TODOS_FILE, VAULT_SEARCH_PREFIX } from '../shared/paths'
 
 const cleanup: (() => void)[] = []
 afterEach(() => cleanup.splice(0).forEach((f) => f()))
@@ -80,6 +81,16 @@ describe('mcp tools and feed', () => {
     expect(await feed.call('search_vault', { query: 'fresh keyword' }, now)).toMatchObject({
       results: [{ path: TODOS_FILE, heading: 'Replacement', line: 2, snippet: 'A fresh keyword' }]
     })
+  })
+
+  it('sweeps leftover search folders and nothing else', () => {
+    const { base } = setup()
+    mkdirSync(join(base, `${VAULT_SEARCH_PREFIX}stale`))
+    writeFileSync(join(base, `${VAULT_SEARCH_PREFIX}stale`, 'sections.sqlite'), '')
+    mkdirSync(join(base, 'sibling'))
+    writeFileSync(join(base, `${VAULT_SEARCH_PREFIX}file`), '')
+    sweepVaultSearch(base)
+    expect(readdirSync(base).sort()).toEqual(['sibling', 'vault', `${VAULT_SEARCH_PREFIX}file`].sort())
   })
 
   it('a proposed task reaches the todo file only on accept, as one line', async () => {
