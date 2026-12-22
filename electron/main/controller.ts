@@ -64,6 +64,12 @@ interface Unconfirmed {
 /** The plan without the coming blocks of some days, so planning again moves nothing else. */
 const withoutDays = (p: Plan, days: string[], now: Date): Plan => ({ ...p, blocks: p.blocks.filter((b) => !days.includes(b.start.slice(0, 10)) || new Date(b.start) <= now) })
 
+/** What a preview puts on the calendar from `now` on; ids aside, which a re-plan renumbers. */
+const reviewKey = (blocks: Block[], now: number) => JSON.stringify(blocks
+  .filter((b) => b.kind !== 'break' && new Date(b.start).getTime() >= now)
+  .map((b) => JSON.stringify([b.start, b.end, b.kind, b.category, b.title, b.calendarName, b.eventId, b.chunks.filter((c) => c.minutes > 0).map((c) => `${c.taskId}:${c.minutes}`).sort()]))
+  .sort())
+
 const OUTSIDE_WINDOW = 'I can only plan the next 14 days, so nothing is proposed. Name a day in that range.'
 
 /** Owns vault, calendar and the current plan; implements the renderer API. */
@@ -523,16 +529,22 @@ export class Controller implements Api {
     if (named === 'unsupported' || (named?.length === 0 && thread?.wish?.days?.length && !earlier)) throw new Error(OUTSIDE_WINDOW)
     const wish = sanitizeWish(await askJson<unknown>(this.settings.askEngine, wishPrompt(text, v.preferences, now, headings, before)), v.preferences, now, headings)
     wish.days = named === null ? undefined : named.length ? named : earlier
-    const asked = keepToDays(wish, this.manual)
+    return this.previewWish(keepToDays(wish, this.manual), v, now)
+  }
+
+  /** What accepting a wish would give with these inputs. Saves nothing. */
+  private previewWish(asked: Wish, v: VaultState, now: Date) {
     const { days } = asked
     const pins = focusPins(asked, v.tasks, this.busySpans(v), 'preview')
     const unchanged = !asked.limits.length && !asked.hours.length && !pins.length && !asked.strategy
     const weeks = weeksWithWish(v.weeks, asked, v.preferences, 'preview', pins)
     // As Accept would release it: the named days' held time, else all of it.
     const freed = Object.fromEntries(Object.entries(weeks).map(([k, w]) => [k, { ...w, overrides: w.overrides && { ...w.overrides, holds: days ? (w.overrides.holds ?? []).filter((h) => !days.includes(h.start.slice(0, 10))) : [] } }]))
-    const key = asked.strategy ?? this.variant.key
+    // Without a strategy of its own, Accept keeps the current one, shuffle included.
+    const variant = asked.strategy ? { key: asked.strategy } : this.variant
+    const { key } = variant
     // Named days are planned anew around what every other day already has.
-    let p = this.runPlan({ ...v, weeks: freed }, { key }, now, !days || this.manual, true, days ? withoutDays(this.currentPlan(), days, now) : this.lastPlan, days)
+    let p = this.runPlan({ ...v, weeks: freed }, variant, now, !days || this.manual, true, days ? withoutDays(this.currentPlan(), days, now) : this.lastPlan, days)
     // Planning on request: what one day can't hold was never going to be placed elsewhere.
     if (days && this.manual) p = { ...p, warnings: p.warnings.filter((w) => w.kind !== 'unscheduled') }
     const meta = PLAN_VARIANTS.find((x) => x.key === key)!
@@ -540,12 +552,15 @@ export class Controller implements Api {
     return { wish: asked, changes: unchanged ? ['No change to your rules: your usual time distribution.'] : describeWish(asked, v.preferences), option }
   }
 
-  async applyWish(raw: Wish, blocks: Block[] = []) {
+  /** `reviewed`: the previewed plan the user accepts. If it would come out differently now, nothing is saved and the new preview is returned. */
+  async applyWish(raw: Wish, blocks: Block[], reviewed: Block[]) {
     const v = this.vault.state()
-    const headings = this.headings(v)
-    const wish = keepToDays(sanitizeWish(raw, v.preferences, new Date(), headings), this.manual)
+    const now = new Date()
+    const wish = keepToDays(sanitizeWish(raw, v.preferences, now, this.headings(v)), this.manual)
     // Its days may have passed since the preview.
     if (raw.days?.length && !wish.days) throw new Error(OUTSIDE_WINDOW)
+    const fresh = this.previewWish(wish, v, now)
+    if (reviewKey(fresh.option.plan.blocks, now.getTime()) !== reviewKey(reviewed, now.getTime())) return fresh
     const stamp = String(Date.now())
     const pins = focusPins(wish, v.tasks, this.busySpans(v), stamp)
     const next = weeksWithWish(v.weeks, wish, v.preferences, stamp)
@@ -598,7 +613,12 @@ export class Controller implements Api {
     this.mutate(() => this.vault.removeWeekRule(week, ruleId))
   }
 
-  async applyPlanOption(key: PlanVariant, seed?: number) {
+  /** As applyWish, for a strategy's preview. Manual planning adds `add`, the drawn blocks, and moves nothing. */
+  async applyPlanOption(key: PlanVariant, seed: number | undefined, reviewed: Block[], add: Block[] = []) {
+    const fresh = await this.planOption(key, seed)
+    const now = Date.now()
+    if (reviewKey(fresh.plan.blocks, now) !== reviewKey(reviewed, now)) return fresh
+    if (this.manual) return void (await this.acceptBlocks(add))
     this.variant = { key, seed }
     await this.replan()
   }

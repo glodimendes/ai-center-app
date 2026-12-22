@@ -91,6 +91,13 @@ describe('planChanges', () => {
     expect(out.remove.map((x) => x.id)).toEqual(['3'])
     expect(planChanges(proposed, current, ['2026-11-09'], now).remove.map((x) => x.id)).toEqual(['2'])
   })
+
+  it('counts a new length, calendar or task time as a change', () => {
+    const was = b('1', '2026-11-09T09:00', 'a')
+    for (const to of [{ ...was, end: '2026-11-09T11:00:00' }, { ...was, calendarName: 'Work' }, { ...was, chunks: [{ taskId: 'a', minutes: 30 }] }]) {
+      expect(planChanges([to], [was], null, now)).toEqual({ add: [], move: [{ from: was, to }], remove: [] })
+    }
+  })
 })
 
 describe('writing one block at once', () => {

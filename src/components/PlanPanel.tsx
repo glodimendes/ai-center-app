@@ -67,6 +67,8 @@ export function PlanPanel({ scope, day, setScope, onPreview, onClose }: Props) {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState<'plan' | 'chat' | 'accept' | null>(null)
   const [failed, setFailed] = useState<{ message: string; retry: () => void } | null>(null)
+  /** Accept found the plan had changed: the preview on screen is the new one. */
+  const [outdated, setOutdated] = useState(false)
 
   const now = new Date()
   const today = isoDate(now)
@@ -87,7 +89,7 @@ export function PlanPanel({ scope, day, setScope, onPreview, onClose }: Props) {
   const drawn = [...changes.add, ...changes.move.map((m) => m.to)]
   const leaving = Object.fromEntries([
     ...changes.remove.map((b) => [b.id, b.kind === 'container' ? 'Changes' : 'Removes']),
-    ...changes.move.map((m) => [m.from.id, m.from.kind === 'container' ? 'Changes' : 'Moves'])
+    ...changes.move.map((m) => [m.from.id, m.from.kind !== 'container' && m.from.start !== m.to.start ? 'Moves' : 'Changes'])
   ])
 
   const shown = JSON.stringify([range, drawn.map((b) => [b.id, b.start, b.end]), leaving])
@@ -100,6 +102,7 @@ export function PlanPanel({ scope, day, setScope, onPreview, onClose }: Props) {
   const propose = async (key: PlanVariant, seed?: number) => {
     setBusy('plan')
     setFailed(null)
+    setOutdated(false)
     try {
       setProposal({ option: await api.planOption(key, seed) })
     } catch (error) {
@@ -114,6 +117,7 @@ export function PlanPanel({ scope, day, setScope, onPreview, onClose }: Props) {
     if (!said || busy) return
     setText('')
     setFailed(null)
+    setOutdated(false)
     setBusy('chat')
     try {
       const r = await api.planWish(said, { said: turns.map((t) => t.said), wish: proposal?.wish })
@@ -130,15 +134,27 @@ export function PlanPanel({ scope, day, setScope, onPreview, onClose }: Props) {
     setProposal(null)
     setTurns([])
     setFailed(null)
+    setOutdated(false)
   }
 
   const accept = async () => {
     if (!proposal) return
     setBusy('accept')
-    const call = proposal.wish ? api.applyWish(proposal.wish, manual ? drawn : undefined) : manual ? api.acceptBlocks(drawn) : api.applyPlanOption(proposal.option.key, proposal.option.seed)
-    const ok = await act(call.then(() => true), manual ? 'Added to your calendar' : 'Re-planned')
+    const { wish, option } = proposal
+    const add = manual ? drawn : []
+    const call: Promise<Proposal | undefined> = wish
+      ? api.applyWish(wish, add, option.plan.blocks)
+      : api.applyPlanOption(option.key, option.seed, option.plan.blocks, add).then((fresh) => fresh && { option: fresh })
+    const out = await act(call.then((fresh) => ({ fresh })))
     setBusy(null)
-    if (ok) discard()
+    if (!out) return
+    if (out.fresh) {
+      setProposal(out.fresh)
+      setOutdated(true)
+    } else {
+      useStore.getState().toast(manual ? 'Added to your calendar' : 'Re-planned')
+      discard()
+    }
   }
 
   const generating = busy === 'plan' || busy === 'chat'
@@ -200,6 +216,11 @@ export function PlanPanel({ scope, day, setScope, onPreview, onClose }: Props) {
         )}
         {!generating && proposal && (
           <>
+            {outdated && (
+              <p className="rounded-lg border border-warn p-3 text-warn" role="alert">
+                The plan changed since your preview, so nothing was applied. Check this new one, then accept it.
+              </p>
+            )}
             {last?.changes && (
               <div>
                 {last.summary && <div className="font-medium" dangerouslySetInnerHTML={{ __html: inlineMd(last.summary) }} />}
@@ -212,7 +233,7 @@ export function PlanPanel({ scope, day, setScope, onPreview, onClose }: Props) {
             )}
             {!count && <p className="text-muted">{range.length ? 'Nothing to add, move or remove on these days.' : 'These days are over: pick others.'}</p>}
             <ChangeList sign="+" title="Add" items={changes.add.map((b) => ({ block: b }))} />
-            <ChangeList sign="→" title="Move" items={changes.move.map((m) => ({ block: m.to, from: m.from }))} />
+            <ChangeList sign="→" title="Change" items={changes.move.map((m) => ({ block: m.to, from: m.from }))} />
             <ChangeList sign="−" title="Remove" items={changes.remove.map((b) => ({ block: b }))} />
             {warnings && (warnings.atRisk > 0 || warnings.unscheduled > 0) && (
               <p className="text-[11.5px] text-warn">
@@ -294,7 +315,8 @@ function ChangeList({ sign, title, items }: { sign: string; title: string; items
   if (!items.length) return null
   const hues = areaHues(state.vault.preferences.categories)
   const tasks = new Map(state.vault.tasks.map((t) => [t.id, plainTitle(t)]))
-  const at = (b: Block) => `${shortDay(b.start.slice(0, 10))} ${b.start.slice(11, 16)}`
+  const at = (b: Block) => `${shortDay(b.start.slice(0, 10))} ${b.start.slice(11, 16)}–${b.end.slice(11, 16)}`
+  const minutes = (b: Block, id: string) => b.chunks.reduce((sum, c) => sum + (c.taskId === id ? c.minutes : 0), 0)
   return (
     <section>
       <h3 className="mb-1 text-[12px] font-semibold text-muted">
@@ -303,14 +325,22 @@ function ChangeList({ sign, title, items }: { sign: string; title: string; items
       <ul className="rounded-lg border border-line/60 bg-panel divide-y divide-line/60">
         {items.map(({ block, from }) => {
           const names = block.chunks.filter((c) => c.minutes > 0).map((c) => tasks.get(c.taskId)).filter(Boolean)
+          // What a change alters besides its times.
+          const also = from
+            ? [
+                from.calendarName !== block.calendarName && `Calendar ${from.calendarName || 'none'} → ${block.calendarName || 'none'}`,
+                ...block.chunks.filter((c) => c.minutes > 0 && minutes(from, c.taskId) !== c.minutes).map((c) => `${tasks.get(c.taskId) ?? 'Task'}: ${minutes(from, c.taskId)} → ${c.minutes} min`)
+              ].filter(Boolean)
+            : []
           return (
             <li key={`${block.id}${block.start}`} className="flex gap-2 px-3 py-1.5">
               <span className="mt-1.5 size-1.5 shrink-0 rounded-full" style={{ background: areaVars(hues.get(block.category))['--a'] }} />
               <span className="flex-1 min-w-0 break-words">
                 <span className="block">{names.length ? names.join(' · ') : block.title}</span>
                 <span className="block text-[11.5px] text-muted">
-                  {from ? `${at(from)} → ` : ''}{at(block)}–{block.end.slice(11, 16)}{names.length ? ` · ${block.title}` : ''}
+                  {from ? `${at(from)} → ` : ''}{at(block)}{names.length ? ` · ${block.title}` : ''}
                 </span>
+                {also.map((line) => <span key={String(line)} className="block text-[11.5px] text-muted">{line}</span>)}
               </span>
             </li>
           )

@@ -284,11 +284,11 @@ describe('accepting a request that names days', () => {
   }
 
   /** A controller over a starter vault with exactly one hour of open work, all of it planned on `other`. */
-  async function setup(planning: 'manual' | 'auto') {
+  async function setup(planning: 'manual' | 'auto', estimate = '1h') {
     const { Controller } = await import('../electron/main/controller')
     const root = mkdtempSync(join(tmpdir(), 'wish-day-'))
     createStarterVault(join(root, 'vault'))
-    writeFileSync(join(root, 'vault', 'tasks', 'daily-todos.md'), '## Work\n\n- [ ] Only task ~1h\n')
+    writeFileSync(join(root, 'vault', 'tasks', 'daily-todos.md'), `## Work\n\n- [ ] Only task ~${estimate}\n`)
     const vault = new VaultService(join(root, 'vault'), () => false, () => {})
     const task = vault.state().tasks[0]
     const block: Block = { id: `${other}:${task.category}:1`, kind: planning === 'manual' ? 'pinned' : 'proposed', ...(planning === 'manual' ? { pinned: true } : {}), category: task.category, title: 'Work', start: `${other}T10:00:00`, end: `${other}T11:00:00`, calendarName: 'Home', chunks: [{ taskId: task.id, minutes: 60 }] }
@@ -322,7 +322,7 @@ describe('accepting a request that names days', () => {
       expect(preview.wish).toMatchObject({ days: [day], limits: [{ date: day }], hours: [], focus: [] })
       expect(onOther(preview.option.plan)).toEqual(expected)
 
-      await c.applyWish(preview.wish, [])
+      expect(await c.applyWish(preview.wish, [], preview.option.plan.blocks)).toBeUndefined()
       const weeks = Object.values(vault.state().weeks)
       expect(weeks.flatMap((w) => w.overrides?.dayRules ?? []).flatMap((r) => r.dates ?? [])).toEqual([day])
       expect(weeks.some((w) => w.overrides?.grid)).toBe(false)
@@ -336,6 +336,38 @@ describe('accepting a request that names days', () => {
         c.computePlan({ ...v, tasks: v.tasks.map((t) => ({ ...t, estimateMin: 120 })) })
         expect(c.kept).toBeUndefined()
       }
+    } finally {
+      await done()
+    }
+  })
+
+  it.each(['manual', 'auto'] as const)('applies nothing when availability changed after the preview, in %s planning', async (planning) => {
+    // More work than the pinned hour, so there is something to place in either mode.
+    const { c, vault, done } = await setup(planning, '6h')
+    try {
+      answer.wish = raw
+      const wished = await c.planWish(`plan ${day}`)
+      const option = await c.planOption('balanced')
+      const before = JSON.stringify(vault.state().weeks)
+      // Every planning day fills up.
+      c.events = Array.from({ length: 21 }, (_, n) => ({ id: `busy${n}`, calendarId: 'a', calendarName: 'Home', title: 'Busy', start: `${at(n)}T00:00:00`, end: `${at(n)}T23:59:00`, allDay: false }))
+      const drawn = option.plan.blocks.filter((b: Block) => b.kind === 'proposed')
+      const fresh = await c.applyPlanOption('balanced', undefined, option.plan.blocks, drawn)
+      expect(fresh.plan.blocks).not.toEqual(option.plan.blocks)
+      expect((await c.applyWish(wished.wish, [], wished.option.plan.blocks)).option).toBeDefined()
+      expect(JSON.stringify(vault.state().weeks)).toBe(before)
+      expect(c.forceFull).toBeFalsy()
+    } finally {
+      await done()
+    }
+  })
+
+  it.each(['manual', 'auto'] as const)('accepts an unchanged preview in %s planning', async (planning) => {
+    const { c, done } = await setup(planning, '6h')
+    try {
+      const option = await c.planOption('balanced')
+      // As it arrives from the window.
+      expect(await c.applyPlanOption('balanced', undefined, structuredClone(option.plan.blocks), [])).toBeUndefined()
     } finally {
       await done()
     }
@@ -361,7 +393,7 @@ describe('accepting a request that names days', () => {
       expect(await say(`only ${second} instead`, day, second, other)).toEqual({ days: [second], limited: [second] })
       expect(await say('a bit lighter', day, second, other)).toEqual({ days: [second], limited: [second] })
       await expect(say(`${at(20)} instead`, day)).rejects.toThrow('next 14 days')
-      await expect(c.applyWish({ ...(wish as object), days: [at(-1)] }, [])).rejects.toThrow('next 14 days')
+      await expect(c.applyWish({ ...(wish as object), days: [at(-1)] }, [], [])).rejects.toThrow('next 14 days')
     } finally {
       await done()
     }

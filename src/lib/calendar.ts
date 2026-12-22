@@ -106,17 +106,22 @@ export function planChanges(proposed: Block[], current: Block[], days: string[] 
     .filter((b) => b.kind !== 'break' && (b.kind !== 'container' || b.chunks.some((c) => c.minutes > 0)) && new Date(b.start).getTime() >= now.getTime() && (!days || days.includes(b.start.slice(0, 10))))
     .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime())
   // Ids of proposed blocks are renumbered by a re-plan, so a block is known by what it holds.
-  const what = (b: Block) => JSON.stringify([b.category, b.title, b.chunks.filter((c) => c.minutes > 0).map((c) => c.taskId).sort()])
+  const held = (b: Block) => b.chunks.filter((c) => c.minutes > 0)
+  const what = (b: Block) => JSON.stringify([b.category, b.title, held(b).map((c) => c.taskId).sort()])
+  // Unchanged only if the calendar and each task's time are the same too.
+  const all = (b: Block) => JSON.stringify([what(b), b.calendarName, held(b).map((c) => `${c.taskId}:${c.minutes}`).sort(), when(b)])
   const when = (b: Block) => `${new Date(b.start).getTime()}-${new Date(b.end).getTime()}`
   const old = coming(current)
   const take = (match: (o: Block) => boolean) => {
     const i = old.findIndex(match)
     return i < 0 ? undefined : old.splice(i, 1)[0]
   }
-  const changed = coming(proposed).filter((b) => !take((o) => what(o) === what(b) && when(o) === when(b)))
+  const changed = coming(proposed).filter((b) => !take((o) => all(o) === all(b)))
   const out: PlanChanges = { add: [], move: [], remove: old }
+  // A block that kept its start is that block changed, before any other is taken to have moved.
+  const inPlace = new Map(changed.map((to) => [to, take((o) => what(o) === what(to) && new Date(o.start).getTime() === new Date(to.start).getTime())]))
   for (const to of changed) {
-    const from = take((o) => what(o) === what(to))
+    const from = inPlace.get(to) ?? take((o) => what(o) === what(to))
     if (from) out.move.push({ from, to })
     else out.add.push(to)
   }

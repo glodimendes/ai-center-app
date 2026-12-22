@@ -210,7 +210,11 @@ export interface Api {
   replan(): Promise<void>
   /** A preview of a full re-plan under one strategy (seed = Shuffle). Nothing changes until applyPlanOption. */
   planOption(key: PlanVariant, seed?: number): Promise<PlanOption>
-  applyPlanOption(key: PlanVariant, seed?: number): Promise<void>
+  /**
+   * Accepts a preview: `reviewed` is its plan, `add` the blocks drawn in manual planning. When it would come
+   * out differently now, nothing is applied and the new preview comes back.
+   */
+  applyPlanOption(key: PlanVariant, seed: number | undefined, reviewed: Block[], add?: Block[]): Promise<PlanOption | undefined>
   pin(pin: Pin): Promise<void>
   unpin(blockId: string): Promise<void>
   logBlock(entry: LogEntry, pin?: Pin): Promise<void>
@@ -252,8 +256,11 @@ export interface Api {
   acknowledgeTasks(ids: string[]): Promise<void>
   /** Claude Haiku or Codex (settings.askEngine) turns a sentence into a Wish; previewed as a plan, nothing is saved. */
   planWish(text: string, thread?: WishThread): Promise<{ wish: Wish; changes: string[]; option: PlanOption }>
-  /** Saves a previewed wish into the weeks it touches. `blocks`: the previewed blocks the user accepts (manual planning). */
-  applyWish(wish: Wish, blocks?: Block[]): Promise<void>
+  /**
+   * Saves a previewed wish into the weeks it touches. `blocks`: the previewed blocks the user accepts (manual planning).
+   * Refused like applyPlanOption when `reviewed`, the previewed plan, would come out differently now.
+   */
+  applyWish(wish: Wish, blocks: Block[], reviewed: Block[]): Promise<{ wish: Wish; changes: string[]; option: PlanOption } | undefined>
   /** Manual planning: turns previewed blocks into the user's own time blocks and writes them to the calendar. */
   acceptBlocks(blocks: Block[]): Promise<void>
   /** Removes a date rule (e.g. from a wish) from a week. */
