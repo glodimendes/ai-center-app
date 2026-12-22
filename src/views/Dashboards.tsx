@@ -9,7 +9,7 @@ import { deadlines, nextActions, progress, projectProposals, projectTasks, weekl
 import { categoryOf, cx } from '@/lib/util'
 import { Button, Header, Segmented } from '@/components/ui'
 import { DashboardFrame } from '@/components/DashboardFrame'
-import { pageShown } from '@/lib/dashboardPage'
+import { pageShown, type PageFailure } from '@/lib/dashboardPage'
 
 const LIMIT = 10
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -48,7 +48,7 @@ function Project({ project, asOf, readAt }: { project: ProjectDashboard; asOf: s
   const [show, setShow] = useState<'page' | 'widgets'>('page')
   const page = project.page?.status === 'ok' ? project.page.html : undefined
   // The page that didn't load or stopped; a changed file gets another try, and so does picking Page again.
-  const [failed, setFailed] = useState<string>()
+  const [failed, setFailed] = useState<PageFailure>()
   const { broken, framed, line: failedLine } = pageShown(dashboardPageFile(project.id), page, show, failed)
   const area = project.area ? categoryOf(s, project.area).label : undefined
   const empty = !projectTasks(s.vault.tasks, project).length
@@ -156,8 +156,11 @@ function Project({ project, asOf, readAt }: { project: ProjectDashboard; asOf: s
       ))}
       {framed !== undefined ? (
         <>
-          <p className="text-xs text-faint">data as of {asOf}</p>
-          <DashboardFrame key={framed} project={project} html={framed} readAt={readAt} onFail={() => setFailed(framed)} />
+          {/* Outside the page and stuck above it: nothing the page draws can pass for the app's own. */}
+          <p className="sticky top-0 z-10 bg-bg py-1 text-xs text-faint break-words">
+            Your own page: <code>{dashboardPageFile(project.id)}</code>. Nothing here can approve, send or change anything. · data as of {asOf}
+          </p>
+          <DashboardFrame key={framed} project={project} html={framed} readAt={readAt} onFail={(why) => setFailed((f) => (f?.page === framed ? f : { page: framed, why }))} />
         </>
       ) : (
         project.widgets.map(widget)

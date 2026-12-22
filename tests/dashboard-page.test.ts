@@ -6,8 +6,8 @@ import type { AppState } from '@shared/api'
 import { MAX_PAGE_BYTES } from '@shared/dashboard'
 import { TODOS_FILE, dashboardPageFile } from '@shared/paths'
 import { VaultService } from '../electron/main/vault/service'
-import { PAGE_BOOT, PAGE_REQUEST } from '@shared/dashboard-view'
-import { PAGE_CSP, dashboardMessage, loadLimit, pageDocument, pageRequest, pageShown } from '../src/lib/dashboardPage'
+import { DNS_OFF, PAGE_BOOT, PAGE_REQUEST, heartbeat, messageLimit } from '@shared/dashboard-view'
+import { PAGE_CSP, asking, dashboardMessage, loadLimit, pageDocument, pageRequest, pageShown, type PageFailure } from '../src/lib/dashboardPage'
 
 const TODOS = `## Work
 
@@ -97,11 +97,14 @@ describe('project dashboard pages', () => {
     expect(lines).toEqual([`${PAGE_REQUEST}{"type":"open","target":"review"}`])
   })
 
-  it('stops a child frame and hands it nothing', () => {
+  it('stops a child frame, hands it nothing and turns its link lookups off', () => {
     let stopped = 0
+    const added: Record<string, unknown>[] = []
+    const document = { documentElement: { append: (el: Record<string, unknown>) => void added.push(el) }, createElement: () => ({ remove: () => {} }) }
     const window: Record<string, unknown> = { RTCPeerConnection: 1, top: {}, stop: () => void stopped++ }
     window.window = window
-    new Function('window', 'console', 'addEventListener', PAGE_BOOT)(window, console, () => expect.fail('no listener in a child'))
+    new Function('window', 'console', 'addEventListener', 'document', PAGE_BOOT)(window, console, () => expect.fail('no listener in a child'), document)
+    expect(added).toMatchObject([{ httpEquiv: 'x-dns-prefetch-control', content: 'off' }])
     expect(stopped).toBe(1)
     expect(window.RTCPeerConnection).toBeUndefined()
   })
@@ -109,13 +112,13 @@ describe('project dashboard pages', () => {
   it('shows the widgets and says why when a page has not loaded within 5 seconds', () => {
     vi.useFakeTimers()
     try {
-      let failed: string | undefined
+      let failed: PageFailure | undefined
       const shown = () => pageShown('dashboard.html', '<p>Hi</p>', 'page', failed)
-      loadLimit(() => (failed = '<p>Hi</p>'))
+      loadLimit(() => (failed = { page: '<p>Hi</p>', why: 'load' }))
       vi.advanceTimersByTime(4999)
       expect(shown()).toEqual({ broken: false, framed: '<p>Hi</p>', line: undefined })
       vi.advanceTimersByTime(1)
-      expect(shown()).toEqual({ broken: true, framed: undefined, line: "dashboard.html didn't load within 5 seconds or stopped, so these are the widgets." })
+      expect(shown()).toEqual({ broken: true, framed: undefined, line: "dashboard.html didn't load within 5 seconds, so these are the widgets." })
       const late = vi.fn()
       loadLimit(late)()
       vi.advanceTimersByTime(10000)
@@ -125,10 +128,53 @@ describe('project dashboard pages', () => {
     }
   })
 
+  it('gives a page 200 messages a second and 2000 in all', () => {
+    const burst = messageLimit()
+    for (let i = 0; i < 200; i++) expect(burst(0)).toBe(false)
+    expect(burst(999)).toBe(true)
+    const slow = messageLimit()
+    for (let i = 0; i < 2000; i++) expect(slow(i * 10)).toBe(false)
+    expect(slow(60_000)).toBe(true)
+  })
+
+  it('calls a page hung after 5 beats without an answer, not while it answers', async () => {
+    vi.useFakeTimers()
+    try {
+      const onHang = vi.fn()
+      let answer = true
+      const stop = heartbeat(() => (answer ? Promise.resolve() : new Promise(() => {})), onHang)
+      await vi.advanceTimersByTimeAsync(20_000)
+      answer = false
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(onHang).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(onHang).toHaveBeenCalledTimes(1)
+      stop()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('says why a page was given up, for that version only', () => {
+    const line = (why: PageFailure['why']) => pageShown('dashboard.html', 'a', 'page', { page: 'a', why }).line
+    expect(line('flood')).toBe('dashboard.html sent the app too many messages, so these are the widgets.')
+    for (const why of ['stopped', 'moved', 'hung'] as const) expect(line(why)).toContain('so these are the widgets.')
+    expect(pageShown('dashboard.html', 'b', 'page', { page: 'a', why: 'hung' })).toEqual({ broken: false, framed: 'b', line: undefined })
+  })
+
+  it('ignores a page once its request is dismissed, until it is shown again', () => {
+    const request = { target: 'review' } as const
+    const fresh = { asked: null, muted: false }
+    expect(asking(asking(asking(fresh, request), 'opened'), request).asked).toEqual(request)
+    expect(asking(asking(asking(fresh, request), 'dismiss'), request)).toEqual({ asked: null, muted: true })
+  })
+
   it('puts the policy before the page', () => {
     expect(PAGE_CSP).toBe("default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'")
     const doc = pageDocument('\uFEFF<!doctype html><script>1</script>')
-    expect(doc).toBe(`<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${PAGE_CSP}"><!doctype html><script>1</script>`)
+    expect(doc).toBe(`<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${PAGE_CSP}">${DNS_OFF}<!doctype html><script>1</script>`)
+    // Before the page's own, so its `on` comes too late.
+    expect(DNS_OFF).toBe('<meta http-equiv="x-dns-prefetch-control" content="off">')
     expect(readFileSync(join(__dirname, '../src/index.html'), 'utf8')).toContain("content=\"frame-src 'none'\"")
   })
 

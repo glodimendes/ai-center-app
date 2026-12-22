@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { Api, AppState } from '@shared/api'
+import type { PageNews } from '@shared/dashboard-view'
 
 const api = new Proxy({} as Api, {
   get: (_t, method: string) => async (...args: unknown[]) => {
@@ -27,7 +28,12 @@ contextBridge.exposeInMainWorld('api', {
 })
 
 contextBridge.exposeInMainWorld('dashboardView', {
-  load: (id: number, document: string) => ipcRenderer.invoke('dashboard-load', id, document)
+  load: (id: number, document: string) => ipcRenderer.invoke('dashboard-load', id, document),
+  onPage: (cb: (news: PageNews) => void) => {
+    const listener = (_e: unknown, news: PageNews) => cb(news)
+    ipcRenderer.on('dashboard-page', listener)
+    return () => ipcRenderer.removeListener('dashboard-page', listener)
+  }
 })
 
 contextBridge.exposeInMainWorld('mailDrafts', {

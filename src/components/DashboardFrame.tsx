@@ -1,24 +1,24 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useReducer, useRef, useState } from 'react'
 import type { ProjectDashboard } from '@shared/dashboard'
-import { DASHBOARD_PARTITION } from '@shared/dashboard-view'
+import { DASHBOARD_PARTITION, type PageNews, type PageStop } from '@shared/dashboard-view'
 import { useStore } from '@/store/app'
-import { dashboardMessage, loadLimit, pageDocument, pageRequest, type PageRequest } from '@/lib/dashboardPage'
+import { asking, dashboardMessage, loadLimit, pageDocument, pageRequest } from '@/lib/dashboardPage'
 import { Button } from './ui'
 
 declare global {
   interface Window {
-    dashboardView: { load: (id: number, document: string) => Promise<void> }
+    dashboardView: { load: (id: number, document: string) => Promise<void>; onPage: (cb: (news: PageNews) => void) => () => void }
   }
 }
 
 type PageView = HTMLElement & { getWebContentsId: () => number; executeJavaScript: (code: string) => Promise<unknown> }
 
-/** Shows one version of a page: give it a new key when `html` changes. `onFail`: it didn't load, or stopped. */
-export function DashboardFrame({ project, html, readAt, onFail }: { project: ProjectDashboard; html: string; readAt: string; onFail: () => void }) {
+/** Shows one version of a page: give it a new key when `html` changes. `onFail`: it was given up, and why. */
+export function DashboardFrame({ project, html, readAt, onFail }: { project: ProjectDashboard; html: string; readAt: string; onFail: (why: PageStop) => void }) {
   const s = useStore((st) => st.state)!
   const view = useRef<PageView>(null)
   const [loaded, setLoaded] = useState(false)
-  const [asked, setAsked] = useState<PageRequest | null>(null)
+  const [{ asked }, hear] = useReducer(asking, { asked: null, muted: false })
   const message = dashboardMessage(s, project, readAt)
   const text = JSON.stringify(message)
   const latest = useRef(message)
@@ -26,28 +26,31 @@ export function DashboardFrame({ project, html, readAt, onFail }: { project: Pro
 
   useEffect(() => {
     const page = view.current!
-    const loadedInTime = loadLimit(onFail)
-    let started = false
+    const failToLoad = () => onFail('load')
+    const loadedInTime = loadLimit(failToLoad)
+    let id: number | undefined
+    const off = window.dashboardView.onPage((news) => {
+      if (news.id !== id) return
+      if ('stopped' in news) {
+        loadedInTime()
+        return onFail(news.stopped)
+      }
+      const request = pageRequest(news.said, latest.current.data.tasks.map((t) => t.id))
+      if (request) hear(request)
+    })
     const ready = () => {
-      if (started) return
-      started = true
-      window.dashboardView.load(page.getWebContentsId(), pageDocument(html)).then(() => {
+      if (id !== undefined) return
+      id = page.getWebContentsId()
+      window.dashboardView.load(id, pageDocument(html)).then(() => {
         loadedInTime()
         setLoaded(true)
-      }, onFail)
-    }
-    const said = (e: Event) => {
-      const request = pageRequest((e as Event & { message: string }).message, latest.current.data.tasks.map((t) => t.id))
-      if (request) setAsked(request)
+      }, failToLoad)
     }
     page.addEventListener('dom-ready', ready)
-    page.addEventListener('console-message', said)
-    page.addEventListener('render-process-gone', onFail)
     return () => {
       loadedInTime()
+      off()
       page.removeEventListener('dom-ready', ready)
-      page.removeEventListener('console-message', said)
-      page.removeEventListener('render-process-gone', onFail)
     }
   }, [])
 
@@ -66,7 +69,7 @@ export function DashboardFrame({ project, html, readAt, onFail }: { project: Pro
         document.getElementById('home-review')?.scrollIntoView({ block: 'start' })
       }))
     }
-    setAsked(null)
+    hear('opened')
   }
   const title = asked?.target === 'task' ? message.data.tasks.find((t) => t.id === asked.id)?.title : undefined
   return (
@@ -74,7 +77,7 @@ export function DashboardFrame({ project, html, readAt, onFail }: { project: Pro
       {asked && (
         <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg bg-panel border border-line px-4 py-2">
           <span className="min-w-0 flex-1 break-words">{asked.target === 'task' ? `This page asks to open the task “${title}”.` : 'This page asks to open what needs your review.'}</span>
-          <Button kind="ghost" onClick={() => setAsked(null)}>Dismiss</Button>
+          <Button kind="ghost" onClick={() => hear('dismiss')}>Dismiss</Button>
           <Button onClick={open}>Open</Button>
         </div>
       )}

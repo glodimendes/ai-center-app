@@ -1,14 +1,19 @@
 // The host of a project's own page: a <webview> in a session of its own that reaches nothing. Layers: the page's
-// CSP, a proxy that leads nowhere, every request cancelled, every permission denied, and no WebRTC in any frame.
+// CSP, a proxy that leads nowhere, every request cancelled, every permission denied, no WebRTC in any frame and
+// no DNS prefetching. A page that closes, moves, hangs or floods the app is ended.
 import { app, session, webContents, type WebContents } from 'electron'
-import { DASHBOARD_PARTITION, PAGE_BOOT } from '@shared/dashboard-view'
+import { DASHBOARD_PARTITION, PAGE_BOOT, PAGE_REQUEST, PAGE_REQUEST_MAX, heartbeat, messageLimit, type PageNews, type PageStop } from '@shared/dashboard-view'
 
 /**
- * Before the app is ready. A sandboxed child frame in a process of its own would miss PAGE_BOOT: its script runs,
+ * Before the app is ready. DNS prefetching is off: `<link rel="dns-prefetch">` looks a name up past the proxy, the
+ * request filter and the CSP, so a page could send data out in it. A sandboxed child frame in a process of its own would miss PAGE_BOOT: its script runs,
  * with WebRTC, without waiting for the app, which can only end the page afterwards. So such frames stay in the
  * page's process. Check again after an Electron upgrade (docs/dashboard.md).
  */
-export const dashboardSwitches = () => app.commandLine.appendSwitch('disable-features', 'IsolateSandboxedIframes')
+export function dashboardSwitches() {
+  app.commandLine.appendSwitch('disable-features', 'IsolateSandboxedIframes')
+  app.commandLine.appendSwitch('blink-settings', 'dnsPrefetchingEnabled=false')
+}
 
 let locked: Promise<void> | undefined
 function lockSession() {
@@ -35,7 +40,51 @@ export function hostDashboards(host: WebContents) {
     guest.setWebRTCIPHandlingPolicy('disable_non_proxied_udp')
     // The page stays where it was put (CSP doesn't cover navigation), and no child frame goes anywhere.
     guest.on('will-frame-navigate', (e) => e.preventDefault())
+    watchPage(host, guest)
   })
+}
+
+/** Ends a page that stops being the page the app loaded, or that floods it, and tells the window why. */
+function watchPage(host: WebContents, guest: WebContents) {
+  const id = guest.id
+  const tooMany = messageLimit()
+  let arrived = false
+  let ended = false
+  let stopBeat: (() => void) | undefined
+  const tell = (news: PageNews) => {
+    if (!host.isDestroyed()) host.send('dashboard-page', news)
+  }
+  const stop = (why: PageStop) => {
+    if (ended) return
+    ended = true
+    stopBeat?.()
+    tell({ id, stopped: why })
+    if (!guest.isDestroyed()) guest.forcefullyCrashRenderer()
+  }
+  const count = () => {
+    if (!ended && tooMany(Date.now())) stop('flood')
+    return !ended
+  }
+  // Electron hands each of these on to the window: a page that repeats one would keep the whole app busy.
+  for (const event of ['console-message', 'page-title-updated', 'page-favicon-updated'] as const) {
+    guest.removeAllListeners(event as 'console-message')
+  }
+  guest.on('page-title-updated', count)
+  guest.on('page-favicon-updated', count)
+  guest.on('console-message', (e) => {
+    if (count() && e.message.startsWith(PAGE_REQUEST) && e.message.length <= PAGE_REQUEST.length + PAGE_REQUEST_MAX) tell({ id, said: e.message })
+  })
+  // The first document with an address of its own is the page; anything after it is somewhere else.
+  guest.on('did-navigate', (_e, url) => {
+    if (arrived) stop('moved')
+    else arrived = url.startsWith('data:')
+  })
+  guest.on('did-finish-load', () => {
+    if (arrived && !ended) stopBeat ??= heartbeat(() => guest.executeJavaScript('0'), () => stop('hung'))
+  })
+  guest.on('unresponsive', () => stop('hung'))
+  guest.on('render-process-gone', () => stop('stopped'))
+  guest.once('destroyed', () => stop('stopped'))
 }
 
 export async function loadDashboard(host: WebContents, id: number, document: string) {

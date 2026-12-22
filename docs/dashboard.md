@@ -34,15 +34,29 @@ No other settings are accepted. A file that has no settings between `---` lines,
 
 A project can also have `projects/<project>/dashboard.html`: a web page of your own, with any layout, charts and scripts. The screen then shows it, with a **Page / Widgets** switch. The app only reads it. After editing it, press Refresh.
 
-The widgets are shown instead, with the reason, when the file is over 512 KiB, empty, not UTF-8 or leads outside the vault, when its parsed `<body>` has no visible element and no text (usually broken markup). An element with `hidden` or an inline `display:none`, a hidden input, and `script`, `style`, `template`, `noscript`, `meta` and `link` don't count. A page that builds everything by script needs at least an empty visible container. They are also shown when it hasn't loaded within 5 seconds.
+The app's own line above the view names the file and says that nothing in it can approve, send or change anything.
 
-**What it may do.** It runs in a view of its own: it can't reach the app, your files or storage. It may run its own inline scripts and styles and show `data:` images and fonts. It can't connect anywhere (no `fetch`, libraries, remote images, forms, WebRTC or WebTransport), open windows or follow links, `#anchors` included (use `scrollIntoView`).
+The widgets are shown instead, with the reason, when the file is over 512 KiB, empty, not UTF-8 or leads outside the vault, when its parsed `<body>` has no visible element and no text (usually broken markup). An element with `hidden` or an inline `display:none`, a hidden input, and `script`, `style`, `template`, `noscript`, `meta` and `link` don't count. A page that builds everything by script needs at least an empty visible container. They are also shown, with a line saying why, when the page:
+
+- hasn't loaded within 5 seconds;
+- closes itself or crashes;
+- leaves for `about:blank` or an earlier entry (`history.back()`); other addresses and reloads are just refused;
+- stops answering for 5 seconds;
+- sends the app more than 200 messages in a second or 2,000 in all (console lines of any level, errors and policy reports included, and title or icon changes).
+
+Refresh doesn't restart an unchanged page; pick Page again.
+
+**What it may do.** It runs in a view of its own: it can't reach the app, your files or storage. It may run its own inline scripts and styles and show `data:` images and fonts. It can't connect anywhere (no `fetch`, libraries, remote images, forms, WebRTC or WebTransport), look host names up, open windows or follow links, `#anchors` included (use `scrollIntoView`).
 
 **Frames.** A page can't use frames: a child frame is stopped before it parses anything, so no `srcdoc`, sandboxed or addressed frame shows or runs a document. An empty frame the page makes itself has no WebRTC either. A `javascript:` address is the page's own code and still runs there, under the same limits.
 
-**How that is enforced** (`electron/main/dashboard-view.ts`, `shared/dashboard-view.ts`): a session of its own, not saved, whose proxy leads nowhere; every request but `data:` cancelled and every permission denied; a CSP of `default-src 'none'`; every subframe navigation refused; and a script run through the DevTools protocol in every frame before the page's own, which deletes WebRTC (it gets past the first two and even looks host names up) and stops child frames. Refusing navigation alone is not enough: `srcdoc` documents load without that event. The script reaches child frames only while they stay in the page's process, so `IsolateSandboxedIframes` is off app-wide. With it on, a sandboxed `srcdoc` frame runs its script without waiting for the app, which can only end the page afterwards: a race, not a block. The app still ends such a page, as a second line.
+**How that is enforced** (`electron/main/dashboard-view.ts`, `shared/dashboard-view.ts`): a session of its own, not saved, whose proxy leads nowhere; every request but `data:` cancelled and every permission denied; a CSP of `default-src 'none'`; every subframe navigation refused; DNS prefetching off app-wide (`<link rel="dns-prefetch">` looks a name up past the proxy, the filter and the CSP), and every page and empty frame told `x-dns-prefetch-control: off` before anything of its own (a page's own `on` would make a hovered link look its name up, switch or not); and a script run through the DevTools protocol in every frame before the page's own, which deletes WebRTC (it gets past the first two and even looks host names up) and stops child frames. Refusing navigation alone is not enough: `srcdoc` documents load without that event. The script reaches child frames only while they stay in the page's process, so `IsolateSandboxedIframes` is off app-wide. With it on, a sandboxed `srcdoc` frame runs its script without waiting for the app, which can only end the page afterwards: a race, not a block. The app still ends such a page, as a second line.
 
-**After an Electron upgrade, check again**: no `srcdoc` frame (plain or sandboxed) runs script, an `about:blank` child has no `RTCPeerConnection`, and a page probing WebRTC reaches no TCP, UDP or DNS listener.
+**After an Electron upgrade, check again**, in the running app:
+
+- no `srcdoc` frame (plain or sandboxed) runs script, an `about:blank` child has no `RTCPeerConnection`, and a page probing WebRTC reaches no TCP or UDP listener;
+- no lookups: start with `--log-net-log=<file> --net-log-capture-mode=Everything` and show a page that uses made-up `.invalid` names in full `https://` addresses (never `//host`, which is no address inside a `data:` page): `<link>` with `dns-prefetch`, `preconnect`, `prefetch`, `preload` and `modulepreload`, both in the HTML and added by script, an `<a>` that is hovered, `<script type="speculationrules">`, and the same from a `javascript:` frame. Also hover links in a page and in empty frames that add `<meta http-equiv="x-dns-prefetch-control" content="on">`. None of the names may be in the log. Without the DNS switch the `dns-prefetch` names are; without the `off` lines the hovered ones are.
+- a page that logs in an endless loop is ended, and the app's own buttons answer within a second.
 
 **What it receives.** One message after it loads, and again when the data changes (a `message` event whose `source` is `parent`, which here is the page's own window):
 
@@ -61,7 +75,7 @@ The widgets are shown instead, with the reason, when the file is over 512 KiB, e
 
 It holds this project only, with no file paths and no mail.
 
-**What it may ask.** To take you to one of its tasks or to “Needs your review” on Home. The app asks you first. Nothing else is accepted: a page can't approve, send, complete or change anything.
+**What it may ask.** To take you to one of its tasks or to “Needs your review” on Home. The app asks you first; after Dismiss it ignores that page until it is shown again. Nothing else is accepted: a page can't approve, send, complete or change anything.
 
 ```js
 parent.postMessage({ type: 'open', target: 'task', id }, '*')

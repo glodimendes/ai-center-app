@@ -2,7 +2,7 @@
 // untrusted: it gets one project's listed fields and can only ask to be taken somewhere in the app.
 import type { AppState } from '@shared/api'
 import { inProject, type ProjectDashboard } from '@shared/dashboard'
-import { PAGE_REQUEST } from '@shared/dashboard-view'
+import { DNS_OFF, PAGE_REQUEST, type PageStop } from '@shared/dashboard-view'
 import { deadlines, progress, projectProposals, weeklyMinutes } from './dashboard'
 
 export const PAGE_CSP = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'"
@@ -15,20 +15,31 @@ export function loadLimit(onFail: () => void) {
   return () => clearTimeout(timer)
 }
 
+const WHY: Record<PageStop, string> = {
+  load: `didn't load within ${LOAD_LIMIT_MS / 1000} seconds`,
+  stopped: 'stopped or closed itself',
+  moved: 'left for another address',
+  hung: 'stopped responding',
+  flood: 'sent the app too many messages'
+}
+
+/** A version of a page that was given up, and why. */
+export type PageFailure = { page: string; why: PageStop }
+
 /** What the screen shows for a project's page: the page, or the widgets, with a line when the page `failed`. */
-export function pageShown(file: string, page: string | undefined, show: 'page' | 'widgets', failed: string | undefined) {
-  const broken = page !== undefined && failed === page
+export function pageShown(file: string, page: string | undefined, show: 'page' | 'widgets', failed: PageFailure | undefined) {
+  const broken = page !== undefined && failed?.page === page
   return {
     broken,
     /** The HTML to show, when the page is what shows. */
     framed: show === 'page' && !broken ? page : undefined,
-    line: broken && show === 'page' ? `${file} didn't load within ${LOAD_LIMIT_MS / 1000} seconds or stopped, so these are the widgets.` : undefined
+    line: broken && show === 'page' ? `${file} ${WHY[failed.why]}, so these are the widgets.` : undefined
   }
 }
 
-/** The user's page with the policy put before anything of its own, so nothing in it runs or loads without it. */
+/** The user's page with the policy put before anything of its own, so nothing in it runs, loads or looks up without it. */
 export const pageDocument = (html: string) =>
-  `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${PAGE_CSP}">${html.replace(/^\uFEFF/, '')}`
+  `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${PAGE_CSP}">${DNS_OFF}${html.replace(/^\uFEFF/, '')}`
 
 /** Every field is written out here: nothing reaches the page by being added to a task or a project. */
 export function dashboardMessage(state: AppState, project: ProjectDashboard, readAt: string, now = new Date()) {
@@ -69,4 +80,12 @@ export function pageRequest(line: string, taskIds: string[]): PageRequest | null
   if (m.target === 'review') return { target: 'review' }
   if (m.target === 'task' && typeof m.id === 'string' && taskIds.includes(m.id)) return { target: 'task', id: m.id }
   return null
+}
+
+/** The page's request on screen. Once dismissed, this showing of the page isn't heard again. */
+export type Asking = { asked: PageRequest | null; muted: boolean }
+export function asking(state: Asking, event: PageRequest | 'dismiss' | 'opened'): Asking {
+  if (event === 'dismiss') return { asked: null, muted: true }
+  if (event === 'opened') return { ...state, asked: null }
+  return state.muted ? state : { ...state, asked: event }
 }

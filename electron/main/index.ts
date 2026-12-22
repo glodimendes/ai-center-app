@@ -133,7 +133,9 @@ app.whenReady().then(async () => {
     return loadDashboard(main.webContents, id, document)
   })
 
-  ipcMain.handle('api', async (_e, method: ApiMethod, ...args: unknown[]) => {
+  ipcMain.handle('api', async (event, method: ApiMethod, ...args: unknown[]) => {
+    // The app's own two windows (quick capture saves through here), never a frame or a page inside them.
+    if (![main, capture].some((w) => w && event.sender === w.webContents && event.senderFrame === w.webContents.mainFrame)) throw new Error('Use the app window.')
     // Only the public API: the controller's internal methods (restore, computePlan…) are not reachable.
     if (!Object.hasOwn(API_METHODS, method)) throw new Error(`Unknown method ${method}`)
     const fn = controller[method] as (...a: unknown[]) => Promise<unknown>
