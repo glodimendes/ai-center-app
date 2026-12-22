@@ -87,7 +87,8 @@ describe('project dashboard pages', () => {
     let listener: (e: unknown) => void = () => {}
     const window: Record<string, unknown> = { RTCPeerConnection: 1, webkitRTCPeerConnection: 1, RTCDataChannel: 1, RTCIceCandidate: 1, WebTransport: 1, Keep: 1 }
     window.window = window.top = window
-    new Function('window', 'console', 'addEventListener', PAGE_BOOT)(window, { log: (line: string) => lines.push(line) }, (_type: string, fn: typeof listener) => (listener = fn))
+    const document = { documentElement: { append: () => {} }, createElement: () => ({ remove: () => {} }) }
+    new Function('window', 'console', 'addEventListener', 'document', PAGE_BOOT)(window, { log: (line: string) => lines.push(line) }, (_type: string, fn: typeof listener) => (listener = fn), document)
     expect(Object.keys(window).sort()).toEqual(['Keep', 'top', 'window'])
     listener({ source: {}, data: { type: 'open', target: 'review' } })
     listener({ source: window, data: { type: 'ai-center/dashboard' } })
@@ -107,6 +108,19 @@ describe('project dashboard pages', () => {
     expect(added).toMatchObject([{ httpEquiv: 'x-dns-prefetch-control', content: 'off' }])
     expect(stopped).toBe(1)
     expect(window.RTCPeerConnection).toBeUndefined()
+  })
+
+  it.each([['the page', true], ['a document with no element yet', false]])('turns link lookups off in %s and leaves its markup as it was', (_name, hasRoot) => {
+    const children: string[] = []
+    const added: Record<string, unknown>[] = []
+    const element = (tag: string) => ({ tag, append: (el: Record<string, unknown>) => void added.push(el), remove: () => void (tag === 'html' && children.pop()) })
+    const root = element('html')
+    const document = { documentElement: hasRoot ? root : null, createElement: element, appendChild: (el: ReturnType<typeof element>) => (children.push(el.tag), el) }
+    const window: Record<string, unknown> = { stop: () => expect.fail('the top document is not stopped') }
+    window.window = window.top = window
+    new Function('window', 'console', 'addEventListener', 'document', PAGE_BOOT)(window, console, () => {}, document)
+    expect(added).toMatchObject([{ httpEquiv: 'x-dns-prefetch-control', content: 'off' }])
+    expect(children).toEqual([])
   })
 
   it('shows the widgets and says why when a page has not loaded within 5 seconds', () => {

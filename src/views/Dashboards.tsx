@@ -157,7 +157,7 @@ function Project({ project, asOf, readAt }: { project: ProjectDashboard; asOf: s
       {framed !== undefined ? (
         <>
           {/* Outside the page and stuck above it: nothing the page draws can pass for the app's own. */}
-          <p className="sticky top-0 z-10 bg-bg py-1 text-xs text-faint break-words">
+          <p className="sticky -top-4 z-10 bg-bg py-1 text-xs text-faint break-words">
             Your own page: <code>{dashboardPageFile(project.id)}</code>. Nothing here can approve, send or change anything. · data as of {asOf}
           </p>
           <DashboardFrame key={framed} project={project} html={framed} readAt={readAt} onFail={(why) => setFailed((f) => (f?.page === framed ? f : { page: framed, why }))} />

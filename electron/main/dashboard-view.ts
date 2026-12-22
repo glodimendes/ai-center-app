@@ -71,6 +71,12 @@ function watchPage(host: WebContents, guest: WebContents) {
   }
   guest.on('page-title-updated', count)
   guest.on('page-favicon-updated', count)
+  // Refused navigations and the DevTools events about frames cost the app too: endless frames would freeze it.
+  guest.on('will-frame-navigate', count)
+  guest.debugger.on('message', (_e, method) => {
+    // Resizing the app's window sends these, not the page.
+    if (method !== 'Page.frameResized') count()
+  })
   guest.on('console-message', (e) => {
     if (count() && e.message.startsWith(PAGE_REQUEST) && e.message.length <= PAGE_REQUEST.length + PAGE_REQUEST_MAX) tell({ id, said: e.message })
   })
