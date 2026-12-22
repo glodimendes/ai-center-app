@@ -55,13 +55,24 @@ export interface ConnectInfo {
   scheduled: { title: string; when: string; prompt: string }[]
 }
 
+// How a proposed heading is compared when it isn't written like any in the task file: case, Markdown marks and punctuation don't count.
+const plain = (text: string) => text.normalize('NFC').toLowerCase().replace(/[*`]/g, '').replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-|-$/g, '')
+
 /** The section a proposal goes to unless the user picks another. */
 export function defaultSection(sections: string[][], heading?: string): string[] | undefined {
-  const want = heading?.trim().toLowerCase()
-  const label = (s: string[]) => s.join(' › ').toLowerCase()
   return (
-    (want ? (sections.find((s) => label(s) === want) ?? sections.find((s) => s.at(-1)!.toLowerCase() === want)) : undefined) ??
+    (heading?.trim() ? namedSection(sections, heading.trim()) : undefined) ??
     sections.find((s) => s.at(-1)!.toUpperCase() === 'TEMPORARY INBOX') ??
     sections[0]
   )
+}
+
+// As written first (full path, then last heading), so a bold heading found earlier never wins over a plain one.
+function namedSection(sections: string[][], heading: string): string[] | undefined {
+  const literal = heading.toLowerCase()
+  const exact = sections.find((s) => s.join(' › ').toLowerCase() === literal) ?? sections.find((s) => s.at(-1)!.toLowerCase() === literal)
+  if (exact) return exact
+  const want = heading.split('›').map(plain)
+  if (!want.every(Boolean)) return undefined
+  return sections.find((s) => s.map(plain).join('›') === want.join('›')) ?? (want.length === 1 ? sections.find((s) => plain(s.at(-1)!) === want[0]) : undefined)
 }
