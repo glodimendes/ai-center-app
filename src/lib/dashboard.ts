@@ -42,10 +42,15 @@ export function projectProposals(proposals: Proposal[], sections: Section[], pro
   return proposals.filter((p) => {
     if (slugOf(p.source) === slugOf(project.id)) return true
     if (!p.heading) return false
-    // The section the heading names, compared like project names (bold and punctuation don't count); a heading that
-    // isn't in the task file yet is read as written.
+    // The section the heading names, as written first (what Accept preselects), then compared like project names (bold and
+    // punctuation don't count); a heading that isn't in the task file yet is read as written.
+    const literal = p.heading.trim().toLowerCase()
     const want = p.heading.split('›').map(slugOf)
-    const section = sections.find((s) => s.path.map(slugOf).join('›') === want.join('›')) ?? (want.length === 1 ? sections.find((s) => slugOf(s.path.at(-1)!) === want[0]) : undefined)
+    const section =
+      sections.find((s) => s.path.join(' › ').toLowerCase() === literal) ??
+      sections.find((s) => s.path.at(-1)!.toLowerCase() === literal) ??
+      sections.find((s) => s.path.map(slugOf).join('›') === want.join('›')) ??
+      (want.length === 1 ? sections.find((s) => slugOf(s.path.at(-1)!) === want[0]) : undefined)
     return section ? inProject({ section: section.path, category: section.category }, project) : !project.area && want.some((h) => project.headings.includes(h))
   })
 }

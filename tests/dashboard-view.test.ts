@@ -133,6 +133,14 @@ describe('project dashboard view', () => {
     expect(projectProposals(all, bold, { ...spec, id: 'sample' }).map((p) => p.text)).toEqual(['full', 'name', 'source'])
   })
 
+  it('prefers a heading written like the proposal over a bold one found earlier', () => {
+    put(TODOS_FILE, '## Personal\n\n### **Sample**\n\n## Work\n\n### Sample\n')
+    const proposals = ['Sample', 'Work › Sample'].map((heading) => ({ id: heading, vault, source: 'tool', text: heading, heading, createdAt: '2026-12-22T10:00:00' }))
+    const { sections } = state().vault
+    expect(projectProposals(proposals, sections, { ...spec, id: 'sample' }).map((p) => p.text)).toEqual(['Sample', 'Work › Sample'])
+    expect(projectProposals(proposals, sections, { headings: ['sample'], area: 'personal', id: 'sample' })).toEqual([])
+  })
+
   it('lists each project with its latest results, matched by ref or source', () => {
     put(`${PROJECTS_DIR}/sample.md`, '# Sample\n')
     const s = service()
