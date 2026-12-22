@@ -35,6 +35,8 @@ export interface EstimateSuggestion {
 
 /** "Plan with a wish": a sentence turned into concrete, checkable changes for the next two weeks. */
 export interface Wish {
+  /** The one day the request named: only that day gets blocks. */
+  day?: string
   summary: string
   strategy?: PlanVariant
   /** Keep areas (empty = all work) out of part of a date, or cap them that date. */

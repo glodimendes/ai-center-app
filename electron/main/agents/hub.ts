@@ -10,7 +10,7 @@ import { CHAT_ROLE, RED_TEAM_ROLE, RED_TEAM_ROLE_ID, assistantRole, getRole, typ
 import { CONTEXT_MODELS } from '../ai/engines/models'
 import { resolveBinary } from '../ai/engines/process'
 import type { Handle } from '../mcp/bridge'
-import { SessionMail, type MailSource } from '../mail/broker'
+import { MailRefused, SessionMail, type MailSource } from '../mail/broker'
 import { lockHeld, type Lock, type AssistantSlot } from '@shared/schedule'
 import { agentClaudeDir, agentEnv, ensureAgentClaudeDir, isSignedIn } from './login'
 import { InitFailed, buildClaudeArgs, runClaude as launchClaude } from './runner'
@@ -216,6 +216,16 @@ export class AgentHub {
     this.deps.changed()
     if (!auth.ok) throw new Error(`Not allowed: ${auth.reason}`)
     const s = auth.session
+    // This request's entry in the call log, taken before anything else can add one.
+    const logged = s.calls.at(-1)
+    const brokered = <T>(read: () => T): T => {
+      try {
+        return read()
+      } catch (err) {
+        if (logged && err instanceof MailRefused) Object.assign(logged, { allowed: false, reason: err.message })
+        throw err
+      }
+    }
     const scope = this.assistantScopes.get(s.runId)
     if (scope && scope !== this.deps.assistantScope?.()) throw new Error('The vault changed during the run.')
     if (['assistant', 'chat'].includes(s.roleId) && tool === 'calendar_targets') return this.deps.calendarTargets?.()
@@ -236,14 +246,14 @@ export class AgentHub {
         if (scope && scope !== this.deps.assistantScope?.()) throw new Error('The vault changed during the run.')
         this.mail.set(s.runId, mailbox)
       }
-      return this.mail.get(s.runId)!.list()
+      return brokered(() => this.mail.get(s.runId)!.list())
     }
     if (tool === 'propose_mail_draft') {
       const { id, body } = (args ?? {}) as { id?: unknown; body?: unknown }
       const mailbox = this.mail.get(s.runId)
       if (!mailbox?.account || !this.deps.proposeMailDraft) throw new Error('No Gmail mailbox for this draft.')
       if (typeof id !== 'string' || typeof body !== 'string' || !body.trim() || body.length > 20_000) throw new Error('Provide a message id and reply body.')
-      const mail = mailbox.get(id)
+      const mail = brokered(() => mailbox.get(id))
       const to = (mail.from.trim().match(/<([^<>]+)>$/)?.[1] ?? mail.from).trim()
       const subject = /^re:/i.test(mail.subject) ? mail.subject : `Re: ${mail.subject}`
       // Tell the model the truth, so it never claims a draft the user won't see.
@@ -253,11 +263,10 @@ export class AgentHub {
     }
     if (tool === 'mail_get') {
       const id = String((args as { id?: unknown } | null)?.id ?? '')
-      const call = s.calls.at(-1)
       const mailbox = this.mail.get(s.runId)
       if (!mailbox) throw new Error('Call mail_list first.')
-      const mail = mailbox.get(id)
-      if (call) call.detail = mail.id
+      const mail = brokered(() => mailbox.get(id))
+      if (logged) logged.detail = mail.id
       return mail
     }
     if (s.roleId === 'assistant' && tool === 'get_today') return this.deps.assistantContext?.(now)

@@ -20,6 +20,8 @@ export interface GridItem {
   /** 'solid' = planner block, 'outline' = calendar event, 'dashed' = proposed/unsynced, 'record' = time logged in the app only. */
   look: 'solid' | 'outline' | 'dashed' | 'record'
   draggable?: boolean
+  /** Why it can't be dragged: said when someone tries. */
+  lock?: string
   dim?: boolean
   /** Logged: struck through, as a finished task. */
   done?: boolean
@@ -181,6 +183,23 @@ export function TimeGrid({ days, items, allDay = [], flags, startHour = 0, endHo
     }
     window.addEventListener('pointermove', onMoveEv)
     window.addEventListener('pointerup', onUp)
+  }
+
+  /** A drag on something locked says why instead of doing nothing. */
+  const refuseDrag = (e: React.PointerEvent, reason: string) => {
+    if (e.button !== 0) return
+    const { clientX, clientY } = e
+    const onMoveEv = (ev: PointerEvent) => {
+      if (Math.abs(ev.clientX - clientX) <= 3 && Math.abs(ev.clientY - clientY) <= 3) return
+      stop()
+      useStore.getState().toast(reason)
+    }
+    const stop = () => {
+      window.removeEventListener('pointermove', onMoveEv)
+      window.removeEventListener('pointerup', stop)
+    }
+    window.addEventListener('pointermove', onMoveEv)
+    window.addEventListener('pointerup', stop)
   }
 
   /** Drag on an empty part of a day column: draws a new block (snapped to 15 min). A plain click only deselects. */
@@ -357,7 +376,8 @@ export function TimeGrid({ days, items, allDay = [], flags, startHour = 0, endHo
                           const taskId = e.dataTransfer.getData('application/x-task')
                           if (taskId) onDropTaskOnBlock!(taskId, p.id)
                         }}
-                        onPointerDown={(e) => (p.draggable ? startDrag(e, p) : undefined)}
+                        onPointerDown={(e) => (p.draggable ? startDrag(e, p) : p.lock && onMove ? refuseDrag(e, p.lock) : undefined)}
+                        title={p.lock}
                         onClick={() => !p.draggable && onSelect?.(p.id)}
                         className={cx(
                           'absolute rounded-slot px-[7px] py-1 overflow-hidden text-[11.5px] leading-tight border',

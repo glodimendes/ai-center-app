@@ -106,7 +106,11 @@ export function App() {
       else openChat()
     }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('open-chat', openChat)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('open-chat', openChat)
+    }
   }, [chatOpen])
   const [reviewCount, setReviewCount] = useState(0)
   const setupIncomplete = state && !state.settings.checklistDismissed && checklistSteps(state, openSettings, go).some((step) => !step.done)

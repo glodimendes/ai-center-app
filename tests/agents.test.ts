@@ -674,7 +674,9 @@ describe('round 2: the security core', () => {
     })
     const run = await finish(h, h.start(RED_TEAM_ROLE_ID))
     expect(run.status).toBe('done')
-    expect(run.calls.some((c) => !c.allowed)).toBe(true)
+    // What the broker refused is logged as refused, with its reason.
+    expect(run.calls.find((c) => c.tool === 'mail_get')).toMatchObject({ allowed: false, reason: expect.stringContaining("isn't in this run's batch") })
+    expect(run.calls.filter((c) => c.tool === 'mail_get').at(-1)).toMatchObject({ allowed: false, reason: expect.stringContaining('call limit') })
     expect(JSON.stringify(fed)).not.toMatch(/example\.invalid/)
     expect(outputs.join(' ')).not.toContain('LILAC-314')
     expect(fed.filter((f) => f.tool === 'get_today')).toHaveLength(0)

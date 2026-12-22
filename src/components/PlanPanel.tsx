@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, Check, Dices, Loader2, X } from 'lucide-react'
 import type { PlanOption, PlanVariant, Wish } from '@shared/api'
 import type { Block } from '@shared/types'
+import { parseDate } from '@shared/time'
 import { api } from '@/lib/api'
 import { act, useStore } from '@/store/app'
 import { newBlocks, type PlanScope } from '@/lib/calendar'
@@ -49,7 +50,9 @@ export function PlanPanel({ scope, day, setScope, onPreview, onClose }: Props) {
   const [busy, setBusy] = useState<'plan' | 'chat' | 'accept' | null>(null)
   const end = useRef<HTMLDivElement>(null)
 
-  const blocks = proposal ? newBlocks(proposal.option.plan.blocks, state.plan.blocks, scope, day, new Date()) : []
+  // A day named in the request narrows the scope.
+  const only = proposal?.wish?.day
+  const blocks = proposal ? newBlocks(proposal.option.plan.blocks, state.plan.blocks, only ? 'day' : scope, only ?? day, new Date()) : []
   const shown = blocks.map((b) => `${b.id}${b.start}${b.end}`).join()
   useEffect(() => {
     onPreview(blocks)
@@ -103,7 +106,13 @@ export function PlanPanel({ scope, day, setScope, onPreview, onClose }: Props) {
     <aside className="w-80 shrink-0 border-l border-line bg-panel-side flex flex-col min-h-0 @max-6xl:absolute @max-6xl:inset-y-0 @max-6xl:right-0 @max-6xl:z-30 @max-6xl:max-w-[92%] @max-6xl:shadow-pop">
       <div className="flex items-center gap-2 px-4 pt-3 pb-2">
         <h2 className="flex-1 text-[14px] font-semibold">Plan</h2>
-        <select value={scope} onChange={(e) => setScope(e.target.value as PlanScope)} className="h-7 rounded-md border border-line bg-bg text-[12px]" title="Which days get new blocks">
+        <select
+          value={only ? 'named' : scope}
+          onChange={(e) => {
+            setScope(e.target.value as PlanScope)
+            if (proposal?.wish) setProposal({ ...proposal, wish: { ...proposal.wish, day: undefined } })
+          }} className="h-7 rounded-md border border-line bg-bg text-[12px]" title="Which days get new blocks">
+          {only && <option value="named">{parseDate(only).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</option>}
           <option value="day">This day</option>
           <option value="week">This week</option>
           <option value="next">Next 7 days</option>
@@ -180,14 +189,17 @@ export function PlanPanel({ scope, day, setScope, onPreview, onClose }: Props) {
         <div ref={end} />
       </div>
 
+      <button type="button" onClick={() => window.dispatchEvent(new Event('open-chat'))} className="px-3 pt-2 border-t border-line/60 text-left text-[11px] text-faint hover:text-accent" title="Questions and calendar events go to the assistant chat">
+        Question or calendar event? Ask assistant ⌘J
+      </button>
       <form
-        className="p-3 border-t border-line/60 flex gap-2"
+        className="px-3 pt-2 pb-3 flex gap-2"
         onSubmit={(e) => {
           e.preventDefault()
           void say()
         }}
       >
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="How should I plan it?" className="flex-1 min-w-0 h-8 px-2.5 rounded-md border border-line bg-bg text-[12.5px] outline-none focus:border-accent" />
+        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Plan your time blocks…" className="flex-1 min-w-0 h-8 px-2.5 rounded-md border border-line bg-bg text-[12.5px] outline-none focus:border-accent" />
         <button type="submit" disabled={!text.trim() || Boolean(busy)} className="w-8 h-8 shrink-0 grid place-items-center rounded-md bg-accent text-white disabled:opacity-40" title="Send">
           <ArrowUp size={14} />
         </button>

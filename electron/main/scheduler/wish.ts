@@ -41,6 +41,39 @@ export function wishPrompt(text: string, prefs: Preferences, now: Date, headings
   ].join('\n')
 }
 
+const DAY_NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
+const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
+
+/**
+ * The one day a request is about ("tomorrow", "Friday", "24 December", "24.12."), so only that day gets
+ * blocks. Undefined when it names no day or several; null when it speaks of a longer span.
+ */
+export function namedDay(text: string, now: Date): string | null | undefined {
+  const t = text.toLowerCase()
+  if (/\b(week|weeks|weekend|fortnight|month|\d+ days|next days|coming days|every ?day|daily)\b/.test(t)) return null
+  const dates = wishDates(now)
+  const found = new Set<string>()
+  const add = (d: Date | undefined) => d && found.add(isoDate(d))
+  if (/\btoday\b|\btonight\b/.test(t)) add(dates[0])
+  if (/\bday after tomorrow\b/.test(t)) add(dates[2])
+  else if (/\btomorrow\b/.test(t)) add(dates[1])
+  DAY_NAMES.forEach((name, weekday) => {
+    const m = t.match(new RegExp(`\\b(next )?(${name}|${name.slice(0, 3)}(?=\\s+(morning|afternoon|evening)))\\b`))
+    if (!m) return
+    // "next Friday" said on a Friday is in a week; a bare weekday is the coming one, today included.
+    add(dates.find((d, i) => d.getDay() === weekday && (i > 0 || !m[1])))
+  })
+  const onDate = (day: number, month: number) => add(dates.find((d) => d.getDate() === day && d.getMonth() === month))
+  for (const [, y, m, d] of t.matchAll(/\b(\d{4})-(\d\d)-(\d\d)\b/g)) add(dates.find((x) => isoDate(x) === `${y}-${m}-${d}`))
+  for (const [, d, m] of t.matchAll(/(?<![\d.\/])(\d{1,2})[.\/](\d{1,2})(?:\.|\/\d{2,4}|\.\d{2,4})?(?![\d\/]|\.\d|\s*h)/g)) onDate(Number(d), Number(m) - 1)
+  MONTHS.forEach((name, month) => {
+    const word = `(?:${name}|${name.slice(0, 3)})`
+    for (const [, d] of t.matchAll(new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?${word}\\b`, 'g'))) onDate(Number(d), month)
+    for (const [, d] of t.matchAll(new RegExp(`\\b${word}\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b`, 'g'))) onDate(Number(d), month)
+  })
+  return found.size === 1 ? [...found][0] : undefined
+}
+
 /** Keeps only what makes sense: known dates, areas, times and numbers. */
 export function sanitizeWish(raw: unknown, prefs: Preferences, now: Date, headings: string[] = []): Wish {
   const r = (raw ?? {}) as Record<string, unknown>
@@ -49,6 +82,7 @@ export function sanitizeWish(raw: unknown, prefs: Preferences, now: Date, headin
   const list = (x: unknown) => (Array.isArray(x) ? x : []) as Record<string, unknown>[]
   return {
     summary: String(r.summary ?? '').slice(0, 200),
+    ...(dates.has(String(r.day)) ? { day: String(r.day) } : {}),
     strategy: VARIANTS.includes(r.strategy as PlanVariant) ? (r.strategy as PlanVariant) : undefined,
     limits: list(r.limits)
       .filter((l) => dates.has(String(l.date)))
