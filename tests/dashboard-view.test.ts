@@ -128,6 +128,9 @@ describe('project dashboard view', () => {
     const { sections } = state().vault
     expect(projectProposals(all, sections, { ...spec, id: 'sample' }).map((p) => p.text)).toEqual(['full', 'name', 'source'])
     expect(projectProposals([], sections, { ...spec, id: 'sample' })).toEqual([])
+    // A bold heading in the task file is still found, so the area check applies to its section.
+    const bold = sections.map((s) => ({ ...s, path: s.path.map((h) => `**${h}**`) }))
+    expect(projectProposals(all, bold, { ...spec, id: 'sample' }).map((p) => p.text)).toEqual(['full', 'name', 'source'])
   })
 
   it('lists each project with its latest results, matched by ref or source', () => {

@@ -41,11 +41,12 @@ export function weeklyMinutes(weeks: Record<string, WeekData>, tasks: Task[], pr
 export function projectProposals(proposals: Proposal[], sections: Section[], project: Scope & Pick<ProjectDashboard, 'id'>): Proposal[] {
   return proposals.filter((p) => {
     if (slugOf(p.source) === slugOf(project.id)) return true
-    const want = p.heading?.trim().toLowerCase()
-    if (!want) return false
-    // The section Accept would preselect; a heading that isn't in the task file yet is read as written.
-    const section = sections.find((s) => s.path.join(' › ').toLowerCase() === want) ?? sections.find((s) => s.path.at(-1)!.toLowerCase() === want)
-    return section ? inProject({ section: section.path, category: section.category }, project) : !project.area && p.heading!.split('›').some((h) => project.headings.includes(slugOf(h)))
+    if (!p.heading) return false
+    // The section the heading names, compared like project names (bold and punctuation don't count); a heading that
+    // isn't in the task file yet is read as written.
+    const want = p.heading.split('›').map(slugOf)
+    const section = sections.find((s) => s.path.map(slugOf).join('›') === want.join('›')) ?? (want.length === 1 ? sections.find((s) => slugOf(s.path.at(-1)!) === want[0]) : undefined)
+    return section ? inProject({ section: section.path, category: section.category }, project) : !project.area && want.some((h) => project.headings.includes(h))
   })
 }
 
