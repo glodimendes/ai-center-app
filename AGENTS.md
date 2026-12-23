@@ -20,11 +20,10 @@ The plan has five steps (`ROADMAP.md`); older handoffs are in `docs/history.md`.
 - **Steps 1 (MVP, 2026-12-21) and 2 (stable and secured, 2026-12-22) are done.** Step 2 added the separate executor process with single-use, expiring, hash-bound approvals, the review findings, the cleanup of settings and docs, and a live red-team run on the made-up mailbox (`docs/security/redteam-2026-12.md`).
 - **Installed (2026-12-22):** the app in `/Applications` includes the step-2 executor.
 - **Branches (2026-12-23):** `main` is at `0d344da` (step 2); later commits are on `mvp` (docs, Projects view mockup in `docs/design/projects/`). `main`, `mvp` and `step3` are pushed. Tag `parked-harness-2026-12` (local) keeps the earlier harness-reading code for stage 2.
-- **Step 3, stage 1 (A-lite) is built and reviewed on `step3`** (worktree `../AI-Center-step3`), not merged into `mvp`, not installed. Decision: vault `decisions/2026-12-22-pm-staging.md`. It adds:
-  - Project dashboards: `projects/<project>/dashboard.md` (spec) and an optional `dashboard.html` (the project's own page with scripts) shown inline in an isolated `<webview>`, with widgets as the default and fallback. Spec, isolation and upgrade checks: `docs/dashboard.md` on `step3`.
+- **Step 3, stage 1 (A-lite) is built, reviewed and merged into `mvp`** (2026-12-23, from `step3`), not installed. Decision: vault `decisions/2026-12-22-pm-staging.md`. It adds:
+  - Project dashboards: `projects/<project>/dashboard.md` (spec) and an optional `dashboard.html` (the project's own page with scripts) shown inline in an isolated `<webview>`, with widgets as the default and fallback. Spec, isolation and upgrade checks: `docs/dashboard.md`.
   - The Projects view: projects in the sidebar (pins in settings), Dashboard and Workspace tabs (Workspace is a placeholder with an Up.computer install hint), four charts, archive from the hub's `Status:` line, and a due date the user sets, written line-local to the hub's `Deadline:` line only on the user's click (refused when the line touches a comment).
-  - Tests on `step3`: 549 (2 skip).
-- **Waiting for the maintainer:** merging `step3` into `mvp`; a hard-rule note for hubs ("Project hubs (`projects/<project>.md`) are the user's; the app writes only their `Deadline:` line, on the user's click. No AI path, MCP tool or Sync writes it."); whether pins move to the vault. Parked: cleanup D5 + D6 (after the merge), the stage 2 Up.computer module spike.
+- **Waiting for the maintainer:** installing it; a hard-rule note for hubs ("Project hubs (`projects/<project>.md`) are the user's; the app writes only their `Deadline:` line, on the user's click. No AI path, MCP tool or Sync writes it."); whether pins move to the vault. Next: cleanup D5 + D6; parked: the stage 2 Up.computer module spike.
 - **Not checked live:** chat-proposed reply drafts and calendar bundles, and the older calendar and view checks listed in `ROADMAP.md` ("Next").
 - **Rollback** for each install is in `backups/` in the app data folder; upgrade and rollback notes are in `docs/mvp-install.md`.
 
@@ -142,7 +141,7 @@ Data flow: the main process computes `AppState` (vault + calendar + plan + feed 
 ## Verify your changes
 
 ```bash
-npm test              # 446 tests (fixed zone, see vitest.config.ts); must stay green (some skip on a fresh clone without tests/fixtures/)
+npm test              # 550 tests (fixed zone, see vitest.config.ts); must stay green (some skip on a fresh clone without tests/fixtures/)
 npm run typecheck
 npm run build && npx electron . --remote-debugging-port=9333 &   # runs against .dev-vault
 CDP_PORT=9333 node scripts/cdp.mjs /tmp/shot.png "document.body.innerText.slice(0,300)"   # screenshot + eval in renderer

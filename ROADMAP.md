@@ -8,7 +8,7 @@ The maintainer chose the simplest setup that runs soonest. Earlier directions ar
 
 1. **MVP of everything except project management** (coordinating coding and other AI runs): **done 2026-12-21** (branch `mvp`). The assistant runs three times a day (brief, Gmail triage, wrap-up) and answers in a chat; reply drafts are sent or saved only after the user's click; Google Calendar with AI-proposed bundles applied only after the click; notifications; vault retrieval tools on the MCP server. No mail VM. A UI rework and Home v3 came with it.
 2. **MVP stable and secured** (completed 2026-12-22). Done: the executor as a separate process with single-use, hash-bound approvals; review findings; cleanup and docs; a live red-team run on the made-up mailbox (`docs/security/redteam-2026-12.md`). `mvp` was merged into `main` after it (2026-12-22; pushed 2026-12-23).
-3. **Project management** (harness and UI): decided, a staged hybrid (maintainer's vault, `decisions/2026-12-22-pm-staging.md`). First A-lite dashboards, on branch `step3` (HTML pages in a sandbox, widgets as the fallback), then Up.computer as a module, then an own harness. **Stage 1 built and reviewed on `step3` (2026-12-23):** dashboards and the Projects view (`docs/dashboard.md` there); waiting for the merge OK.
+3. **Project management** (harness and UI): decided, a staged hybrid (maintainer's vault, `decisions/2026-12-22-pm-staging.md`). First A-lite dashboards, on branch `step3` (HTML pages in a sandbox, widgets as the fallback), then Up.computer as a module, then an own harness. **Stage 1 built, reviewed and merged into `mvp` (2026-12-23):** dashboards and the Projects view (`docs/dashboard.md`); not installed yet.
 4. **That version stable and secured.**
 5. **Full public release:** downloadable release, onboarding for others, clean history, contributor-ready.
 
@@ -41,7 +41,7 @@ Decided: **the app owns the calendar blocks it creates** (2026-11-11). The weekl
 
 ## Next
 
-- **Step 3:** merge `step3` into `mvp` after the maintainer tries it; then D5 (old ui-rework mockups) and D6 (unused engines); then the stage 2 spike (does Up.computer build from source, can AI Center start and show it with its own data folder).
+- **Step 3:** install when the maintainer asks; then D5 (old ui-rework mockups) and D6 (unused engines); then the stage 2 spike (does Up.computer build from source, can AI Center start and show it with its own data folder).
 - **Check live on step 3:** "Open the note" after a refused due date, and "Open in Up.computer".
 - **Step 2:** mail broker refusals appear as refused in the run log and are covered by tests. The maintainer approved moving to step 3 and deferring the remaining live checks.
 - **Check live later:** reply drafts and calendar bundles proposed from the chat. A live chat citation opened the expected synthetic note in the dev app on 2026-12-22.
