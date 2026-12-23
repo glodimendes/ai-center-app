@@ -10,7 +10,7 @@ import { join } from 'node:path'
 import type { Api, AppState, EstimateSuggestion, NewEvent, PlanOption, PlanVariant, Wish, WishThread } from '@shared/api'
 import type { Block, CalEvent, CalendarStatus, ContextResult, Pin, Plan, Settings, SyncOp, Task, VaultState } from '@shared/types'
 import { NO_AREA, noAreaCategory } from '@shared/categories'
-import { RECORDED_PREFIX, isAppOnlyLog, recordLog, type TimeRecord, type Timer } from '@shared/record'
+import { RECORDED_PREFIX, isAppOnlyLog, recordLog, type TimeRecord, type Timer, doneTitle } from '@shared/record'
 import { addDays, isoDate, isoWeek, localISO, parseDate, startOfDay, weekStart } from '@shared/time'
 import { nextOccurrence } from '@shared/repeat'
 import { HOME_LAYOUT_FILE } from '@shared/paths'
@@ -1755,5 +1755,3 @@ const savedClock = (c: { clock?: Clock; zone?: string }): Clock | undefined => c
 const moveClock = <T extends { start: string; end: string }>(x: T, from: Clock): T => ({ ...x, start: rewall(x.start, from), end: rewall(x.end, from) })
 
 const localISOIfZoned = (s: string) => (isZoned(s) ? localISO(new Date(s)) : s)
-
-const doneTitle = (title: string) => `✓ ${title.replace(/\*\*|`/g, '')}`

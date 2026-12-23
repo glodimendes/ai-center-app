@@ -34,3 +34,18 @@ export function recordLog(blockId: string, r: TimeRecord, note?: string): { entr
     pin: { blockId, category, title, start, end, taskIds }
   }
 }
+
+/** The title of the block that checking a task off records. */
+export const doneTitle = (title: string) => `✓ ${title.replace(/\*\*|`/g, '')}`
+
+/**
+ * The day each finished task was done: its check-off block's (`logged`), else the day it was archived, which is
+ * the latest it can have been; neither: unknown. Each block dates one task.
+ */
+export function doneDays(tasks: { title?: string; archivedOn?: string }[], checkOffs: { day: string; title: string }[]): { day?: string; logged: boolean }[] {
+  const left = [...checkOffs].sort((a, b) => b.day.localeCompare(a.day))
+  return tasks.map((t) => {
+    const at = left.findIndex((c) => c.title === doneTitle(t.title ?? '') && (!t.archivedOn || c.day <= t.archivedOn))
+    return at < 0 ? { day: t.archivedOn, logged: false } : { day: left.splice(at, 1)[0].day, logged: true }
+  })
+}

@@ -44,7 +44,7 @@ export type ProjectStatus = (typeof PROJECT_STATUSES)[number]
  * (-1 without one). Lines in the frontmatter and in code blocks don't count.
  */
 export function hubLines(lines: string[]): { status: number; deadline: number; title: number; body: number } {
-  const clean = lines.map((l, i) => (i ? l : l.replace(/^\uFEFF/, '')).replace(/\r?\n$/, ''))
+  const clean = lines.map((l, i) => (i ? l : l.replace(/^\uFEFF/, '')).replace(/\r?\n?$/, ''))
   let body = 0
   if (clean[0]?.trimEnd() === '---') {
     const end = clean.findIndex((l, i) => i > 0 && /^(---|\.\.\.)[ \t]*$/.test(l))
@@ -53,13 +53,16 @@ export function hubLines(lines: string[]): { status: number; deadline: number; t
   const found = { status: -1, deadline: -1, title: -1, body }
   let fence = ''
   for (let i = body; i < clean.length; i++) {
-    const mark = clean[i].match(/^ {0,3}(```|~~~)/)?.[1]
-    if (mark) {
-      if (!fence) fence = mark
-      else if (mark === fence) fence = ''
+    const [, mark, rest] = clean[i].match(/^ {0,3}(`{3,}|~{3,})(.*)$/) ?? []
+    // As Markdown has it: only a bare run of the same mark, at least as long as the opening one, closes a block.
+    if (fence) {
+      if (mark && mark[0] === fence[0] && mark.length >= fence.length && !rest.trim()) fence = ''
       continue
     }
-    if (fence) continue
+    if (mark && !(mark[0] === '`' && rest.includes('`'))) {
+      fence = mark
+      continue
+    }
     const low = clean[i].toLowerCase()
     if (found.status < 0 && low.startsWith(HUB_STATUS_LABEL.toLowerCase())) found.status = i
     if (found.deadline < 0 && low.startsWith(HUB_DEADLINE_LABEL.toLowerCase())) found.deadline = i
@@ -112,7 +115,7 @@ export interface ProjectDashboard {
   /** The latest results posted for the project, newest first. */
   results: { path: string; title: string; source: string; created: string; ref?: string }[]
   /** Its tasks already moved to the archive. Null: the archive couldn't be read. */
-  archived: { status?: TaskStatus }[] | null
+  archived: { status?: TaskStatus; title?: string; archivedOn?: string }[] | null
   /** Every id its logged time may be filed under (`timeIds`). */
   timeIds: string[]
 }
@@ -134,9 +137,14 @@ export interface ProjectCount {
   doneMin: number
   /** Tasks with no estimate of their own or below them: they count as 0 h. */
   unestimated: number
+  /** A week the git history doesn't reach: only dated finished tasks are known, so the total is at least this. */
+  recorded?: boolean
+  /** On the last point: finished tasks with no date, which no `recorded` week includes. */
+  undated?: number
+  undatedMin?: number
 }
 
-/** The counts at the end of each of the last 7 weeks, then now; from the vault's git history. */
+/** The counts at the end of each of the last 7 weeks, then now; from the vault's git history, else its dated records. */
 export interface ProjectHistory {
   /** The vault has a git history. */
   git: boolean

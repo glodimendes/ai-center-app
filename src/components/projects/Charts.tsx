@@ -100,17 +100,24 @@ export function BurnUpCard({ project }: { project: ProjectDashboard }) {
     return <Card title={title} extra={toggle}><EmptyLine>No tasks yet. Once tasks sit under a heading for this project, this shows done against total over time and when you are likely to finish.</EmptyLine></Card>
   const u = unit === 'hours' ? ' h' : ''
   const n = f.scope.length - 1
-  const grew = f.scope[n] - f.scope[f.first]
+  // Growth counts from the first week whose total is known.
+  const since = Math.max(f.first, f.known)
+  const grew = f.scope[n] - f.scope[since]
   const unestimated = history.points[n].unestimated
   return (
     <Card title={title} extra={toggle}>
-      <Kpi value={`${num(f.done[n])} of ${num(f.scope[n])}${u}`} note={`${unit === 'hours' ? 'estimated hours done' : 'tasks done'}${grew > 0 ? ` · scope +${num(grew)}${u} since ${day(pointDay(f.first, n))}` : ''}`} />
+      <Kpi value={`${num(f.done[n])} of ${num(f.scope[n])}${u}`} note={`${unit === 'hours' ? 'estimated hours done' : 'tasks done'}${grew > 0 ? ` · scope +${num(grew)}${u} since ${day(pointDay(since, n))}` : ''}`} />
       {unit === 'hours' && unestimated > 0 && <p className="mt-1 text-[11.5px] text-warn">{unestimated} {unestimated === 1 ? 'task has no estimate and counts' : 'tasks have no estimate and count'} as 0 h.</p>}
       <Forecast f={f} unit={unit} />
       <BurnUpChart f={f} unit={unit} />
       {f.state === 'forecast' && <p className="mt-1 text-[11.5px] text-faint">The forecast assumes the scope stops growing.</p>}
-      {!history.git && <p className="mt-1 text-[11.5px] text-faint">The history comes from the vault’s git commits; this vault has none yet.</p>}
-      <AsTable head={['Week', 'Done', 'Total']} rows={f.scope.map((v, i) => [i === n ? 'Now' : `to ${day(pointDay(i, n))}`, `${num(f.done[i])}${u}`, `${num(v)}${u}`]).slice(f.first)} />
+      {f.known > 0 && (
+        <p className="mt-1 text-[11.5px] text-faint">
+          {history.git ? 'The vault’s git history doesn’t reach back further' : 'This vault has no git history'}: how the total grew before {f.known === n ? 'today' : day(pointDay(f.known, n))} isn’t known. Earlier finished tasks come from the check-off log and the done archive.
+          {!!history.points[n].undated && ` ${history.points[n].undated} finished without a date ${history.points[n].undated === 1 ? 'is' : 'are'} only counted now.`}
+        </p>
+      )}
+      <AsTable head={['Week', 'Done', 'Total']} rows={f.scope.map((v, i) => [i === n ? 'Now' : `to ${day(pointDay(i, n))}`, `${num(f.done[i])}${u}`, i < f.known ? 'not known' : `${num(v)}${u}`]).slice(Math.max(0, f.first))} />
     </Card>
   )
 }
@@ -123,8 +130,9 @@ function pointDay(i: number, n: number): string {
 
 function Forecast({ f, unit }: { f: BurnUp; unit: Unit }) {
   const n = f.scope.length - 1
-  if (f.state === 'finished') return <Say kind="ok">All {num(f.scope[n])}{unit === 'hours' ? ' estimated hours' : ' tasks'} done.</Say>
-  if (f.state === 'short') return <Say kind="info">Can’t forecast yet: it needs three weeks of tasks; this project has {f.history}.</Say>
+  if (f.state === 'finished') return <Say kind="ok">{unit === 'hours' && f.scope[n] ? `All tasks done, ${num(f.scope[n])} estimated hours.` : 'All tasks done.'}</Say>
+  if (f.state === 'unestimated') return <Say kind="info">No estimated work is left, so there is no forecast in hours. Estimate the open tasks, or count by tasks.</Say>
+  if (f.state === 'short') return <Say kind="info">Can’t forecast yet: it needs three weeks of history; this project has {f.history}.</Say>
   if (f.state === 'idle') return <Say kind="info">No {unit === 'hours' ? 'estimated work' : 'tasks'} finished in the last {f.weeks} weeks, so there is no forecast.</Say>
   if (f.state !== 'forecast') return null
   const pace = `${num(Math.round(f.pace! * 10) / 10)} ${unit === 'hours' ? 'h' : 'tasks'} a week`
@@ -155,10 +163,11 @@ function BurnUpChart({ f, unit }: { f: BurnUp; unit: Unit }) {
   const x0 = Math.max(0, f.first - 1)
   const x = (i: number) => L + ((W - L - R) * (i - x0)) / (end - x0)
   const y = (v: number) => T + (H - T - B) * (1 - v / top)
-  const path = (a: number[]) => a.map((v, i) => [i, v]).filter(([i]) => i >= f.first).map(([i, v], j) => `${j ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ')
+  const path = (a: number[], from = f.first) => a.map((v, i) => [i, v]).filter(([i]) => i >= from).map(([i, v], j) => `${j ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ')
   const fx = f.left ? Math.min(n + f.left, end) : 0
   const fy = f.left ? f.done[n] + f.pace! * (fx - n) : 0
   const late = (f.late ?? 0) > 0
+  const since = Math.max(f.first, f.known)
   const marked = dueAt !== undefined && dueAt >= x0 && dueAt <= end
   const flip = marked && x(dueAt) > W - R - 150
   const labels: number[] = []
@@ -166,7 +175,7 @@ function BurnUpChart({ f, unit }: { f: BurnUp; unit: Unit }) {
   return (
     <Tips>
       <svg viewBox={`0 0 ${W} ${H}`} className="mt-2.5 block h-auto w-full overflow-visible text-[10.5px] tabular-nums fill-faint" role="img"
-        aria-label={`Burn-up in ${unit}: ${num(f.done[n])} of ${num(f.scope[n])} done; scope grew from ${num(f.scope[f.first])} to ${num(f.scope[n])}${f.finish ? `; forecast finish ${day(f.finish)}` : ''}.`}>
+        aria-label={`Burn-up in ${unit}: ${num(f.done[n])} of ${num(f.scope[n])} done; scope grew from ${num(f.scope[since])} to ${num(f.scope[n])}${f.finish ? `; forecast finish ${day(f.finish)}` : ''}.`}>
         {[0, top / 2, top].map((t) => (
           <g key={t}>
             <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="var(--chart-grid)" />
@@ -184,7 +193,7 @@ function BurnUpChart({ f, unit }: { f: BurnUp; unit: Unit }) {
           </g>
         )}
         <path d={`${path(f.done)} L${x(n)} ${y(0)} L${x(f.first)} ${y(0)} Z`} fill="var(--chart-fill)" />
-        <path d={path(f.scope)} stroke="var(--color-muted)" strokeWidth={2} fill="none" strokeLinejoin="round" />
+        <path d={path(f.scope, since)} stroke="var(--color-muted)" strokeWidth={2} fill="none" strokeLinejoin="round" />
         <path d={`M${x(n)} ${y(f.scope[n])} L${x(end)} ${y(f.scope[n])}`} stroke="var(--color-muted)" strokeWidth={1.5} strokeDasharray="2 4" fill="none" />
         <path d={path(f.done)} stroke="var(--color-accent)" strokeWidth={2} fill="none" strokeLinejoin="round" />
         {f.left !== undefined && (
@@ -194,7 +203,7 @@ function BurnUpChart({ f, unit }: { f: BurnUp; unit: Unit }) {
             <text x={x(fx) - 6} y={y(fy) - 9} textAnchor="end" className="fill-ink font-semibold">{n + f.left > end ? '→ ' : '≈ '}{day(f.finish!)}</text>
           </g>
         )}
-        {f.scope.map((v, i) => i >= f.first && <circle key={i} cx={x(i)} cy={y(f.done[i])} r={7} fill="transparent" data-tip={`${i === n ? 'Now' : `Week to ${day(pointDay(i, n))}`}: ${num(f.done[i])} of ${num(v)}${u} done`} />)}
+        {f.scope.map((v, i) => i >= f.first && <circle key={i} cx={x(i)} cy={y(f.done[i])} r={7} fill="transparent" data-tip={`${i === n ? 'Now' : `Week to ${day(pointDay(i, n))}`}: ${num(f.done[i])}${i < f.known ? `${u} done, total not known` : ` of ${num(v)}${u} done`}`} />)}
         <text x={x(end) + 6} y={y(f.scope[n]) + 4} className="fill-muted">Total {num(f.scope[n])}{u}</text>
         <text x={x(n) + 6} y={y(f.done[n]) + 14 > H - B ? y(f.done[n]) - 6 : y(f.done[n]) + 14} className="fill-ink font-semibold">Done {num(f.done[n])}{u}</text>
         {labels.map((i) => <text key={i} x={x(i)} y={H - 7} textAnchor="middle" className={cx(i === n && 'fill-ink font-semibold')}>{parseDate(pointDay(i, n)).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</text>)}
@@ -259,6 +268,7 @@ export function RunwayCard({ project }: { project: ProjectDashboard }) {
           {rows.length > RUNWAY_ROWS && <p className="border-t border-line pt-2 text-[12px] text-muted">and {rows.length - RUNWAY_ROWS} more in Tasks</p>}
         </div>
       </Tips>
+      <AsTable head={['Task', 'Due', 'Estimate left']} rows={rows.map((r) => [r.title, `${day(r.day)}${r.overdue ? ' (overdue)' : ''}`, r.minutes === null ? 'no estimate' : fmtDuration(r.minutes)])} />
     </Card>
   )
 }
@@ -322,7 +332,7 @@ export function PlannedCard({ project }: { project: ProjectDashboard }) {
 
 export function WorkedCard({ project }: { project: ProjectDashboard }) {
   const s = useStore((st) => st.state)!
-  const { days, worked, gap } = workedDays(s, project)
+  const { days, worked, gap, fromArchive } = workedDays(s, project)
   const extra = <span className="text-[11.5px] text-faint">last 16 weeks</span>
   if (!worked) return <Card title="Days worked" extra={extra}><EmptyLine>No days with logged time or finished tasks yet. Each day you work on the project fills a square here.</EmptyLine></Card>
   const C = 12
@@ -356,6 +366,7 @@ export function WorkedCard({ project }: { project: ProjectDashboard }) {
         Less {[0, 1, 2, 3, 4].map((i) => <i key={i} className="size-2.5 rounded-[2px]" style={{ background: `var(--heat-${i})` }} />)} More
         <span className="ml-auto">Longest gap: {gap} day{gap === 1 ? '' : 's'}</span>
       </div>
+      {fromArchive > 0 && <p className="mt-1 text-[11.5px] text-faint">A task finished without a check-off shows on the day it was archived.</p>}
       <AsTable head={['Day', 'Logged', 'Tasks done']} rows={days.filter((d) => d.level).reverse().map((d) => [day(d.day), fmtDuration(d.minutes), d.done])} />
     </Card>
   )

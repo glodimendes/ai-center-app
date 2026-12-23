@@ -171,7 +171,7 @@ function projectIds(vault: string): string[] {
 }
 
 /** The archived tasks, under the heading path they had in the task file. Null when a file can't be read. */
-export function readArchive(vault: string, categories: CategoryPref[]): Task[] | null {
+export function readArchive(vault: string, categories: CategoryPref[]): (Task & { archivedOn?: string })[] | null {
   let names: string[]
   try {
     const dir = realInside(vault, ARCHIVE_DIR)
@@ -180,14 +180,16 @@ export function readArchive(vault: string, categories: CategoryPref[]): Task[] |
   } catch (e) {
     return (e as NodeJS.ErrnoException).code === 'ENOENT' ? [] : null
   }
-  const out: Task[] = []
+  const out: (Task & { archivedOn?: string })[] = []
   for (const name of names) {
     const text = readInside(vault, `${ARCHIVE_DIR}/${name}`, MAX_ARCHIVE_BYTES)
     if (typeof text !== 'string') return null
     // The archive keeps each task's headings as one "### A › B" line.
     for (const t of parseTasks(text, TODOS_FILE, categories, new Date()).tasks) {
       const path = t.section.at(-1)?.split(' › ') ?? []
-      out.push({ ...t, section: path, category: resolveCategory(path, categories) })
+      // Under the archive's own `## YYYY-MM-DD` heading.
+      const archivedOn = t.section[0]?.match(/^\d{4}-\d{2}-\d{2}/)?.[0]
+      out.push({ ...t, section: path, category: resolveCategory(path, categories), archivedOn })
     }
   }
   return out

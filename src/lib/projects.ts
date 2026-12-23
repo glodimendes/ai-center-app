@@ -2,7 +2,7 @@
 import { inProject, type ProjectDashboard, type ProjectHistory } from '@shared/dashboard'
 import type { AppState } from '@shared/api'
 import { dueDay, isOverdue } from '@shared/deadline'
-import { isAppOnlyLog } from '@shared/record'
+import { doneDays, isAppOnlyLog } from '@shared/record'
 import { addDays, isoDate, isoWeek, parseDate, startOfDay, weekStart } from '@shared/time'
 import type { Task, WeekData } from '@shared/types'
 import { deadlines, projectTasks } from './dashboard'
@@ -38,7 +38,9 @@ export interface BurnUp {
   done: number[]
   /** The first point with any task; -1 without one. */
   first: number
-  state: 'empty' | 'finished' | 'short' | 'idle' | 'forecast'
+  /** The first point whose total is known (before it, only finished tasks are). */
+  known: number
+  state: 'empty' | 'finished' | 'short' | 'unestimated' | 'idle' | 'forecast'
   /** Weeks that have tasks. */
   history: number
   /** Per week, over the last `weeks` weeks. */
@@ -54,18 +56,23 @@ export interface BurnUp {
 
 /** Done against total over time, and a forecast at the pace of the last four weeks. Needs three weeks of tasks. */
 export function burnUp(history: ProjectHistory, unit: Unit, deadline: { day: string; label: string } | undefined, now = new Date()): BurnUp {
-  const hours = (min: number) => min / 60
-  const scope = history.points.map((p) => (unit === 'hours' ? hours(p.totalMin) : p.total))
-  const done = history.points.map((p) => (unit === 'hours' ? hours(p.doneMin) : p.done))
-  const first = scope.findIndex((v) => v > 0)
-  const weeksWithTasks = scope.filter((v) => v > 0).length
-  const base = { scope, done, first, history: weeksWithTasks }
-  const n = scope.length - 1
-  if (!scope[n]) return { ...base, state: 'empty' }
-  if (done[n] >= scope[n]) return { ...base, state: 'finished' }
+  const value = (tasks: number, min: number) => (unit === 'hours' ? min / 60 : tasks)
+  const { points } = history
+  const scope = points.map((p) => value(p.total, p.totalMin))
+  const done = points.map((p) => value(p.done, p.doneMin))
+  // Whether there are tasks, and for how long, is counted in tasks: estimated hours can be zero with tasks there.
+  const first = points.findIndex((p) => p.total > 0)
+  const weeksWithTasks = points.filter((p) => p.total > 0).length
+  const n = points.length - 1
+  const base = { scope, done, first, known: points.findIndex((p) => !p.recorded), history: weeksWithTasks }
+  if (!points[n].total) return { ...base, state: 'empty' }
+  if (points[n].done >= points[n].total) return { ...base, state: 'finished' }
   if (weeksWithTasks < 3) return { ...base, state: 'short' }
+  if (done[n] >= scope[n]) return { ...base, state: 'unestimated' }
   const weeks = Math.min(4, weeksWithTasks - 1, n)
-  const pace = (done[n] - done[n - weeks]) / weeks
+  // Finished tasks without a date are missing from recorded weeks; they are not progress made since.
+  const undated = points[n - weeks].recorded ? value(points[n].undated ?? 0, points[n].undatedMin ?? 0) : 0
+  const pace = (done[n] - done[n - weeks] - undated) / weeks
   if (pace <= 0) return { ...base, state: 'idle', weeks }
   const left = (scope[n] - done[n]) / pace
   const finish = addDays(startOfDay(now), Math.ceil(left * 7))
@@ -166,16 +173,30 @@ export interface Day {
   level: 0 | 1 | 2 | 3 | 4
 }
 
-/** Days of the last weeks, Monday first, up to today. A day counts with logged time or a finished task. */
-export function workedDays(state: Pick<AppState, 'vault'>, project: ProjectDashboard, weeks = 16, now = new Date()): { days: Day[]; worked: number; gap: number } {
+/**
+ * Days of the last weeks, Monday first, up to today. A day counts with logged time or a finished task: a check-off,
+ * or, for an archived task without one, the day it was archived (`fromArchive` counts those shown).
+ */
+export function workedDays(state: Pick<AppState, 'vault'>, project: ProjectDashboard, weeks = 16, now = new Date()): { days: Day[]; worked: number; gap: number; fromArchive: number } {
   const ids = projectIds(state.vault.tasks, project)
   const byDay = new Map<string, { minutes: number; done: number }>()
+  const checkOffs: { day: string; title: string }[] = []
   for (const l of Object.values(state.vault.weeks).flatMap((w) => w.log)) {
     if (l.status === 'skipped' || !l.taskIds?.some((id) => ids.has(id))) continue
     const day = isoDate(new Date(l.start))
     const d = byDay.get(day) ?? { minutes: 0, done: 0 }
     d.minutes += l.actualMin
-    if (l.blockId.startsWith('done:')) d.done++
+    if (l.blockId.startsWith('done:')) {
+      d.done++
+      checkOffs.push({ day, title: l.title })
+    }
+    byDay.set(day, d)
+  }
+  const finished = (project.archived ?? []).filter((t) => t.status === 'done')
+  const archiveOnly = doneDays(finished, checkOffs).flatMap((d) => (!d.logged && d.day ? [d.day] : []))
+  for (const day of archiveOnly) {
+    const d = byDay.get(day) ?? { minutes: 0, done: 0 }
+    d.done++
     byDay.set(day, d)
   }
   const from = addDays(weekStart(now), -7 * (weeks - 1))
@@ -196,5 +217,6 @@ export function workedDays(state: Pick<AppState, 'vault'>, project: ProjectDashb
     run = d.level ? 0 : run + 1
     gap = Math.max(gap, run)
   }
-  return { days, worked: days.filter((d) => d.level).length, gap }
+  const shown = new Set(days.map((d) => d.day))
+  return { days, worked: days.filter((d) => d.level).length, gap, fromArchive: archiveOnly.filter((d) => shown.has(d)).length }
 }

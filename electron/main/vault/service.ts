@@ -7,7 +7,7 @@ import type { BriefData, DocContent, DocInfo, LogEntry, Pin, Preferences, TaskPa
 import { withRating, type Rating } from '@shared/ratings'
 import { isoDate, isoWeek, parseDate } from '@shared/time'
 import { hubForWriting, readArchive, readDashboard, readProjects, timeIds } from './dashboard'
-import { countSnapshot, weekEnds } from './history'
+import { historyPoints, weekEnds } from './history'
 import { inProject, isDay, resultProject, type DashboardList, type ProjectHistory } from '@shared/dashboard'
 import { parseInbox, parseTasks } from './parser'
 import { addInboxItem, addSubtask, deleteTask, indentTask, insertTask, patchTask, removeInboxItem, reorderTask, setHubDeadline, stampLastUpdated, takeDone } from './edits'
@@ -81,7 +81,7 @@ export class VaultService {
         return {
           ...p,
           results: owned.filter((r) => r.project === p.id).slice(0, 5).map(({ path, title, source, created, ref }) => ({ path, title, source, created, ref })),
-          archived: archived && archived.map(({ status }) => ({ status })),
+          archived: archived && archived.map(({ status, title, archivedOn }) => ({ status, title, archivedOn })),
           timeIds: timeIds([...open.filter((t) => inProject(t, p)), ...(archived ?? [])])
         }
       })
@@ -96,7 +96,12 @@ export class VaultService {
     const names = existsSync(this.abs(ARCHIVE_DIR)) ? readdirSync(this.abs(ARCHIVE_DIR)).filter((f) => /^done-\d{4}\.md$/.test(f)) : []
     const current = { todos: this.read(TODOS_FILE) ?? '', archives: names.map((f) => this.read(`${ARCHIVE_DIR}/${f}`) ?? '') }
     const categories = this.preferences.categories
-    return { git: past !== null, points: [...(past ?? []), current].map((at) => countSnapshot(at, project, categories, now)) }
+    const todos = this.state().tasks.filter((t) => inProject(t, project))
+    const ids = new Set([...todos.map((t) => t.id), ...project.timeIds])
+    const checkOffs = Object.values(this.weeks()).flatMap((w) => w.log)
+      .filter((l) => l.blockId.startsWith('done:') && l.status !== 'skipped' && l.taskIds?.some((id) => ids.has(id)))
+      .map((l) => ({ day: isoDate(new Date(l.start)), title: l.title }))
+    return { git: past !== null, points: historyPoints(past, current, checkOffs, project, categories, now) }
   }
 
   /** The user's click: the one line of a project hub the app writes. Read again from disk just before. */

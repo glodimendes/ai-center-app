@@ -175,7 +175,7 @@ A task belongs where its innermost claimed heading does. With one project on `Wo
 
 | `widgets` | Part of the default dashboard | Content |
 |---|---|---|
-| `progress` | **Progress and forecast** | Done against total over the last 8 weeks, in estimated hours (or tasks), with a forecast at the pace of the last 4 weeks. It needs 3 weeks of history, which comes from the vault's git commits. A task with no estimate counts as 0 h; an estimate above estimated subtasks isn't counted again |
+| `progress` | **Progress and forecast** | Done against total over the last 8 weeks, in estimated hours (or tasks), with a forecast at the pace of the last 4 weeks. It needs 3 weeks of history, from the vault's git commits; weeks they don't reach show only the finished tasks dated by the check-off log or the done archive, and no total. A task with no estimate counts as 0 h; an estimate above estimated subtasks isn't counted again |
 | `next-actions` | **Next actions** | Open tasks with no open subtasks and not postponed, by priority, then deadline |
 | `results` | **Latest results** | The 5 latest posted results (not dismissed) whose `ref` points to the project (below) |
 | `deadlines` | **Deadline runway** | Open tasks with a deadline of their own, soonest first, with the estimated work left; each opens its task |

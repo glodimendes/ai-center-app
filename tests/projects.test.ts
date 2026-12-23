@@ -54,6 +54,19 @@ describe('hub lines', () => {
     expect(setHubDeadline('Text\n', null)).toBe('Text\n')
   })
 
+  it('leaves a sample inside a code block alone', () => {
+    const block = '````md\n```\nDeadline: 2027-01-01\n```\n~~~~\n```` not a closer\n````\n'
+    const hub = `# A\n${block}Status: active\n`
+    expect(setHubDeadline(hub, '2027-03-04')).toBe(`${hub}Deadline: 2027-03-04\n`)
+    expect(setHubDeadline(hub, null)).toBe(hub)
+  })
+
+  it('skips CRLF frontmatter when reading and editing', () => {
+    const hub = '---\r\nStatus: done\r\nDeadline: 2027-01-01\r\n---\r\n# A\r\nStatus: active\r\nDeadline: 2027-02-02\r\n'
+    expect(hubMeta(hub)).toEqual({ status: 'active', deadline: '2027-02-02' })
+    expect(setHubDeadline(hub, '2027-03-04')).toBe(hub.replace('2027-02-02', '2027-03-04'))
+  })
+
   it('keeps CRLF endings, and every other byte of a mixed file', () => {
     expect(setHubDeadline('# A\r\nStatus: active\r\nText\r\n', '2027-03-04')).toBe('# A\r\nStatus: active\r\nDeadline: 2027-03-04\r\nText\r\n')
     expect(setHubDeadline('# A\r\nDeadline: 2027-01-01\r\nx\ny\r\n', '2027-03-04')).toBe('# A\r\nDeadline: 2027-03-04\r\nx\ny\r\n')
@@ -114,7 +127,7 @@ describe('setting a project due date', () => {
     expect(history.points).toHaveLength(8)
     expect(history.points[3]).toMatchObject({ total: 0 })
     expect(history.points[5]).toEqual({ total: 2, done: 0, totalMin: 120, doneMin: 0, unestimated: 1 })
-    expect(history.points[7]).toEqual({ total: 4, done: 1, totalMin: 180, doneMin: 120, unestimated: 1 })
+    expect(history.points[7]).toEqual({ total: 4, done: 1, totalMin: 180, doneMin: 120, unestimated: 1, undated: 0, undatedMin: 0 })
     expect(await service().projectHistory('Nothing', NOW)).toBeNull()
   })
 })
@@ -134,6 +147,36 @@ describe('chart numbers', () => {
     expect(burnUp(history([0, 0, 0, 0, 0, 0, 2, 3], [0, 0, 0, 0, 0, 0, 0, 1]), 'tasks', undefined, NOW)).toMatchObject({ state: 'short', history: 2 })
     expect(at([2, 2, 2, 2, 2, 2, 2, 2], [1, 1, 1, 1, 1, 1, 1, 1])).toBe('idle')
     expect(at([2, 2, 2, 2, 2, 2, 2, 2], [0, 0, 0, 0, 0, 0, 1, 2])).toBe('finished')
+  })
+
+  it('counts tasks, not estimated hours, for presence and history', () => {
+    const points = [1, 2, 2, 2].map((total) => ({ total, done: 0, totalMin: 0, doneMin: 0, unestimated: total }))
+    expect(burnUp({ git: true, points }, 'hours', undefined, NOW)).toMatchObject({ state: 'unestimated', first: 0, history: 4 })
+  })
+
+  it('keeps finished tasks without a date out of the pace', () => {
+    const points = [1, 2, 3].map((done) => ({ total: done, done, totalMin: 0, doneMin: 0, unestimated: 0, recorded: true }))
+    const now = { total: 10, done: 8, totalMin: 0, doneMin: 0, unestimated: 10, undated: 4 }
+    expect(burnUp({ git: false, points: [...points, now] }, 'tasks', undefined, NOW)).toMatchObject({ state: 'forecast', pace: 1, known: 3 })
+  })
+
+  it('dates finished tasks without git history from the check-offs and the archive', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'records-'))
+    const put = (path: string, text: string) => {
+      mkdirSync(dirname(join(dir, path)), { recursive: true })
+      writeFileSync(join(dir, path), text)
+    }
+    put(hubFile('Garden'), '# Garden\n')
+    put(TODOS_FILE, '# Todos\n## Garden\n- [ ] Open\n- [x] Undated\n')
+    put(`${ARCHIVE_DIR}/done-2026.md`, '# Done\n## 2026-12-01 (2026-W49)\n### Garden\n- [x] One ~2h\n')
+    const service = new VaultService(dir, () => false, () => {})
+    const history = (await service.projectHistory('Garden', NOW))!
+    expect(history.points[3]).toMatchObject({ done: 0, recorded: true })
+    expect(history.points[6]).toMatchObject({ total: 1, done: 1, doneMin: 120, recorded: true })
+    expect(history.points[7]).toMatchObject({ total: 3, done: 2, undated: 1 })
+    const days = workedDays({ vault: service.state() }, service.dashboards().projects[0], 16, NOW)
+    expect([days.worked, days.fromArchive, days.days.find((d) => d.day === '2026-12-01')?.done]).toEqual([1, 1, 1])
+    rmSync(dir, { recursive: true, force: true })
   })
 
   it('compares with the hub deadline, else the latest open due date', () => {
