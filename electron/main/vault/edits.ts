@@ -264,11 +264,16 @@ export function removeInboxItem(text: string, file: string, itemId: string): str
   return lines.join(eol)
 }
 
+const COMMENT_MARK = /<!--|-->|%%/
+/** What is left of a line without the comments that open and close on it. */
+const unpaired = (line: string) => line.replace(/<!--.*?-->|%%.*?%%/g, '')
+
 /**
  * A project hub's `Deadline:` line: replaced where it stands, else put right after the `Status:` line, else after
- * the `# ` title, else at the top of the text; `null` removes it. Every other byte stays.
+ * the `# ` title, else at the top of the text; `null` removes it. Every other byte stays. Returns `null`, so that
+ * nothing is written, when the edit could change how a comment is read: editing around comments isn't tried.
  */
-export function setHubDeadline(text: string, day: string | null): string {
+export function setHubDeadline(text: string, day: string | null): string | null {
   // Each line keeps its own ending.
   const lines = text.split(/(?<=\n)/)
   const at = hubLines(lines)
@@ -276,6 +281,7 @@ export function setHubDeadline(text: string, day: string | null): string {
   const line = `${HUB_DEADLINE_LABEL} ${day}`
   if (at.deadline >= 0) {
     const old = lines[at.deadline]
+    if (COMMENT_MARK.test(old)) return null
     const lead = at.deadline === 0 && old.startsWith('\uFEFF') ? '\uFEFF' : ''
     if (day === null) lines.splice(at.deadline, 1, ...(lead ? [lead] : []))
     else lines[at.deadline] = lead + line + (old.match(/\r?\n$/)?.[0] ?? '')
@@ -285,13 +291,22 @@ export function setHubDeadline(text: string, day: string | null): string {
   let after = at.status >= 0 ? at.status : at.title
   // Never into a comment that the line leaves open.
   while (after >= 0 && at.hidden.has(after + 1)) after++
+  // The line before must not leave a comment open, nor the line after close one. In doubt, refuse.
+  let before = after >= 0 ? lines[after] : ''
+  if (at.hidden.has(after)) before = before.replace(/^.*?(-->|%%)/, '')
+  const next = unpaired(lines[after < 0 ? at.body : after + 1] ?? '')
+  if (COMMENT_MARK.test(unpaired(before)) || next.includes('-->') || /\S.*%%/.test(next)) return null
+  let index = after + 1
   if (after < 0) {
+    index = at.body
     // Behind a byte order mark, which stays first.
-    if (!at.body && lines[0]?.startsWith('\uFEFF')) return `\uFEFF${line}${eol}${text.slice(1)}`
-    lines.splice(at.body, 0, line + eol)
+    if (!at.body && lines[0]?.startsWith('\uFEFF')) lines.splice(0, 1, `\uFEFF${line}${eol}`, lines[0].slice(1))
+    else lines.splice(at.body, 0, line + eol)
   } else if (/\n$/.test(lines[after])) lines.splice(after + 1, 0, line + eol)
   else lines.splice(after, 1, lines[after] + eol, line)
-  return lines.join('')
+  const out = lines.join('')
+  // A comment that nothing closes would swallow the new line.
+  return hubLines(out.split(/(?<=\n)/)).deadline === index ? out : null
 }
 
 /** Replace a `Last updated: …` line with today's date, if the doc has one. */

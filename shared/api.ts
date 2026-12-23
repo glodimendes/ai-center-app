@@ -270,8 +270,9 @@ export interface Api {
   dashboards(): Promise<import('./dashboard').DashboardList>
   /** A project's task counts over the last weeks, from the vault's git history. Read-only. */
   projectHistory(project: string): Promise<import('./dashboard').ProjectHistory | null>
-  /** The user's click on "Set due date": writes or removes (null) the hub's deadline line, nothing else. */
-  setProjectDeadline(project: string, day: string | null): Promise<void>
+  /** The user's click on "Set due date": writes or removes (null) the hub's deadline line, nothing else. False: the
+   * line shares a comment delimiter, so nothing was written. */
+  setProjectDeadline(project: string, day: string | null): Promise<boolean>
   /** Brings the Up.computer app to the front. */
   openUpComputer(): Promise<void>
   listDocs(): Promise<DocInfo[]>

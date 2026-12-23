@@ -1199,7 +1199,7 @@ export class Controller implements Api {
     return this.vault.projectHistory(project)
   }
   async setProjectDeadline(project: string, day: string | null) {
-    this.mutate(() => this.vault.setProjectDeadline(project, day))
+    return this.mutate(() => this.vault.setProjectDeadline(project, day))
   }
   async openUpComputer() {
     // The app by its bundle id, with nothing handed to it.

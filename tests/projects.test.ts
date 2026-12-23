@@ -74,6 +74,22 @@ describe('hub lines', () => {
     expect(hubMeta('# A `<!--`\nUse <!-- or 5%%\nDeadline: 2027-02-02\n').deadline).toBe('2027-02-02')
   })
 
+  it('refuses an edit that could change how a comment is read', () => {
+    for (const [open, close] of [['<!--', '-->'], ['%%', '%%']]) {
+      // The due date line opens the comment.
+      const hub = `# A\nDeadline: 2027-02-02 ${open} rationale\nStatus: archived\n${close}\n`
+      expect(setHubDeadline(hub, '2027-03-04')).toBeNull()
+      expect(setHubDeadline(hub, null)).toBeNull()
+    }
+    // A new line would follow one that may leave a comment open, precede one that closes it, or land in one.
+    expect(setHubDeadline('# A\nStatus: active %% why\nmore %%\n', '2027-03-04')).toBeNull()
+    expect(setHubDeadline('# A\nText %% why\nStatus: active\nmore %%\n', '2027-03-04')).toBeNull()
+    expect(setHubDeadline('# A\nStatus: active\n<!-- never closed\n', '2027-03-04')).toBe('# A\nStatus: active\nDeadline: 2027-03-04\n<!-- never closed\n')
+    expect(setHubDeadline('# A\nStatus: active <!--\nnever closed\n', '2027-03-04')).toBeNull()
+    // Comments that open and close on the line are fine.
+    expect(setHubDeadline('# A\nStatus: active <!-- why -->\n', '2027-03-04')).toBe('# A\nStatus: active <!-- why -->\nDeadline: 2027-03-04\n')
+  })
+
   it('skips CRLF frontmatter when reading and editing', () => {
     const hub = '---\r\nStatus: done\r\nDeadline: 2027-01-01\r\n---\r\n# A\r\nStatus: active\r\nDeadline: 2027-02-02\r\n'
     expect(hubMeta(hub)).toEqual({ status: 'active', deadline: '2027-02-02' })
@@ -112,6 +128,17 @@ describe('setting a project due date', () => {
     expect(hub()).toBe('# Garden\nStatus: paused\nDeadline: 2027-03-04\n\nAdded in another editor.\n')
     s.setProjectDeadline('Garden', null)
     expect(hub()).toBe('# Garden\nStatus: paused\n\nAdded in another editor.\n')
+  })
+
+  it('leaves a note byte-identical when the due date line opens a comment', () => {
+    const text = '# A\nDeadline: 2027-02-02 <!-- rationale\nStatus: archived\n-->\n'
+    put(hubFile('Garden'), text)
+    const before = hubMeta(hub())
+    expect(service().setProjectDeadline('Garden', '2027-03-04')).toBe(false)
+    expect(service().setProjectDeadline('Garden', null)).toBe(false)
+    expect(hub()).toBe(text)
+    expect(hubMeta(hub())).toEqual(before)
+    expect(before).toEqual({ status: 'active', deadline: '2027-02-02' })
   })
 
   it('refuses a bad date, a missing project, a link and a file that is not UTF-8', () => {

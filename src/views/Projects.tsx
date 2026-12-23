@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { ChevronDown, ExternalLink, PanelRight, Pin, RefreshCw, ShieldCheck } from 'lucide-react'
 import type { DashboardWidget, ProjectDashboard } from '@shared/dashboard'
-import { PROJECTS_DIR, dashboardFile, dashboardPageFile } from '@shared/paths'
+import { PROJECTS_DIR, dashboardFile, dashboardPageFile, hubFile } from '@shared/paths'
 import { dayWords } from '@shared/tokens'
 import { isoDate } from '@shared/time'
 import { act, useStore } from '@/store/app'
@@ -129,9 +129,13 @@ function Title({ project }: { project: ProjectDashboard }) {
   const area = projectArea(s, project)
   const pinned = s.settings.pinnedProjects?.includes(project.id)
   const chip = 'inline-flex items-center gap-1.5 text-[11.5px] text-muted'
+  // The project whose note couldn't be changed because of a comment.
+  const [refused, setRefused] = useState('')
+  const openDoc = useStore((st) => st.openDoc)
   const save = (value: string | null) => {
     setEditing(false)
-    void act(api.setProjectDeadline(project.id, value))
+    setRefused('')
+    void act(api.setProjectDeadline(project.id, value)).then((written) => written === false && setRefused(project.id))
   }
   return (
     <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -153,6 +157,12 @@ function Title({ project }: { project: ProjectDashboard }) {
         )}
       </div>
       {project.deadline && <Button kind="ghost" onClick={() => save(null)}>Remove due date</Button>}
+      {refused === project.id && (
+        <p role="alert" className="basis-full flex flex-wrap items-center gap-2 rounded-lg bg-warn-soft px-4 py-2 text-warn">
+          This due date shares its line with a comment; change it in the note itself.
+          <Button onClick={() => openDoc(hubFile(project.id))}>Open the note</Button>
+        </p>
+      )}
     </div>
   )
 }

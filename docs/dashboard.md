@@ -39,7 +39,7 @@ No other settings are accepted. A file that has no settings between `---` lines,
 | `Status: active \| paused \| done \| archived` | `paused` stays in the sidebar, muted; `done` and `archived` go to **Archived**. No line, or another word, is `active`. The app only reads it |
 | `Deadline: YYYY-MM-DD` | The project's due date, which the forecast compares with. Without it, the latest due date among the open tasks |
 
-**Set due date**, **Change due date** and **Remove due date** in a project's header write that one `Deadline:` line, and only on your click: it is replaced where it stands, else added after the `Status:` line, else after the `# ` title, else at the top. The note is read again just before, every other byte stays, and the change is committed like your other edits. A note that is a link or isn't UTF-8 is left alone. No AI, MCP tool or Sync writes it.
+**Set due date**, **Change due date** and **Remove due date** in a project's header write that one `Deadline:` line, and only on your click: it is replaced where it stands, else added after the `Status:` line, else after the `# ` title, else at the top. The note is read again just before, every other byte stays, and the change is committed like your other edits. A note that is a link or isn't UTF-8 is left alone, and so is one where the change would touch a comment (`<!-- -->` or `%% %%`): the app says so and offers to open the note. No AI, MCP tool or Sync writes it.
 
 **Order.** Pinned projects first (right-click a row, or **Pin** in the header; kept in the app's settings, not the vault), then active ones A–Z, then paused ones, then Archived.
 

@@ -105,12 +105,15 @@ export class VaultService {
     return { git: past !== null, points: historyPoints(past, current, checkOffs, project, categories, now) }
   }
 
-  /** The user's click: the one line of a project hub the app writes. Read again from disk just before. */
-  setProjectDeadline(id: string, day: string | null) {
+  /** The user's click: the one line of a project hub the app writes. Read again from disk just before. False: refused
+   * because of a comment, and nothing was written. */
+  setProjectDeadline(id: string, day: string | null): boolean {
     if (day !== null && !isDay(day)) throw new Error('That is not a date.')
     const text = hubForWriting(this.root, id)
     const next = setHubDeadline(text, day)
+    if (next === null) return false
     if (next !== text) this.write(hubFile(id), next, `${day ? `due date ${day}` : 'remove the due date'} for ${id}`)
+    return true
   }
 
   private write(rel: string, text: string, message: string) {
