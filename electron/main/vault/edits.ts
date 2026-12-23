@@ -1,6 +1,8 @@
 import type { CategoryPref, Task, TaskPatch } from '@shared/types'
 import { HEADING_RE, STATUS_MARK, TASK_RE, parseInbox, parseTasks, splitLines } from './parser'
 import { nextOccurrence } from '@shared/repeat'
+import { hubLines } from '@shared/dashboard'
+import { HUB_DEADLINE_LABEL } from '@shared/paths'
 import { editTokens, isoDate } from '@shared/tokens'
 
 // Pure text transforms. Each one re-parses the current file text, locates its target
@@ -260,6 +262,34 @@ export function removeInboxItem(text: string, file: string, itemId: string): str
   while (n < lines.length && !lines[n].trim()) n++
   if (h >= 0 && /^##\s+\d{4}-\d{2}-\d{2}\s*$/.test(lines[h]) && (n === lines.length || /^#{1,2}\s/.test(lines[n]))) lines.splice(h, n - h)
   return lines.join(eol)
+}
+
+/**
+ * A project hub's `Deadline:` line: replaced where it stands, else put right after the `Status:` line, else after
+ * the `# ` title, else at the top of the text; `null` removes it. Every other byte stays.
+ */
+export function setHubDeadline(text: string, day: string | null): string {
+  // Each line keeps its own ending.
+  const lines = text.split(/(?<=\n)/)
+  const at = hubLines(lines)
+  const eol = text.includes('\r\n') ? '\r\n' : '\n'
+  const line = `${HUB_DEADLINE_LABEL} ${day}`
+  if (at.deadline >= 0) {
+    const old = lines[at.deadline]
+    const lead = at.deadline === 0 && old.startsWith('\uFEFF') ? '\uFEFF' : ''
+    if (day === null) lines.splice(at.deadline, 1, ...(lead ? [lead] : []))
+    else lines[at.deadline] = lead + line + (old.match(/\r?\n$/)?.[0] ?? '')
+    return lines.join('')
+  }
+  if (day === null) return text
+  const after = at.status >= 0 ? at.status : at.title
+  if (after < 0) {
+    // Behind a byte order mark, which stays first.
+    if (!at.body && lines[0]?.startsWith('\uFEFF')) return `\uFEFF${line}${eol}${text.slice(1)}`
+    lines.splice(at.body, 0, line + eol)
+  } else if (/\n$/.test(lines[after])) lines.splice(after + 1, 0, line + eol)
+  else lines.splice(after, 1, lines[after] + eol, line)
+  return lines.join('')
 }
 
 /** Replace a `Last updated: …` line with today's date, if the doc has one. */

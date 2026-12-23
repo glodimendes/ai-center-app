@@ -394,6 +394,8 @@ export interface Settings {
   trips?: import('./zones').Trip[]
   /** Named zones for the hour columns on Today and Week, the usual one included (at most three). */
   zones?: import('./zones').NamedZone[]
+  /** Projects the user pinned to the top of the sidebar, by id (a view preference, not vault content). */
+  pinnedProjects?: string[]
   /** Calendars hidden from the calendar and Home (display only). */
   hiddenCalendars: string[]
   /** The calendar a new event starts on, by name; unset or empty: the primary or first writable one. */

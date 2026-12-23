@@ -3,7 +3,7 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { AlertTriangle, Bell, BookOpen, House, MessageSquare, PanelLeftClose, PanelLeftOpen, FileText, Inbox, ListChecks, Settings as Cog, TrendingUp, Wand2, type LucideProps } from 'lucide-react'
 import { isChatShortcut } from '@/lib/assistantChat'
 import { api } from '@/lib/api'
-import { bootstrap, useStore, type View } from '@/store/app'
+import { act, bootstrap, useStore, type View } from '@/store/app'
 import { cx } from '@/lib/util'
 import { RootLogo } from '@/components/RootLogo'
 import { Toasts } from '@/components/Toasts'
@@ -16,7 +16,8 @@ import { Tasks } from '@/views/Tasks'
 import { InboxView } from '@/views/Inbox'
 import { Docs } from '@/views/Docs'
 import { Review } from '@/views/Review'
-import { Dashboards } from '@/views/Dashboards'
+import { Projects } from '@/views/Projects'
+import { ProjectGroup, RailProjects } from '@/components/projects/ProjectNav'
 import { Settings } from '@/views/Settings'
 import { checklistSteps, useOpenSettings } from '@/components/SetupPanel'
 import { Setup } from '@/components/Setup'
@@ -129,6 +130,14 @@ export function App() {
   const [rail, toggleRail] = useSidebar()
   const [errorsOpen, setErrorsOpen] = useState(false)
 
+  // The projects again after every change to the vault. An edit to a dashboard page alone doesn't announce itself:
+  // Refresh in the view reads it.
+  const vault = state?.vault
+  const loadProjects = useStore((st) => st.loadProjects)
+  useEffect(() => {
+    if (vault) void act(loadProjects())
+  }, [vault, loadProjects])
+
   // Which screens get used (the usage log keeps only the view's name).
   useEffect(() => {
     void api.track('view', view).catch(() => {})
@@ -228,6 +237,7 @@ export function App() {
             )
           })}
         </nav>
+        <div className="px-2 flex flex-col gap-0.5">{rail ? <RailProjects rowClass={navRow} /> : <ProjectGroup rowClass={navRow} />}</div>
         <div className="flex-1 min-h-4" />
         <div className="px-2 pb-3 flex flex-col gap-0.5">
           <button onClick={() => setContextOpen(true)} className={navRow(false, rail)} title="Tell the AI what changed (⌘U)">
@@ -270,7 +280,7 @@ export function App() {
         {view === 'inbox' && <InboxView />}
         {view === 'docs' && <Docs />}
         {view === 'review' && <Review />}
-        {view === 'dashboards' && <Dashboards />}
+        {view === 'projects' && <Projects />}
         {view === 'settings' && <Settings />}
       </main>
       <AssistantChat key={state.vault.vaultPath} open={chatOpen} close={closeChat} view={view} onBundles={setChatBundles} />

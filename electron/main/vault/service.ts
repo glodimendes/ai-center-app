@@ -6,11 +6,12 @@ import type { ResultItem } from '@shared/feed'
 import type { BriefData, DocContent, DocInfo, LogEntry, Pin, Preferences, TaskPatch, VaultState, WeekData, WeekOverrides, Weekday } from '@shared/types'
 import { withRating, type Rating } from '@shared/ratings'
 import { isoDate, isoWeek, parseDate } from '@shared/time'
-import { readArchive, readDashboard, readProjects, timeIds } from './dashboard'
-import { inProject, resultProject, type DashboardList } from '@shared/dashboard'
+import { hubForWriting, readArchive, readDashboard, readProjects, timeIds } from './dashboard'
+import { countSnapshot, weekEnds } from './history'
+import { inProject, isDay, resultProject, type DashboardList, type ProjectHistory } from '@shared/dashboard'
 import { parseInbox, parseTasks } from './parser'
-import { addInboxItem, addSubtask, deleteTask, indentTask, insertTask, patchTask, removeInboxItem, reorderTask, stampLastUpdated, takeDone } from './edits'
-import { AGENT_OUTPUT_DIR, CONTEXT_DIR, DECISIONS_DIR, INBOX_FILE, PREFERENCES_FILE, PROJECTS_DIR, PROMPTS_DIR, TASKS_DIR, TODOS_FILE, WEEKLY_DIR, WORKFLOWS_DIR, archiveFile, briefFile, weeklyFile } from '@shared/paths'
+import { addInboxItem, addSubtask, deleteTask, indentTask, insertTask, patchTask, removeInboxItem, reorderTask, setHubDeadline, stampLastUpdated, takeDone } from './edits'
+import { AGENT_OUTPUT_DIR, ARCHIVE_DIR, CONTEXT_DIR, DECISIONS_DIR, INBOX_FILE, PREFERENCES_FILE, PROJECTS_DIR, PROMPTS_DIR, TASKS_DIR, TODOS_FILE, WEEKLY_DIR, WORKFLOWS_DIR, archiveFile, briefFile, hubFile, weeklyFile } from '@shared/paths'
 import { DEFAULT_PREFERENCES, parsePreferences, serializePreferences } from './preferences'
 import { parseResult, patchResult, serializeResult } from './results'
 import { hasNaiveTimes, parseWeekly, serializeWeekly } from './weekly'
@@ -85,6 +86,25 @@ export class VaultService {
         }
       })
     }
+  }
+
+  /** The project's counts at the end of each of the last weeks and now; null when there is no such project. */
+  async projectHistory(id: string, now = new Date()): Promise<ProjectHistory | null> {
+    const project = this.dashboards().projects.find((p) => p.id === id)
+    if (!project) return null
+    const past = await weekEnds(this.root, now)
+    const names = existsSync(this.abs(ARCHIVE_DIR)) ? readdirSync(this.abs(ARCHIVE_DIR)).filter((f) => /^done-\d{4}\.md$/.test(f)) : []
+    const current = { todos: this.read(TODOS_FILE) ?? '', archives: names.map((f) => this.read(`${ARCHIVE_DIR}/${f}`) ?? '') }
+    const categories = this.preferences.categories
+    return { git: past !== null, points: [...(past ?? []), current].map((at) => countSnapshot(at, project, categories, now)) }
+  }
+
+  /** The user's click: the one line of a project hub the app writes. Read again from disk just before. */
+  setProjectDeadline(id: string, day: string | null) {
+    if (day !== null && !isDay(day)) throw new Error('That is not a date.')
+    const text = hubForWriting(this.root, id)
+    const next = setHubDeadline(text, day)
+    if (next !== text) this.write(hubFile(id), next, `${day ? `due date ${day}` : 'remove the due date'} for ${id}`)
   }
 
   private write(rel: string, text: string, message: string) {

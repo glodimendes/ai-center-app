@@ -3,10 +3,10 @@
 // schema, so it can only choose among what the app already knows how to show (no queries, paths, links or markup).
 
 import type { TaskStatus } from './types'
+import { HUB_DEADLINE_LABEL, HUB_STATUS_LABEL } from './paths'
 
 export const DASHBOARD_WIDGETS = ['next-actions', 'deadlines', 'progress', 'time', 'results', 'proposals'] as const
 export type DashboardWidget = (typeof DASHBOARD_WIDGETS)[number]
-export const DEFAULT_WIDGETS: DashboardWidget[] = ['next-actions', 'deadlines', 'results', 'time']
 
 export const MAX_DASHBOARD_BYTES = 16 * 1024
 export const MAX_PAGE_BYTES = 512 * 1024
@@ -36,6 +36,56 @@ export type DashboardRead =
 /** A project's own web page, or why it can't be shown (the widgets are shown instead). */
 export type DashboardPage = { status: 'ok'; html: string } | { status: 'invalid'; reason: string }
 
+export const PROJECT_STATUSES = ['active', 'paused', 'done', 'archived'] as const
+export type ProjectStatus = (typeof PROJECT_STATUSES)[number]
+
+/**
+ * Where a hub's lines of interest are: its status line, its deadline line and its `# ` title, as line indexes
+ * (-1 without one). Lines in the frontmatter and in code blocks don't count.
+ */
+export function hubLines(lines: string[]): { status: number; deadline: number; title: number; body: number } {
+  const clean = lines.map((l, i) => (i ? l : l.replace(/^\uFEFF/, '')).replace(/\r?\n$/, ''))
+  let body = 0
+  if (clean[0]?.trimEnd() === '---') {
+    const end = clean.findIndex((l, i) => i > 0 && /^(---|\.\.\.)[ \t]*$/.test(l))
+    if (end > 0) body = end + 1
+  }
+  const found = { status: -1, deadline: -1, title: -1, body }
+  let fence = ''
+  for (let i = body; i < clean.length; i++) {
+    const mark = clean[i].match(/^ {0,3}(```|~~~)/)?.[1]
+    if (mark) {
+      if (!fence) fence = mark
+      else if (mark === fence) fence = ''
+      continue
+    }
+    if (fence) continue
+    const low = clean[i].toLowerCase()
+    if (found.status < 0 && low.startsWith(HUB_STATUS_LABEL.toLowerCase())) found.status = i
+    if (found.deadline < 0 && low.startsWith(HUB_DEADLINE_LABEL.toLowerCase())) found.deadline = i
+    if (found.title < 0 && /^# +\S/.test(clean[i])) found.title = i
+  }
+  return found
+}
+
+/** A real calendar day written as YYYY-MM-DD. */
+export function isDay(text: string): boolean {
+  const m = text.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  if (!m) return false
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]))
+  return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3]
+}
+
+/** A hub's status (active when it has none or another word) and its own deadline, if it names a real day. */
+export function hubMeta(text: string): { status: ProjectStatus; deadline?: string } {
+  const lines = text.split('\n')
+  const at = hubLines(lines)
+  const value = (i: number, label: string) => (i < 0 ? '' : lines[i].replace(/^\uFEFF/, '').slice(label.length).trim())
+  const word = value(at.status, HUB_STATUS_LABEL).match(/^[a-z]+/i)?.[0].toLowerCase()
+  const day = value(at.deadline, HUB_DEADLINE_LABEL).split(/\s/)[0]
+  return { status: PROJECT_STATUSES.find((s) => s === word) ?? 'active', ...(isDay(day) ? { deadline: day } : {}) }
+}
+
 /** What one project's screen shows. */
 export interface ProjectDashboard {
   id: string
@@ -45,7 +95,14 @@ export interface ProjectDashboard {
   /** Claimed headings that aren't: another project's, or disputed. One nested under its own stays out of it. */
   taken?: string[]
   area?: string
+  /** Which parts of the default dashboard to show (all of them unless its spec chooses). */
   widgets: DashboardWidget[]
+  /** From the hub's `Status:` line. */
+  status: ProjectStatus
+  /** From the hub's `Deadline:` line. */
+  deadline?: string
+  /** The hub and the files in the folder beside it, with when each was last changed (ISO). */
+  files: { path: string; modified: string }[]
   /** Why the project's spec is not used; the default is shown instead. */
   problem?: string
   /** Absent without a page file. */
@@ -65,6 +122,25 @@ export interface DashboardList {
   readAt: string
   tasksChangedAt?: string
   projects: ProjectDashboard[]
+  /** The Up.computer app is installed on this computer. */
+  upComputer?: boolean
+}
+
+/** A project's tasks counted at one moment: tasks done of all, and their estimates in minutes. */
+export interface ProjectCount {
+  total: number
+  done: number
+  totalMin: number
+  doneMin: number
+  /** Tasks with no estimate of their own or below them: they count as 0 h. */
+  unestimated: number
+}
+
+/** The counts at the end of each of the last 7 weeks, then now; from the vault's git history. */
+export interface ProjectHistory {
+  /** The vault has a git history. */
+  git: boolean
+  points: ProjectCount[]
 }
 
 /** A file name without the extension: no separators, no control characters, and it can't start with a dot. */

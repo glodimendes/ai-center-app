@@ -132,7 +132,7 @@ describe('project dashboard pages', () => {
       vi.advanceTimersByTime(4999)
       expect(shown()).toEqual({ broken: false, framed: '<p>Hi</p>', line: undefined })
       vi.advanceTimersByTime(1)
-      expect(shown()).toEqual({ broken: true, framed: undefined, line: "dashboard.html didn't load within 5 seconds, so these are the widgets." })
+      expect(shown()).toEqual({ broken: true, framed: undefined, line: "dashboard.html didn't load within 5 seconds, so this is the default dashboard." })
       const late = vi.fn()
       loadLimit(late)()
       vi.advanceTimersByTime(10000)
@@ -171,8 +171,8 @@ describe('project dashboard pages', () => {
 
   it('says why a page was given up, for that version only', () => {
     const line = (why: PageFailure['why']) => pageShown('dashboard.html', 'a', 'page', { page: 'a', why }).line
-    expect(line('flood')).toBe('dashboard.html sent the app too many messages, so these are the widgets.')
-    for (const why of ['stopped', 'moved', 'hung'] as const) expect(line(why)).toContain('so these are the widgets.')
+    expect(line('flood')).toBe('dashboard.html sent the app too many messages, so this is the default dashboard.')
+    for (const why of ['stopped', 'moved', 'hung'] as const) expect(line(why)).toContain('so this is the default dashboard.')
     expect(pageShown('dashboard.html', 'b', 'page', { page: 'a', why: 'hung' })).toEqual({ broken: false, framed: 'b', line: undefined })
   })
 

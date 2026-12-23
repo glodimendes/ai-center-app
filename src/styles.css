@@ -74,7 +74,24 @@
   --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
 }
 
-:root { color-scheme: light; }
+:root {
+  color-scheme: light;
+  /* the Projects view (docs/design/projects/notes.md) */
+  --size-topbar: 52px;
+  --size-chat-lane: 46rem;
+  --size-side-panel: 280px;
+  --radius-composer: 16px;
+  --shadow-composer: 0 0 0 .5px rgb(0 0 0 / 9%), 0 4px 14px rgb(0 0 0 / 6%);
+  --chart-fill: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  --chart-grid: var(--color-grid);
+  --chart-plan: #c9c9cf;
+  --heat-0: var(--color-sunken);
+  --heat-1: color-mix(in srgb, var(--color-accent) 28%, var(--color-panel));
+  --heat-2: color-mix(in srgb, var(--color-accent) 50%, var(--color-panel));
+  --heat-3: color-mix(in srgb, var(--color-accent) 75%, var(--color-panel));
+  --heat-4: var(--color-accent);
+  --page-label: color-mix(in srgb, var(--color-sunken) 70%, var(--color-window));
+}
 :root[data-theme='dark'] {
   color-scheme: dark;
   --color-bg: #1e1e20;
@@ -138,6 +155,9 @@
   --shadow-sm: 0 0 0 .5px rgb(255 255 255 / 8%);
   --shadow-pop: 0 22px 60px rgb(0 0 0 / 60%), 0 0 0 .5px rgb(255 255 255 / 12%);
   --shadow-accent: 0 1px 2px color-mix(in srgb, var(--color-accent-btn) 25%, transparent);
+  --shadow-composer: 0 0 0 .5px rgb(255 255 255 / 10%), 0 4px 14px rgb(0 0 0 / 40%);
+  --chart-plan: #55555b;
+  --heat-0: #323235;
 }
 
 html, body, #root { height: 100%; }

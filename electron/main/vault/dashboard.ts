@@ -1,10 +1,10 @@
-import { closeSync, constants, fstatSync, openSync, readSync, readdirSync, realpathSync } from 'node:fs'
+import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { load } from 'js-yaml'
 import { parse, type DefaultTreeAdapterTypes } from 'parse5'
-import { DEFAULT_WIDGETS, MAX_DASHBOARD_BYTES, MAX_PAGE_BYTES, checkDashboard, headingKey, isProjectId, slugOf, type DashboardPage, type DashboardRead, type ProjectDashboard } from '@shared/dashboard'
+import { DASHBOARD_WIDGETS, MAX_DASHBOARD_BYTES, MAX_PAGE_BYTES, checkDashboard, headingKey, hubMeta, isProjectId, slugOf, type DashboardPage, type DashboardRead, type ProjectDashboard } from '@shared/dashboard'
 import { resolveCategory } from '@shared/categories'
-import { ARCHIVE_DIR, PREFERENCES_FILE, PROJECTS_DIR, TODOS_FILE, dashboardFile, dashboardPageFile } from '@shared/paths'
+import { ARCHIVE_DIR, PREFERENCES_FILE, PROJECTS_DIR, TODOS_FILE, dashboardFile, dashboardPageFile, hubFile } from '@shared/paths'
 import type { CategoryPref, Task } from '@shared/types'
 import { parseTasks, taskId } from './parser'
 import { DEFAULT_PREFERENCES, parsePreferences } from './preferences'
@@ -61,9 +61,44 @@ function readInside(vault: string, rel: string, max: number, strict = false): st
   }
 }
 
-function titleOf(vault: string, id: string): string | undefined {
-  const hub = readInside(vault, `${PROJECTS_DIR}/${id}.md`, MAX_HUB_BYTES)
-  return typeof hub === 'string' ? hub.replace(FRONT_RE, '').match(/^# +(.+?)\s*$/m)?.[1] : undefined
+function readHub(vault: string, id: string): string {
+  const hub = readInside(vault, hubFile(id), MAX_HUB_BYTES)
+  return typeof hub === 'string' ? hub : ''
+}
+
+const titleOf = (hub: string) => hub.replace(/^\uFEFF/, '').replace(FRONT_RE, '').match(/^# +(.+?)\s*$/m)?.[1]
+
+/** The hub to write to: a plain UTF-8 file inside the vault, never a link. Throws otherwise. */
+export function hubForWriting(vault: string, id: string): string {
+  const refuse = (why: string) => new Error(`${hubFile(id)} wasn't changed. ${why}`)
+  if (!projectIds(vault).includes(id)) throw refuse('It is not a project note.')
+  if (lstatSync(join(vault, hubFile(id))).isSymbolicLink()) throw refuse('It is a link to another file.')
+  const text = readInside(vault, hubFile(id), MAX_HUB_BYTES, true)
+  if (typeof text !== 'string') throw refuse(text.status === 'invalid' ? text.reason : 'It leads outside the vault or is gone.')
+  return text
+}
+
+const MAX_FILES = 50
+
+/** The hub and the files directly in the folder beside it. Names and times only, nothing is opened. */
+function projectFiles(vault: string, id: string): ProjectDashboard['files'] {
+  const entry = (path: string) => {
+    try {
+      const real = realInside(vault, path)
+      const stat = real === null ? null : statSync(real)
+      return stat?.isFile() ? [{ path, modified: stat.mtime.toISOString() }] : []
+    } catch {
+      return []
+    }
+  }
+  let names: string[] = []
+  try {
+    const dir = realInside(vault, `${PROJECTS_DIR}/${id}`)
+    if (dir !== null) names = readdirSync(dir).filter((f) => !f.startsWith('.')).sort().slice(0, MAX_FILES)
+  } catch {
+    /* no folder */
+  }
+  return [...entry(hubFile(id)), ...names.flatMap((f) => entry(`${PROJECTS_DIR}/${id}/${f}`))]
 }
 
 /** Reads one project's spec and checks it against the user's areas. */
@@ -186,7 +221,8 @@ interface Heading {
  */
 export function readProjects(vault: string, current: Heading[], archived: Heading[]): Omit<ProjectDashboard, 'results' | 'archived' | 'timeIds'>[] {
   const projects = projectIds(vault).map((id) => {
-    const title = titleOf(vault, id)
+    const hub = readHub(vault, id)
+    const title = titleOf(hub)
     const read = readDashboard(vault, id)
     const spec = read.status === 'ok' ? read.spec : undefined
     const problem = read.status === 'invalid' ? read.reason : read.status === 'out_of_scope' ? 'The file leads outside the vault. Nothing was read.' : undefined
@@ -200,7 +236,7 @@ export function readProjects(vault: string, current: Heading[], archived: Headin
       id,
       explicit: !!spec?.headings,
       claims: (h: Heading) => claims.some((c) => matches(c, h)),
-      dashboard: { id, label: spec?.project ?? title ?? id, headings: [] as string[], area: spec?.area, widgets: spec?.widgets ?? DEFAULT_WIDGETS, ...(problem ? { problem } : {}), ...(page ? { page } : {}) },
+      dashboard: { id, label: spec?.project ?? title ?? id, headings: [] as string[], area: spec?.area, widgets: spec?.widgets ?? [...DASHBOARD_WIDGETS], ...hubMeta(hub), files: projectFiles(vault, id), ...(problem ? { problem } : {}), ...(page ? { page } : {}) },
       headingProblems
     }
   })

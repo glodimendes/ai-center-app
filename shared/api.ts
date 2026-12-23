@@ -268,6 +268,12 @@ export interface Api {
   // docs
   /** Every project's dashboard. Read-only. */
   dashboards(): Promise<import('./dashboard').DashboardList>
+  /** A project's task counts over the last weeks, from the vault's git history. Read-only. */
+  projectHistory(project: string): Promise<import('./dashboard').ProjectHistory | null>
+  /** The user's click on "Set due date": writes or removes (null) the hub's deadline line, nothing else. */
+  setProjectDeadline(project: string, day: string | null): Promise<void>
+  /** Brings the Up.computer app to the front. */
+  openUpComputer(): Promise<void>
   listDocs(): Promise<DocInfo[]>
   readDoc(path: string): Promise<DocContent>
   writeDoc(path: string, content: string, baseHash: string): Promise<DocContent>
@@ -303,7 +309,7 @@ export const API_METHODS: Record<ApiMethod, true> = {
   completeTask: true, skipOccurrence: true, addInbox: true, inboxToTask: true, removeInbox: true, replan: true, planOption: true,
   applyPlanOption: true, pin: true, unpin: true, logBlock: true, unlog: true, timerStart: true, timerStop: true, timerCancel: true, recordTime: true, planWrapUp: true, applyWrapUp: true, openHomeLayout: true, getBrief: true,   setCalendarVisible: true, setCalendarBusy: true, setEventAvailability: true, createEvent: true, acceptBlocks: true, editEvent: true, deleteEvent: true,
   addTaskToBlock: true, removeTaskFromBlock: true, removeBlock: true, postponeBlock: true, restoreBlock: true, releaseHold: true,
-  dashboards: true, listDocs: true, readDoc: true, writeDoc: true, savePreferences: true, saveSettings: true, chooseVault: true, revealVault: true,
+  dashboards: true, projectHistory: true, setProjectDeadline: true, openUpComputer: true, listDocs: true, readDoc: true, writeDoc: true, savePreferences: true, saveSettings: true, chooseVault: true, revealVault: true,
   connectCalendar: true, disconnectCalendar: true, refreshCalendar: true, viewRange: true, syncPreview: true, syncApply: true,
   contextUpdate: true, contextCancel: true, contextKeep: true, contextUndo: true,
   setDayPick: true, setWeekGrid: true, setWeekNotes: true, archiveDone: true, suggestEstimates: true, applyEstimates: true, acknowledgeTasks: true, planWish: true, applyWish: true, removeWeekRule: true

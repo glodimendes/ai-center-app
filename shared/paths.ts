@@ -7,6 +7,11 @@ export const START_FILE = 'AGENTS.md'
 /** One-line pointer so Claude Code loads START_FILE (`@AGENTS.md`). */
 export const CLAUDE_FILE = 'CLAUDE.md'
 export const PROJECTS_DIR = 'projects'
+/** A project's hub: the note directly in the projects folder. The user's file; the app writes only its deadline line, on a click. */
+export const hubFile = (project: string) => `${PROJECTS_DIR}/${project}.md`
+/** Hub lines the app reads: `Status: active | paused | done | archived` and `Deadline: YYYY-MM-DD`. */
+export const HUB_STATUS_LABEL = 'Status:'
+export const HUB_DEADLINE_LABEL = 'Deadline:'
 export const WORKFLOWS_DIR = 'workflows'
 export const CONTEXT_DIR = 'context'
 export const TASKS_DIR = 'tasks'

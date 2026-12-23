@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PREFERENCES_FILE, TODOS_FILE, dashboardFile } from '@shared/paths'
-import { inProject } from '@shared/dashboard'
+import { DASHBOARD_WIDGETS, inProject } from '@shared/dashboard'
 import { parseTasks } from '../electron/main/vault/parser'
 import { DEFAULT_PREFERENCES } from '../electron/main/vault/preferences'
 import { VaultService } from '../electron/main/vault/service'
@@ -28,6 +28,7 @@ vi.mock('node:fs', async (original) => {
   }
 })
 
+const ALL = [...DASHBOARD_WIDGETS]
 const SPEC = '---\nversion: 1\nproject: Sample\narea: work\nwidgets: [next-actions, deadlines]\n---\n'
 
 describe('project dashboard specs', () => {
@@ -165,7 +166,7 @@ describe('project dashboard specs', () => {
     put(join(vault, 'projects/sample/history.md'), '# The Sample: history\n')
     put(join(vault, 'projects/README.md'), '# Projects\n')
     const list = new VaultService(vault, () => false, () => {}).dashboards().projects
-    expect(list).toEqual([{ id: 'sample', label: 'The Sample', headings: [], area: undefined, widgets: ['next-actions', 'deadlines', 'results', 'time'], results: [], archived: [], timeIds: [] }])
+    expect(list).toEqual([{ id: 'sample', label: 'The Sample', headings: [], area: undefined, widgets: ALL, status: 'active', files: expect.any(Array), results: [], archived: [], timeIds: [] }])
   })
 
   it('takes the spec from the sample project, and falls back to the default when it is malformed', () => {
@@ -174,7 +175,7 @@ describe('project dashboard specs', () => {
     expect(only()).toMatchObject({ label: 'Garden', headings: [], area: 'work', widgets: ['deadlines', 'next-actions'] })
     expect(only().problem).toBeUndefined()
     put(join(vault, dashboardFile('garden')), '---\nversion: 2\n---\n')
-    expect(only()).toMatchObject({ label: 'Sample Garden', headings: [], widgets: ['next-actions', 'deadlines', 'results', 'time'], problem: 'version must be 1.' })
+    expect(only()).toMatchObject({ label: 'Sample Garden', headings: [], widgets: ALL, problem: 'version must be 1.' })
   })
 
   it('lists no projects from a folder that leaves the vault', () => {

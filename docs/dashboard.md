@@ -1,6 +1,6 @@
-# Project dashboards
+# Projects and their dashboards
 
-Provisional (step 3). Open the screen with ⌘K → “Project dashboards”. It is read-only and uses no AI.
+Provisional (step 3). Projects are a group in the sidebar (at the icon rail's width: one Projects icon that opens the same menu); ⌘K → “Projects” opens the view. It uses no AI and is read-only, apart from the due date below.
 
 Every note directly in `projects/` is a project and gets a default dashboard; files in the folders beside those notes are their parts, not projects. To change a project's default, add `projects/<project>/dashboard.md`, a file of your own. The app only reads it: it never creates, changes or commits it, and no AI writes it for you.
 
@@ -26,17 +26,32 @@ Free notes. The app ignores everything below the settings.
 | `project` | The label shown. One line, at most 80 characters |
 | `headings` | 1 to 10 headings of your task list that hold the project's tasks, each a name (`Thesis`) or a full path (`Work › Thesis`). They replace the match by the note's name and title |
 | `area` | Only tasks of this area: the key of one of your areas (Settings → Areas; kept in `tasks/planner/preferences.md`) |
-| `widgets` | Which widgets, in this order: `next-actions`, `deadlines`, `progress`, `time`, `results`, `proposals`, each at most once |
+| `widgets` | Which parts of the dashboard to show: `next-actions`, `deadlines`, `progress`, `time`, `results`, `proposals`, each at most once |
 
 No other settings are accepted. A file that has no settings between `---` lines, breaks a rule, is not valid YAML or is over 16 KiB is not used: the screen says why and shows the default. A link that leads outside the vault is not read.
 
+## The projects
+
+**Hub lines.** The app reads two optional lines of a project's note (outside its frontmatter and code blocks):
+
+| Line | Effect |
+|---|---|
+| `Status: active \| paused \| done \| archived` | `paused` stays in the sidebar, muted; `done` and `archived` go to **Archived**. No line, or another word, is `active`. The app only reads it |
+| `Deadline: YYYY-MM-DD` | The project's due date, which the forecast compares with. Without it, the latest due date among the open tasks |
+
+**Set due date**, **Change due date** and **Remove due date** in a project's header write that one `Deadline:` line, and only on your click: it is replaced where it stands, else added after the `Status:` line, else after the `# ` title, else at the top. The note is read again just before, every other byte stays, and the change is committed like your other edits. A note that is a link or isn't UTF-8 is left alone. No AI, MCP tool or Sync writes it.
+
+**Order.** Pinned projects first (right-click a row, or **Pin** in the header; kept in the app's settings, not the vault), then active ones A–Z, then paused ones, then Archived.
+
+**Workspace.** The project's chat isn't connected yet. Its side panel, closed by default, lists the tasks, files and results, read-only. With the Up.computer app installed, **Open in Up.computer** brings it to the front.
+
 ## Your own page
 
-A project can also have `projects/<project>/dashboard.html`: a web page of your own, with any layout, charts and scripts. The screen then shows it, with a **Page / Widgets** switch. The app only reads it. After editing it, press Refresh.
+A project can also have `projects/<project>/dashboard.html`: a web page of your own, with any layout, charts and scripts. The screen then shows it, with an **Own page / Default** switch. The app only reads it. After editing it, press Refresh.
 
 The app's own line above the view names the file and says that nothing in it can approve, send or change anything.
 
-The widgets are shown instead, with the reason, when the file is over 512 KiB, empty, not UTF-8 or leads outside the vault, when its parsed `<body>` has no visible element and no text (usually broken markup). An element with `hidden` or an inline `display:none`, a hidden input, and `script`, `style`, `template`, `noscript`, `meta` and `link` don't count. A page that builds everything by script needs at least an empty visible container. They are also shown, with a line saying why, when the page:
+The default dashboard is shown instead, with the reason, when the file is over 512 KiB, empty, not UTF-8 or leads outside the vault, when its parsed `<body>` has no visible element and no text (usually broken markup). An element with `hidden` or an inline `display:none`, a hidden input, and `script`, `style`, `template`, `noscript`, `meta` and `link` don't count. A page that builds everything by script needs at least an empty visible container. They are also shown, with a line saying why, when the page:
 
 - hasn't loaded within 5 seconds;
 - closes itself or crashes;
@@ -44,7 +59,7 @@ The widgets are shown instead, with the reason, when the file is over 512 KiB, e
 - stops answering for 5 seconds;
 - makes the app handle more than 200 messages in a second or 2,000 in all (console lines of any level, errors and policy reports included, title or icon changes, refused navigations, and DevTools events such as a frame being added).
 
-Refresh doesn't restart an unchanged page; pick Page again.
+Refresh doesn't restart an unchanged page; pick Own page again.
 
 **What it may do.** It runs in a view of its own: it can't reach the app, your files or storage. It may run its own inline scripts and styles and show `data:` images and fonts. It can't connect anywhere (no `fetch`, libraries, remote images, forms, WebRTC or WebTransport), look host names up, open windows or follow links, `#anchors` included (use `scrollIntoView`).
 
@@ -158,15 +173,17 @@ Each heading belongs to at most one project:
 
 A task belongs where its innermost claimed heading does. With one project on `Work` and another on `Work › Launch`, tasks under Launch show only on the second; if two projects claim Launch, they show on neither, not on the `Work` project. A heading with no claim of its own goes with the one above it. A project that loses a heading to another's `headings` gets a line saying so.
 
-| Widget | Content | In the default |
+| `widgets` | Part of the default dashboard | Content |
 |---|---|---|
-| `next-actions` | Open tasks with no open subtasks and not postponed, by priority, then deadline | yes |
-| `deadlines` | Open tasks with a deadline of their own, soonest first, in the deadline's time zone; past ones are marked overdue | yes |
-| `progress` | Checked tasks of all tasks, subtasks and tasks already in the archive (`tasks/archive/`) included; canceled ones count in neither | no |
-| `results` | The 5 latest posted results (not dismissed) whose `ref` points to the project (below) | yes |
-| `time` | Time logged in the weekly files on the project's tasks, done and archived ones included, for this week and each of the 4 before it; skipped blocks don't count | yes |
-| `proposals` | Proposed tasks still waiting for Accept, suggested for one of the project's headings or sent with the project's name as source; accepting stays on Home | no |
+| `progress` | **Progress and forecast** | Done against total over the last 8 weeks, in estimated hours (or tasks), with a forecast at the pace of the last 4 weeks. It needs 3 weeks of history, which comes from the vault's git commits. A task with no estimate counts as 0 h; an estimate above estimated subtasks isn't counted again |
+| `next-actions` | **Next actions** | Open tasks with no open subtasks and not postponed, by priority, then deadline |
+| `results` | **Latest results** | The 5 latest posted results (not dismissed) whose `ref` points to the project (below) |
+| `deadlines` | **Deadline runway** | Open tasks with a deadline of their own, soonest first, with the estimated work left; each opens its task |
+| `time` | **Planned vs logged** and **Days worked** | Per week for 8 weeks, time blocks and planned lengths against logged time; and the days of the last 16 weeks with logged time or a task checked off |
+| `proposals` | The line at the bottom | Proposed tasks still waiting for Accept, suggested for one of the project's headings or sent with the project's name as source; accepting stays on Home |
+
+Without `widgets`, all parts show; their places are fixed, so the order of the list doesn't matter.
 
 Send a result with `ref: <project>:<work-id>`, where `<project>` is the note's file name. It shows on the one project with the longest file name that the `ref` equals, or starts with followed by `:` or `/`; the source doesn't count.
 
-Each task list shows 10 entries. Task text appears as written. Each widget says when its data was read. The screen shows when it read the files and when the task list last changed, and reads again when the vault changes; after editing only a project file, press Refresh.
+Task text appears as written. The screen says when it read the files, and reads again when the vault changes; after editing only a `dashboard.html`, press Refresh.

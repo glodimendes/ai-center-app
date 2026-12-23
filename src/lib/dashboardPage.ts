@@ -26,14 +26,14 @@ const WHY: Record<PageStop, string> = {
 /** A version of a page that was given up, and why. */
 export type PageFailure = { page: string; why: PageStop }
 
-/** What the screen shows for a project's page: the page, or the widgets, with a line when the page `failed`. */
+/** What the screen shows for a project's page: the page, or the default dashboard, with a line when the page `failed`. */
 export function pageShown(file: string, page: string | undefined, show: 'page' | 'widgets', failed: PageFailure | undefined) {
   const broken = page !== undefined && failed?.page === page
   return {
     broken,
     /** The HTML to show, when the page is what shows. */
     framed: show === 'page' && !broken ? page : undefined,
-    line: broken && show === 'page' ? `${file} ${WHY[failed.why]}, so these are the widgets.` : undefined
+    line: broken && show === 'page' ? `${file} ${WHY[failed.why]}, so this is the default dashboard.` : undefined
   }
 }
 

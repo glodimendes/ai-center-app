@@ -31,7 +31,7 @@ export function CommandPalette({ onClose, onUpdateContext }: { onClose: () => vo
       ['inbox', 'Go to Inbox'],
       ['docs', 'Go to Docs'],
       ['review', 'Weekly review'],
-      ['dashboards', 'Project dashboards'],
+      ['projects', 'Projects'],
       ['settings', 'Settings']
     ]
     const out: Cmd[] = views.map(([v, label]) => ({ id: v, label, run: () => go(v) }))

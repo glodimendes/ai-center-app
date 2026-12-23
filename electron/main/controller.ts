@@ -102,6 +102,9 @@ function fromPlan(add: Block[], fresh: Block[], current: Block[]) {
 const OUTSIDE_WINDOW = 'I can only plan the next 14 days, so nothing is proposed. Name a day in that range.'
 
 /** Owns vault, calendar and the current plan; implements the renderer API. */
+const UPCOMPUTER_BUNDLE = 'computer.up.upcomputer'
+const UPCOMPUTER_SCHEME = 'upcomputer'
+
 export class Controller implements Api {
   private settings: Settings = loadSettings()
   private vault!: VaultService
@@ -1189,7 +1192,18 @@ export class Controller implements Api {
 
   // --- docs ----------------------------------------------------------------
   async dashboards() {
-    return this.vault.dashboards()
+    // Asks which app handles the link scheme; nothing is opened.
+    return { ...this.vault.dashboards(), upComputer: !!app.getApplicationNameForProtocol(`${UPCOMPUTER_SCHEME}://`) }
+  }
+  async projectHistory(project: string) {
+    return this.vault.projectHistory(project)
+  }
+  async setProjectDeadline(project: string, day: string | null) {
+    this.mutate(() => this.vault.setProjectDeadline(project, day))
+  }
+  async openUpComputer() {
+    // The app by its bundle id, with nothing handed to it.
+    await new Promise<void>((resolve, reject) => execFile('/usr/bin/open', ['-b', UPCOMPUTER_BUNDLE], (err) => (err ? reject(new Error("Couldn't open Up.computer.")) : resolve())))
   }
 
   async listDocs() {
