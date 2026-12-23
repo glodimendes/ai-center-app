@@ -7,12 +7,21 @@ export const START_FILE = 'AGENTS.md'
 /** One-line pointer so Claude Code loads START_FILE (`@AGENTS.md`). */
 export const CLAUDE_FILE = 'CLAUDE.md'
 export const PROJECTS_DIR = 'projects'
+/** A project's hub: the note directly in the projects folder. The user's file; the app writes only its deadline line, on a click. */
+export const hubFile = (project: string) => `${PROJECTS_DIR}/${project}.md`
+/** Hub lines the app reads: `Status: active | paused | done | archived` and `Deadline: YYYY-MM-DD`. */
+export const HUB_STATUS_LABEL = 'Status:'
+export const HUB_DEADLINE_LABEL = 'Deadline:'
 export const WORKFLOWS_DIR = 'workflows'
 export const CONTEXT_DIR = 'context'
 export const TASKS_DIR = 'tasks'
 export const PROMPTS_DIR = 'prompts'
 export const DECISIONS_DIR = 'decisions'
 export const REFERENCES_DIR = 'references'
+/** Optional, the user's file: a project's dashboard spec (shared/dashboard.ts), a part of its hub. The app only reads it. */
+export const dashboardFile = (project: string) => `${PROJECTS_DIR}/${project}/dashboard.md`
+/** Optional, the user's file: a project's dashboard as a web page, shown in a sandboxed frame. The app only reads it. */
+export const dashboardPageFile = (project: string) => `${PROJECTS_DIR}/${project}/dashboard.html`
 
 // Rules every assistant follows (read by Update context)
 export const RULES_FILE = `${WORKFLOWS_DIR}/assistant-file-update-rules.md`

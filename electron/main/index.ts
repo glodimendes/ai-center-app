@@ -7,8 +7,10 @@ import { API_METHODS, type ApiMethod, type AppState } from '@shared/api'
 import type { MailAction, MailApproval, MailText } from '@shared/mail-drafts'
 import { ExecutorClient } from './executor/client'
 import { Controller } from './controller'
+import { dashboardSwitches, hostDashboards, loadDashboard } from './dashboard-view'
 import { asksForMcp } from './mcp/connect'
 import { metrics, startedAt } from './metrics'
+import { handleWindowIpc } from './window-ipc'
 
 // App data stays in the folder from before the rename to "AI Center" (settings, plan cache, sync state).
 // Dev builds share the productName with the installed app; keep their settings, caches and sync state apart.
@@ -19,6 +21,7 @@ if (stray) writeSync(2, 'AI Center: to run the MCP server, set ELECTRON_RUN_AS_N
 // One instance per data folder (so dev and installed stay independent): two would both write the vault.
 const executorMode = !stray && process.argv.includes('--ai-center-executor')
 const first = !executorMode && !stray && app.requestSingleInstanceLock()
+dashboardSwitches()
 if (executorMode) void import('./executor/worker').then(({ runWorker }) => runWorker())
 else if (!first) app.exit(stray ? 1 : 0)
 
@@ -49,8 +52,9 @@ function createMain() {
     // Pinned so the collapsed sidebar (84 px in App.tsx) has the same 12 px on both sides of the three buttons (60 px, measured).
     trafficLightPosition: { x: 12, y: 20 },
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1e20' : '#f5f5f7',
-    webPreferences: webPreferences()
+    webPreferences: { ...webPreferences(), webviewTag: true }
   })
+  hostDashboards(main.webContents)
   load(main)
   main.on('focus', () => {
     // Coming back to the window refreshes the calendar, at most once a minute (each refresh runs the helper).
@@ -125,10 +129,15 @@ app.whenReady().then(async () => {
     return controller.confirmCalendarBundle(request.accept)
   })
 
-  ipcMain.handle('api', async (_e, method: ApiMethod, ...args: unknown[]) => {
+  ipcMain.handle('dashboard-load', (event, id: number, document: string) => {
+    if (!main || event.sender !== main.webContents || event.senderFrame !== main.webContents.mainFrame) throw new Error('Use the main app window.')
+    return loadDashboard(main.webContents, id, document)
+  })
+
+  handleWindowIpc(ipcMain, () => main, () => capture, (method, ...args) => {
     // Only the public API: the controller's internal methods (restore, computePlan…) are not reachable.
     if (!Object.hasOwn(API_METHODS, method)) throw new Error(`Unknown method ${method}`)
-    const fn = controller[method] as (...a: unknown[]) => Promise<unknown>
+    const fn = controller[method as ApiMethod] as (...a: unknown[]) => Promise<unknown>
     // Which calls happen and how long they take (the usage log skips its own and the per-keystroke ones).
     return method === 'track' ? fn.apply(controller, args) : metrics.time('ipc', () => fn.apply(controller, args), { method })
   })

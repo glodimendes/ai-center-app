@@ -10,7 +10,7 @@ import { join } from 'node:path'
 import type { Api, AppState, EstimateSuggestion, NewEvent, PlanOption, PlanVariant, Wish, WishThread } from '@shared/api'
 import type { Block, CalEvent, CalendarStatus, ContextResult, Pin, Plan, Settings, SyncOp, Task, VaultState } from '@shared/types'
 import { NO_AREA, noAreaCategory } from '@shared/categories'
-import { RECORDED_PREFIX, isAppOnlyLog, recordLog, type TimeRecord, type Timer } from '@shared/record'
+import { RECORDED_PREFIX, isAppOnlyLog, recordLog, type TimeRecord, type Timer, doneTitle } from '@shared/record'
 import { addDays, isoDate, isoWeek, localISO, parseDate, startOfDay, weekStart } from '@shared/time'
 import { nextOccurrence } from '@shared/repeat'
 import { HOME_LAYOUT_FILE } from '@shared/paths'
@@ -102,6 +102,9 @@ function fromPlan(add: Block[], fresh: Block[], current: Block[]) {
 const OUTSIDE_WINDOW = 'I can only plan the next 14 days, so nothing is proposed. Name a day in that range.'
 
 /** Owns vault, calendar and the current plan; implements the renderer API. */
+const UPCOMPUTER_BUNDLE = 'computer.up.upcomputer'
+const UPCOMPUTER_SCHEME = 'upcomputer'
+
 export class Controller implements Api {
   private settings: Settings = loadSettings()
   private vault!: VaultService
@@ -1188,6 +1191,21 @@ export class Controller implements Api {
   }
 
   // --- docs ----------------------------------------------------------------
+  async dashboards() {
+    // Asks which app handles the link scheme; nothing is opened.
+    return { ...this.vault.dashboards(), upComputer: !!app.getApplicationNameForProtocol(`${UPCOMPUTER_SCHEME}://`) }
+  }
+  async projectHistory(project: string) {
+    return this.vault.projectHistory(project)
+  }
+  async setProjectDeadline(project: string, day: string | null) {
+    return this.mutate(() => this.vault.setProjectDeadline(project, day))
+  }
+  async openUpComputer() {
+    // The app by its bundle id, with nothing handed to it.
+    await new Promise<void>((resolve, reject) => execFile('/usr/bin/open', ['-b', UPCOMPUTER_BUNDLE], (err) => (err ? reject(new Error("Couldn't open Up.computer.")) : resolve())))
+  }
+
   async listDocs() {
     return this.vault.listDocs()
   }
@@ -1706,10 +1724,6 @@ export class Controller implements Api {
     if (block.kind === 'pinned') await this.mirror([block.id])
   }
 
-  async closeCapture() {
-    BrowserWindow.getFocusedWindow()?.close()
-  }
-
   async dispose() {
     this.agents.stopAll()
     this.mcp?.close()
@@ -1741,5 +1755,3 @@ const savedClock = (c: { clock?: Clock; zone?: string }): Clock | undefined => c
 const moveClock = <T extends { start: string; end: string }>(x: T, from: Clock): T => ({ ...x, start: rewall(x.start, from), end: rewall(x.end, from) })
 
 const localISOIfZoned = (s: string) => (isZoned(s) ? localISO(new Date(s)) : s)
-
-const doneTitle = (title: string) => `✓ ${title.replace(/\*\*|`/g, '')}`

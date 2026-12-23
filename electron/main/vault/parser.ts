@@ -14,6 +14,9 @@ const FENCE_RE = /^[\t ]*(```|~~~)/
 
 const hash = (s: string) => createHash('sha1').update(s).digest('hex').slice(0, 12)
 
+/** The id of the `n`-th task with this title under this heading path (`Task.id`). */
+export const taskId = (file: string, path: string[], title: string, n: number) => hash(`${file}|${path.join('>')}|${title.toLowerCase()}#${n}`)
+
 export function splitLines(text: string): { lines: string[]; eol: string } {
   const eol = text.includes('\r\n') ? '\r\n' : '\n'
   return { lines: text.split(/\r?\n/), eol }
@@ -87,7 +90,7 @@ export function parseTasks(
     const inheritTiming = Boolean(parent?.timing && !tokens.timing)
 
     const task: Task = {
-      id: hash(`${key}#${n}`),
+      id: taskId(file, path, tokens.title, n),
       file,
       line: i,
       indent: width,
