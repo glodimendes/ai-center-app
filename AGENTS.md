@@ -23,7 +23,7 @@ The plan has five steps (`ROADMAP.md`); older handoffs are in `docs/history.md`.
 - **Step 3, stage 1 (A-lite) is built, reviewed and merged into `mvp`** (2026-12-23, from `step3`), not installed. Decision: vault `decisions/2026-12-22-pm-staging.md`. It adds:
   - Project dashboards: `projects/<project>/dashboard.md` (spec) and an optional `dashboard.html` (the project's own page with scripts) shown inline in an isolated `<webview>`, with widgets as the default and fallback. Spec, isolation and upgrade checks: `docs/dashboard.md`.
   - The Projects view: projects in the sidebar (pins in settings), Dashboard and Workspace tabs (Workspace is a placeholder with an Up.computer install hint), four charts, archive from the hub's `Status:` line, and a due date the user sets, written line-local to the hub's `Deadline:` line only on the user's click (refused when the line touches a comment).
-- **Waiting for the maintainer:** installing it; a hard-rule note for hubs ("Project hubs (`projects/<project>.md`) are the user's; the app writes only their `Deadline:` line, on the user's click. No AI path, MCP tool or Sync writes it."); whether pins move to the vault. Next: cleanup D5 + D6; parked: the stage 2 Up.computer module spike.
+- **Decided 2026-12-23:** pins stay in the app settings; the hub rule is under hard rule 2. **Waiting for the maintainer:** installing it. Next: cleanup D5 + D6; parked: the stage 2 Up.computer module spike.
 - **Not checked live:** chat-proposed reply drafts and calendar bundles, and the older calendar and view checks listed in `ROADMAP.md` ("Next").
 - **Rollback** for each install is in `backups/` in the app data folder; upgrade and rollback notes are in `docs/mvp-install.md`.
 
@@ -48,6 +48,7 @@ AI Center is a normal app anyone can use; it is **not** personalised to the main
 
 1. **Never write to the real vault while developing.** `npm run dev` and `npx electron .` use `.dev-vault/` (a scratch vault with its own git, gitignored) and their own app data (`ai-center-core-dev/`); both are forced in code, so a dev run can't open the real vault even if a settings file says so. Only the packaged app in `/Applications/AI Center.app` uses the real vault. The user runs it daily: never start a second instance against the real vault.
 2. **Vault edits are line-local.** Re-parse the file, find the target by stable id, and change only that line (`electron/main/vault/edits.ts`). Never re-serialize a vault file the app doesn't own: Obsidian, other editors, AI tools and automations edit the same files.
+   - Project hubs (`projects/<project>.md`) are the user's; the app writes only their `Deadline:` line, on the user's click. No AI path, MCP tool or Sync writes it.
 3. **Files the app owns** (may rewrite whole):
    - `tasks/weekly/YYYY-Www.md`: log, pins, overrides, the week's focus notes, its own grid hours, day-rule picks and `ratings:`.
    - `tasks/archive/done-YYYY.md`: checked tasks moved out by the weekly review; the app only appends.
