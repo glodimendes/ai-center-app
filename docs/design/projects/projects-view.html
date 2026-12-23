@@ -1,0 +1,721 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Projects view mockup</title>
+<!-- AI Center · Projects view (step 3) mockup, round 2. Self-contained: no network, system font only. Made-up neutral data. -->
+<style>
+/* ---------- AI Center tokens (copied from src/styles.css) + proposed ones (marked NEW) ---------- */
+.win {
+  --bg:#f5f5f7; --panel:#fff; --sunken:#e9e9ed; --line:#e0e0e4; --line-strong:#c9c9cf;
+  --ink:#1d1d1f; --muted:#5d5d63; --faint:#67676e;
+  --accent:#24633d; --accent-soft:#e1efe6; --accent-btn:#265537; --focus:rgba(38,85,55,.24);
+  --danger:#bf2d2a; --danger-soft:#fdeceb; --warn:#a8500a; --warn-soft:#fff4e5; --ok:#1c723c; --ok-soft:#e6f5eb;
+  --raised:#fff; --window:#fff; --seg:#fff; --sidebar:#e9e9ec; --panel-side:#fafafb; --hover:rgba(0,0,0,.045);
+  --shadow-xs:0 0 0 .5px rgb(0 0 0/8%),0 1px 1px rgb(0 0 0/5%);
+  --shadow-sm:0 0 0 .5px rgb(0 0 0/9%),0 1px 2px rgb(0 0 0/4%);
+  --shadow-pop:0 22px 60px rgb(0 0 0/25%),0 0 0 .5px rgb(0 0 0/18%);
+  --area-blue:#3b6fe0; --area-orange:#dd7a22; --area-violet:#7c5ce6; --area-cyan:#1a90c4; --area-slate:#6b7489;
+  /* NEW (proposed for src/styles.css) */
+  --size-topbar:52px; --size-chat-lane:46rem; --size-side-panel:280px;
+  --radius-composer:16px;
+  --shadow-composer:0 0 0 .5px rgb(0 0 0/9%),0 4px 14px rgb(0 0 0/6%);
+  --chart-fill:color-mix(in srgb,var(--accent) 12%,transparent);
+  --chart-grid:#ededf0;
+  --chart-plan:#c9c9cf;
+  --heat-0:var(--sunken);
+  --heat-1:color-mix(in srgb,var(--accent) 28%,var(--panel));
+  --heat-2:color-mix(in srgb,var(--accent) 50%,var(--panel));
+  --heat-3:color-mix(in srgb,var(--accent) 75%,var(--panel));
+  --heat-4:var(--accent);
+  --page-label:color-mix(in srgb,var(--sunken) 70%,var(--window));
+}
+.win[data-theme=dark] {
+  color-scheme:dark;
+  --bg:#1e1e20; --panel:#28282b; --sunken:#1a1a1c; --line:#38383c; --line-strong:#4a4a4f;
+  --ink:#f2f2f4; --muted:#a9a9b0; --faint:#98989f;
+  --accent:#6fcb92; --accent-soft:#1b3324; --accent-btn:#367f53; --focus:rgba(95,191,134,.32);
+  --danger:#ff7b72; --danger-soft:#3a1818; --warn:#f0b35a; --warn-soft:#2e2312; --ok:#6fd291; --ok-soft:#12301e;
+  --raised:#2e2e31; --window:#1e1e20; --seg:#4a4a4f; --sidebar:#2a2a2d; --panel-side:#232325; --hover:rgba(255,255,255,.06);
+  --shadow-xs:0 0 0 .5px rgb(255 255 255/8%); --shadow-sm:0 0 0 .5px rgb(255 255 255/8%);
+  --shadow-pop:0 22px 60px rgb(0 0 0/60%),0 0 0 .5px rgb(255 255 255/12%);
+  --area-blue:#6f9bff; --area-orange:#ff9f4a; --area-violet:#a58cff; --area-cyan:#4cb8e6; --area-slate:#9aa3b8;
+  --shadow-composer:0 0 0 .5px rgb(255 255 255/10%),0 4px 14px rgb(0 0 0/40%);
+  --chart-grid:#303033; --chart-plan:#55555b;
+  --heat-0:#323235;
+}
+
+/* ---------- page + mockup controls (not part of the design) ---------- */
+* { box-sizing:border-box; }
+html,body { margin:0; }
+body { background:#d9d9de; font:13px/1.45 -apple-system,BlinkMacSystemFont,'SF Pro Text',system-ui,sans-serif; -webkit-font-smoothing:antialiased; color:#1d1d1f; }
+body.dark { background:#0f0f10; color:#f2f2f4; }
+.mock { display:flex; flex-wrap:wrap; gap:8px 18px; align-items:center; padding:10px 16px; font-size:12px; }
+.mock b { font-weight:600; margin-right:4px; }
+.mock .grp { display:flex; align-items:center; gap:6px; }
+.mock button { font:inherit; border:0; border-radius:6px; padding:3px 9px; background:rgb(127 127 127/.18); color:inherit; cursor:pointer; }
+.mock button[aria-pressed=true] { background:#265537; color:#fff; }
+.mock .hint { opacity:.7; flex-basis:100%; }
+.stage { padding:0 16px 16px; display:flex; justify-content:center; }
+
+/* ---------- window: fixed height so it previews inline (no 100vh) ---------- */
+.win { width:100%; max-width:1320px; height:860px; display:flex; position:relative; overflow:hidden;
+  border-radius:12px; box-shadow:var(--shadow-pop); background:var(--window); color:var(--ink); font-size:13px; }
+.win[data-narrow=true] { max-width:640px; }
+.win button { font:inherit; color:inherit; }
+.win :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.lights { display:flex; gap:8px; padding:18px 0 0 18px; height:48px; flex:none; }
+.lights i { width:12px; height:12px; border-radius:50%; background:var(--line-strong); }
+svg.i { width:15px; height:15px; flex:none; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+
+/* ---------- app sidebar (216px) and icon rail (84px), as in src/App.tsx ---------- */
+.side { flex:none; width:216px; background:var(--sidebar); border-right:1px solid var(--line); display:flex; flex-direction:column; overflow-y:auto; overflow-x:hidden; }
+.side.rail { width:84px; align-items:stretch; }
+.side .lights { padding-left:18px; }
+.side.rail .lights { padding-left:0; justify-content:center; }
+.brand { display:flex; align-items:center; gap:8px; font-weight:600; font-size:13px; padding:0 16px 12px; }
+.brand svg.logo { width:18px; height:18px; color:var(--accent); }
+.brand .sp { flex:1; }
+.brand .tog { color:var(--faint); display:grid; }
+.side.rail .brand { justify-content:center; padding:0 0 12px; }
+.nav { padding:0 8px; display:flex; flex-direction:column; gap:2px; }
+.glabel { display:flex; align-items:center; gap:4px; padding:14px 10px 4px; font-size:11px; font-weight:600; color:var(--muted); }
+.glabel .sp { flex:1; }
+.glabel button { border:0; background:none; padding:2px; border-radius:4px; color:var(--faint); display:grid; cursor:pointer; }
+.glabel button:hover { background:var(--hover); color:var(--ink); }
+.ggap { height:10px; flex:none; }
+.row { position:relative; display:flex; align-items:center; gap:10px; height:30px; padding:0 10px; border-radius:6px; cursor:pointer; border:0; background:none; width:100%; text-align:left; color:var(--ink); flex:none; }
+.row:hover { background:var(--hover); }
+.row > svg.i { color:var(--accent); }
+.row .dotbox { width:15px; display:grid; place-items:center; flex:none; }
+.row .dot { width:8px; height:8px; border-radius:50%; background:var(--a); }
+.row .nm { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.row .ct { font-size:11px; color:var(--muted); font-variant-numeric:tabular-nums; }
+.row .kbd { font-size:10px; color:var(--muted); }
+.row.muted { color:var(--faint); }
+.row.muted .dot { background:transparent; box-shadow:inset 0 0 0 1.5px var(--a); }
+.row .tag { font-size:10.5px; color:var(--faint); }
+.row.on { background:var(--accent-btn); color:#fff; }
+.row.on > svg.i, .row.on .ct, .row.on .tag, .row.on .kbd { color:#fff; }
+.row.on .dot { box-shadow:0 0 0 1.5px #fff; }
+.row.disclose { color:var(--muted); font-size:12.5px; }
+.row.disclose svg.i { color:var(--faint); transition:transform .15s; }
+.row.disclose[aria-expanded=true] svg.i { transform:rotate(90deg); }
+.side.rail .row { justify-content:center; padding:0; }
+.side.rail .row .rct { position:absolute; top:0; right:3px; font-size:9.5px; line-height:1; color:var(--muted); }
+.side.rail .row.on .rct { color:#fff; }
+.side .grow { flex:1; min-height:16px; }
+.side .bottom { padding:0 8px 12px; display:flex; flex-direction:column; gap:2px; }
+.side .info { padding:8px 10px 0; font-size:11px; color:var(--muted); line-height:1.35; }
+
+/* ---------- main ---------- */
+.main { flex:1; min-width:0; display:flex; flex-direction:column; }
+.top { height:var(--size-topbar); flex:none; display:flex; align-items:center; gap:10px; padding:0 14px 0 20px; border-bottom:1px solid var(--line); background:var(--window); }
+.win[data-narrow=true] .top { padding-left:14px; gap:8px; }
+.top .sp { flex:1; }
+.tabs { display:flex; gap:2px; padding:2px; background:var(--sunken); border-radius:7px; flex:none; }
+.tabs button { white-space:nowrap; border:0; background:none; height:24px; padding:0 12px; border-radius:5px; font-size:12.5px; font-weight:500; color:var(--muted); cursor:pointer; }
+.tabs button[aria-selected=true] { background:var(--seg); color:var(--ink); box-shadow:var(--shadow-xs); }
+.tabs.small button { height:22px; padding:0 9px; font-size:12px; }
+.btn { height:28px; padding:0 10px; display:inline-flex; align-items:center; gap:6px; border-radius:8px; border:0; background:none; color:var(--muted); font-size:12.5px; font-weight:500; cursor:pointer; white-space:nowrap; }
+.btn:hover { background:var(--hover); color:var(--ink); }
+.btn.def { background:var(--panel); color:var(--ink); box-shadow:var(--shadow-xs); }
+.btn.icon { width:28px; padding:0; justify-content:center; }
+.btn[aria-pressed=true] { background:var(--sunken); color:var(--ink); }
+.fresh { font-size:11.5px; color:var(--faint); white-space:nowrap; }
+.picker { height:28px; display:inline-flex; align-items:center; gap:7px; padding:0 8px 0 10px; border-radius:8px; border:0; background:var(--panel); box-shadow:var(--shadow-xs); font-weight:600; cursor:pointer; min-width:0; max-width:170px; }
+.picker .dot { width:8px; height:8px; border-radius:50%; background:var(--a); flex:none; }
+.picker span.nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.menu { position:absolute; width:240px; max-height:520px; overflow-y:auto; background:var(--raised); border-radius:10px; box-shadow:var(--shadow-pop); padding:4px 6px 6px; z-index:30; }
+.menu .glabel { padding-top:8px; }
+.body { flex:1; min-height:0; display:flex; position:relative; }
+.scroll { flex:1; min-width:0; overflow-y:auto; background:var(--bg); }
+.toast { position:absolute; left:50%; bottom:20px; transform:translateX(-50%); background:var(--raised); box-shadow:var(--shadow-pop); border-radius:8px; padding:8px 12px; font-size:12.5px; z-index:40; white-space:nowrap; }
+
+/* ---------- dashboard ---------- */
+.dash { max-width:1080px; margin:0 auto; padding:22px 28px 32px; }
+.win[data-narrow=true] .dash { padding:16px; }
+.title { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 12px; margin-bottom:16px; }
+.title h1 { margin:0; font-size:22px; font-weight:700; letter-spacing:-.01em; }
+.chip { display:inline-flex; align-items:center; gap:6px; font-size:11.5px; color:var(--muted); }
+.chip .dot { width:8px; height:8px; border-radius:50%; background:var(--a); }
+.chip.st { background:var(--sunken); border-radius:5px; padding:1px 7px; font-weight:600; }
+.g-top { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:16px; }
+.g-stack { display:grid; gap:16px; align-content:start; }
+.g-full { margin-top:16px; }
+.g-two { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; margin-top:16px; }
+.win[data-narrow=true] .g-top, .win[data-narrow=true] .g-two { grid-template-columns:1fr; }
+.card { background:var(--panel); border-radius:10px; box-shadow:var(--shadow-sm); padding:14px 16px; min-width:0; }
+.card .hd { display:flex; align-items:center; gap:8px; min-height:22px; }
+.card h3 { margin:0; font-size:13px; font-weight:600; color:var(--muted); flex:1; min-width:0; }
+.card .kpi { font-size:19px; font-weight:700; font-variant-numeric:tabular-nums; margin-top:4px; }
+.card .kpi small { font-size:12px; font-weight:500; color:var(--muted); margin-left:6px; }
+.card .cap { font-size:11.5px; color:var(--faint); margin-top:4px; }
+.say { display:flex; gap:7px; align-items:flex-start; margin-top:6px; font-size:12.5px; line-height:1.4; color:var(--ink); }
+.say .mk { flex:none; width:16px; height:16px; border-radius:50%; display:grid; place-items:center; font-size:11px; font-weight:700; margin-top:1px; }
+.say.warn .mk { background:var(--warn-soft); color:var(--warn); }
+.say.ok .mk { background:var(--ok-soft); color:var(--ok); }
+.say.info .mk { background:var(--sunken); color:var(--muted); }
+.chart { display:block; width:100%; height:auto; margin-top:10px; overflow:visible; }
+.chart text { font-size:10.5px; fill:var(--faint); font-variant-numeric:tabular-nums; }
+.chart text.lab { fill:var(--ink); font-weight:600; }
+.chart text.labm { fill:var(--muted); }
+.legend { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:11.5px; color:var(--muted); margin-top:6px; }
+.legend span { display:inline-flex; align-items:center; gap:6px; }
+.legend i { width:10px; height:10px; border-radius:3px; background:var(--c); }
+.legend svg { width:16px; height:6px; flex:none; }
+.list { list-style:none; margin:8px 0 0; padding:0; }
+.list li { display:flex; gap:10px; align-items:baseline; padding:7px 0; border-top:1px solid var(--line); }
+.list li:first-child { border-top:0; }
+.list .t { flex:1; min-width:0; overflow-wrap:anywhere; }
+.list .m { font-size:11.5px; color:var(--muted); white-space:nowrap; }
+.list .b { width:6px; height:6px; border-radius:50%; background:var(--line-strong); flex:none; transform:translateY(-2px); }
+.empty { color:var(--muted); padding:8px 0 2px; margin:0; }
+.foot { margin-top:16px; display:flex; flex-wrap:wrap; gap:6px 16px; align-items:center; color:var(--muted); font-size:12px; }
+.foot a { color:var(--accent); text-decoration:none; font-weight:500; }
+
+/* runway */
+.rw { margin-top:10px; }
+.rw-axis, .rw-row { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,2fr) 118px; gap:12px; align-items:center; }
+.win[data-narrow=true] .rw-axis, .win[data-narrow=true] .rw-row { grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) 92px; gap:8px; }
+.rw-axis { font-size:10.5px; color:var(--faint); height:18px; }
+.rw-row { width:100%; border:0; background:none; text-align:left; padding:0; height:32px; border-top:1px solid var(--line); cursor:pointer; color:var(--ink); }
+.rw-row:hover { background:var(--hover); }
+.rw-row .t { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding-left:2px; }
+.rw-row .m { font-size:11.5px; color:var(--muted); text-align:right; line-height:1.2; padding-right:2px; }
+.rw-row .m b { display:block; font-weight:600; color:var(--ink); }
+.rw-row .m.over b { color:var(--danger); }
+.trk { position:relative; height:100%; }
+.trk .zone { position:absolute; top:0; bottom:0; left:0; width:12%; background:color-mix(in srgb,var(--danger) 7%,transparent); }
+.trk .now { position:absolute; top:0; bottom:0; left:12%; width:1px; background:var(--line-strong); }
+.trk .tick { position:absolute; top:0; bottom:0; width:1px; background:var(--chart-grid); }
+.trk .bar { position:absolute; top:50%; height:2px; margin-top:-1px; left:12%; background:var(--line-strong); border-radius:1px; }
+.trk .pt { position:absolute; top:50%; width:10px; height:10px; margin:-5px 0 0 -5px; border-radius:50%; background:var(--accent); box-shadow:0 0 0 2px var(--panel); }
+.trk .pt.over { background:var(--danger); border-radius:2px; transform:rotate(45deg); }
+.rw-axis .trk span { position:absolute; transform:translateX(-50%); white-space:nowrap; }
+.rw-axis .trk span.l { transform:none; padding-left:4px; }
+.rw-more { font-size:12px; color:var(--muted); padding:8px 2px 0; border-top:1px solid var(--line); }
+
+/* heatmap */
+.heat { display:block; margin-top:10px; max-width:100%; height:auto; }
+.heat text { font-size:10px; fill:var(--faint); }
+.heat rect.c:hover { stroke:var(--ink); stroke-width:1; }
+.scale { display:flex; align-items:center; gap:3px; font-size:11px; color:var(--faint); margin-top:6px; }
+.scale i { width:10px; height:10px; border-radius:2px; background:var(--c); }
+
+/* own page */
+.pagelabel { display:flex; align-items:center; gap:7px; min-height:28px; padding:5px 12px; font-size:11.5px; color:var(--muted); background:var(--page-label); border-bottom:1px solid var(--line); border-radius:10px 10px 0 0; }
+.pagelabel code { font:11.5px ui-monospace,'SF Mono',monospace; color:var(--ink); overflow-wrap:anywhere; }
+.pagebox { border-radius:10px; box-shadow:var(--shadow-sm); overflow:hidden; background:var(--panel); }
+.pagebox iframe { display:block; width:100%; height:520px; border:0; background:#fff; }
+
+/* ---------- workspace ---------- */
+.ws { flex:1; min-width:0; display:flex; flex-direction:column; background:var(--window); position:relative; }
+.lane { flex:1; overflow-y:auto; }
+.lane .inner { max-width:var(--size-chat-lane); margin:0 auto; padding:28px 24px 12px; }
+.msg-u { margin:0 0 18px auto; max-width:78%; background:var(--sunken); padding:9px 13px; border-radius:16px; width:fit-content; }
+.msg-a { margin:0 0 18px; line-height:1.6; }
+.msg-a .who { font-size:11.5px; color:var(--faint); margin-bottom:2px; }
+.msg-a p { margin:0 0 6px; }
+.res { display:flex; gap:10px; align-items:center; background:var(--panel); box-shadow:var(--shadow-sm); border-radius:10px; padding:10px 12px; margin:8px 0; }
+.res .ic { color:var(--accent); display:grid; }
+.res .t { flex:1; } .res .m { font-size:11.5px; color:var(--muted); }
+.composer-wrap { padding:0 24px 18px; }
+.composer { max-width:var(--size-chat-lane); margin:0 auto; background:var(--raised); border-radius:var(--radius-composer); box-shadow:var(--shadow-composer); padding:12px 12px 8px 16px; }
+.composer textarea { width:100%; border:0; resize:none; background:none; font:inherit; font-size:13.5px; color:var(--ink); height:44px; outline:none; }
+.composer textarea::placeholder { color:var(--faint); }
+.composer .bar { display:flex; align-items:center; gap:6px; }
+.composer .bar .sp { flex:1; }
+.composer .send { width:28px; height:28px; border-radius:50%; border:0; background:var(--accent-btn); color:#fff; display:grid; place-items:center; cursor:pointer; }
+.composer.off { opacity:.55; }
+.composer.off .send { background:var(--line-strong); cursor:default; }
+.pill { height:24px; display:inline-flex; align-items:center; gap:5px; padding:0 8px; border-radius:7px; font-size:12px; color:var(--muted); background:var(--sunken); }
+.placeholder { position:absolute; inset:0 0 96px 0; display:grid; place-items:center; padding:24px; }
+.placeholder .box { max-width:390px; text-align:center; }
+.placeholder .mark { width:40px; height:40px; border-radius:12px; display:grid; place-items:center; margin:0 auto 12px; background:var(--accent-soft); color:var(--accent); }
+.placeholder .mark svg.i { width:20px; height:20px; }
+.placeholder h2 { margin:0 0 6px; font-size:15px; font-weight:600; }
+.placeholder p { margin:0 0 14px; color:var(--muted); line-height:1.5; }
+.placeholder .url { font:12px ui-monospace,'SF Mono',monospace; color:var(--ink); background:var(--sunken); border-radius:6px; padding:3px 8px; user-select:all; }
+.placeholder .stage-tag { display:inline-block; font-size:11px; font-weight:600; color:var(--muted); background:var(--sunken); border-radius:6px; padding:2px 7px; margin-bottom:10px; }
+
+/* side panel (closed by default) */
+.panel { width:var(--size-side-panel); flex:none; border-left:1px solid var(--line); background:var(--panel-side); display:flex; flex-direction:column; min-height:0; }
+.panel .ph { display:flex; align-items:center; gap:6px; padding:10px 10px 8px 12px; }
+.panel .ph .sp { flex:1; }
+.panel .pb { flex:1; overflow-y:auto; padding:0 12px 14px; }
+.panel .sect { font-size:11px; font-weight:600; color:var(--muted); margin:10px 2px 4px; }
+.prow { display:flex; gap:9px; align-items:flex-start; padding:7px 4px; border-top:1px solid var(--line); font-size:12.5px; }
+.prow:first-of-type { border-top:0; }
+.prow .cb { width:14px; height:14px; border-radius:50%; border:1.5px solid var(--line-strong); flex:none; margin-top:2px; }
+.prow .cb.done { background:var(--ok); border-color:var(--ok); }
+.prow .t { flex:1; min-width:0; overflow-wrap:anywhere; }
+.prow .m { display:block; font-size:11px; color:var(--muted); }
+.prow .m.danger { color:var(--danger); }
+.prow .fi { color:var(--muted); display:grid; margin-top:1px; }
+.panel .open { margin:10px 2px 0; font-size:12px; color:var(--accent); font-weight:500; }
+.win[data-narrow=true] .panel { position:absolute; top:0; right:0; bottom:0; width:calc(100% - 48px); max-width:340px; z-index:20; box-shadow:var(--shadow-pop); border-left:0; }
+.scrim { position:absolute; inset:0; background:rgb(0 0 0/.25); z-index:19; }
+.win[data-theme=dark] .scrim { background:rgb(0 0 0/.55); }
+@media (prefers-reduced-motion:no-preference) { .panel { animation:slide .24s ease-out; } .menu { animation:pop .18s ease-out; } }
+@keyframes slide { from { transform:translateX(12px); opacity:0; } }
+@keyframes pop { from { transform:translateY(4px); opacity:0; } }
+</style>
+</head>
+<body>
+<div class="mock" id="mock" aria-label="Mockup controls (not part of the design)"></div>
+<div class="stage"><div class="win" id="win" data-theme="light" data-narrow="false"></div></div>
+
+<script>
+// ---------- dates: "today" is Tue 22 Dec 2026; week index 7 = this week, 0 = 8 weeks ago ----------
+const TODAY = new Date(2026, 11, 22)
+const addDays = (n) => { const d = new Date(TODAY); d.setDate(d.getDate() + Math.round(n)); return d }
+const dm = (d) => d.toLocaleDateString('en-GB', { day:'numeric', month:'short' })
+const wdm = (d) => d.toLocaleDateString('en-GB', { weekday:'short', day:'numeric', month:'short' })
+const WEEKS = ['W45','W46','W47','W48','W49','W50','W51','W52']
+const hfmt = (h) => { const m = Math.round(h * 60); return m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ' ' + m % 60 + ' min' : ''}` : `${m} min` }
+const num = (v) => Number.isInteger(v) ? String(v) : v.toFixed(1)
+
+// ---------- made-up neutral data ----------
+// scope/done: tasks per week end; scopeH/doneH: estimated hours (only when tasks carry ~estimates).
+// planned/logged: hours per week. due: [title, days from today, remaining estimate h | null]. act: share of days worked (heatmap).
+const P = [
+  { id:'product-launch', name:'Product Launch', hue:'blue', area:'Work', status:'active', page:true, act:.55, from:0, proposals:2,
+    scope:[12,14,15,17,18,20,21,23], done:[2,4,5,7,8,10,12,14],
+    scopeH:[30,34,36,40,42,46,48,52], doneH:[4,8,11,16,19,24,29,34],
+    planned:[3,3,4,4,5,5,6,6], logged:[1.6,2.3,2,3,3.5,3.2,4.3,2],
+    due:[['Partner onboarding call',-2,1],['Final pricing sheet',1,2],['Press note to partners',9,1.5],['Venue walkthrough',16,2],['Launch day',24,6]],
+    next:['Write the press note draft','Book the venue walkthrough','Collect quotes for the banner print'],
+    results:[['Competitor feature table','Researcher · 21 Dec'],['Landing page copy, draft 2','Writer · 19 Dec'],['Budget check','Project lead · 17 Dec']],
+    files:[['product-launch.md','hub · edited today'],['product-launch/pricing.md','edited 20 Dec'],['product-launch/press-note.md','edited 18 Dec'],['product-launch/dashboard.html','own dashboard page']] },
+  { id:'garden', name:'Garden', hue:'orange', area:'Home', status:'active', page:false, act:.22, from:0, proposals:0,
+    scope:[6,7,8,8,9,10,11,11], done:[1,2,3,3,4,4,5,6],
+    planned:[1,1,1,.5,.5,0,1,1], logged:[1,.75,.5,.3,.4,0,.7,.9],
+    due:[['Seed order closes',3,null]],
+    next:['Order seed potatoes','Sketch the bed layout for spring','Fix the rain barrel tap'],
+    results:[['Companion planting notes','Researcher · 12 Dec']],
+    files:[['garden.md','hub · edited 19 Dec'],['garden/bed-layout.md','edited 2 Dec']] },
+  { id:'workshop', name:'Workshop', hue:'violet', area:'Teaching', status:'active', page:false, act:.35, from:10, proposals:1,
+    scope:[0,0,4,6,7,8,9,10], done:[0,0,0,1,1,2,2,3],
+    scopeH:[0,0,6,9,11,12,14,15], doneH:[0,0,0,1.5,1.5,3,3,4.5],
+    planned:[0,0,1,1,1.5,2,2,2], logged:[0,0,.5,.75,1,1.5,1.25,.5],
+    due:[['Room request',-1,.5],['Session outline to co-host',17,3]],
+    next:['Draft the session outline','Send the room request','Prepare the handout'],
+    results:[['Three session outline options','Project lead · 20 Dec']],
+    files:[['workshop.md','hub · edited 20 Dec'],['workshop/outline.md','edited 20 Dec']] },
+  { id:'bike-repair', name:'Bike Repair', hue:'slate', area:'Home', status:'active', page:false, act:0, days:[-6,-1], from:14, proposals:0, few:false,
+    scope:[0,0,0,0,0,0,2,3], done:[0,0,0,0,0,0,0,1],
+    planned:[0,0,0,0,0,0,1,1], logged:[0,0,0,0,0,0,.5,0],
+    due:[], next:['Buy a new chain','Ask about a brake tune-up'], results:[],
+    files:[['bike-repair.md','hub · edited 21 Dec']] },
+  { id:'reading-circle', name:'Reading Circle', hue:'cyan', area:'Personal', status:'active', page:false, act:0, from:16, proposals:0,
+    scope:[0,0,0,0,0,0,0,0], done:[0,0,0,0,0,0,0,0], planned:[0,0,0,0,0,0,0,0], logged:[0,0,0,0,0,0,0,0],
+    due:[], next:[], results:[], files:[['reading-circle.md','hub · created today']] },
+  { id:'language-course', name:'Language Course', hue:'cyan', area:'Personal', status:'paused', page:false, act:.3, from:0, until:8, proposals:0,
+    scope:[14,14,14,14,14,14,14,14], done:[6,6,6,6,6,6,6,6], planned:[0,0,0,0,0,0,0,0], logged:[0,0,0,0,0,0,0,0],
+    due:[], next:['Lesson 7: past tense'], results:[], files:[['language-course.md','hub · Status: paused']] },
+  { id:'moving-house', name:'Moving House', hue:'orange', area:'Home', status:'done', page:false, act:.6, from:0, until:9, proposals:0,
+    scope:[18,19,20,20,20,20,20,20], done:[12,15,18,20,20,20,20,20], planned:[6,5,4,0,0,0,0,0], logged:[6.5,5,3,0,0,0,0,0],
+    due:[], next:[], results:[['Address change checklist','Project lead · 10 Nov']], files:[['moving-house.md','hub · Status: done']] },
+]
+// extra rows for the "about 10 projects" switch: plain, small, made up
+const mk = (id, name, hue, area, status, s, d) => ({ id, name, hue, area, status, page:false, act:.15, from:6, proposals:0, few:false,
+  scope:[0,0,s-3,s-2,s-2,s-1,s,s], done:[0,0,0,1,d-2,d-1,d,d], planned:[0,0,.5,.5,1,1,.5,1], logged:[0,0,.25,.5,.75,1,.5,.25],
+  due:[], next:['First step for ' + name], results:[], files:[[id + '.md', 'hub']] })
+const EXTRA = [mk('choir-concert','Choir Concert','violet','Personal','active',6,3), mk('tax-return','Tax Return','slate','Admin','active',5,2),
+  mk('photo-book','Photo Book','blue','Personal','active',4,1), mk('running-plan','Running Plan','orange','Health','active',7,4),
+  mk('old-website','Old Website','slate','Work','archived',9,9)]
+const FEW = ['product-launch','garden','workshop','reading-circle','language-course','moving-house']
+
+const S = { pid:'product-launch', tab:'dashboard', panel:false, ptab:'tasks', theme:'light', narrow:false, many:false, archOpen:false, projOpen:true,
+  showPage:false, ws:'placeholder', up:true, menu:false, unit:'hours', toast:'' }
+
+const all = () => (S.many ? [...P, ...EXTRA] : P.filter((p) => FEW.includes(p.id)))
+const cur = () => all().find((p) => p.id === S.pid) || P[0]
+const hue = (p) => `--a:var(--area-${p.hue})`
+const openOf = (p) => p.scope[7] - p.done[7]
+// Sidebar order: active A–Z, then paused (muted). done and archived go to the collapsed Archived group.
+const listed = () => { const xs = all().filter((p) => p.status === 'active' || p.status === 'paused')
+  return xs.sort((a, b) => (a.status === 'paused') - (b.status === 'paused') || a.name.localeCompare(b.name)) }
+const archived = () => all().filter((p) => p.status === 'done' || p.status === 'archived').sort((a, b) => a.name.localeCompare(b.name))
+
+// ---------- icons (own simple strokes) ----------
+const I = {
+  home:'<path d="M3 8.5 10 3l7 5.5V17H3z"/><path d="M8 17v-5h4v5"/>',
+  cal:'<rect x="3" y="4.5" width="14" height="12.5" rx="2"/><path d="M3 8.5h14M7 3v3M13 3v3"/>',
+  tasks:'<path d="M4 6l1.5 1.5L8 5M4 13l1.5 1.5L8 12M10.5 6.5H16M10.5 13.5H16"/>',
+  inbox:'<path d="M3 11.5 5 4.5h10l2 7V16H3z"/><path d="M3 11.5h4l1 2h4l1-2h4"/>',
+  bell:'<path d="M5 13.5V9a5 5 0 0 1 10 0v4.5l1.5 1.5h-13z"/><path d="M8.5 17h3"/>',
+  docs:'<path d="M3 4.5h5a2 2 0 0 1 2 2V17a2 2 0 0 0-2-2H3zM17 4.5h-5a2 2 0 0 0-2 2V17a2 2 0 0 1 2-2h5z"/>',
+  trend:'<path d="M3 14l4.5-4.5 3 3L17 6M12.5 6H17v4.5"/>',
+  proj:'<rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.5"/>',
+  wand:'<path d="M4 16 13 7M11.5 5.5l3 3M15 2.5v2M17.5 5h-2M14.5 9.5h1"/>',
+  msg:'<path d="M4 4.5h12a1 1 0 0 1 1 1v7.5a1 1 0 0 1-1 1H9l-4 3v-3H4a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1z"/>',
+  gear:'<circle cx="10" cy="10" r="2.5"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4"/>',
+  panel:'<rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M12.5 3.5v13"/>',
+  railOpen:'<rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M7.5 3.5v13M10.5 8l2 2-2 2"/>',
+  railClose:'<rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M7.5 3.5v13M12.5 8l-2 2 2 2"/>',
+  ext:'<path d="M11 3.5h5.5V9M16.5 3.5 9.5 10.5M14 12v4.5H3.5V6H8"/>',
+  refresh:'<path d="M16 10a6 6 0 1 1-1.8-4.3M16 3.5v3.5h-3.5"/>',
+  plus:'<path d="M10 4v12M4 10h12"/>',
+  up:'<path d="M10 16V4M5 9l5-5 5 5"/>',
+  chev:'<path d="M6 8l4 4 4-4"/>',
+  right:'<path d="M8 5.5 12.5 10 8 14.5"/>',
+  chat:'<path d="M4 4.5h12a1 1 0 0 1 1 1v7.5a1 1 0 0 1-1 1H9l-4 3v-3H4a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1z"/><path d="M7 8.5h6M7 11h4"/>',
+  file:'<path d="M5 2.5h6.5L15 6v11.5H5z"/><path d="M11.5 2.5V6H15"/>',
+  x:'<path d="M5 5l10 10M15 5 5 15"/>',
+  shield:'<path d="M10 2.5 16 5v5c0 3.5-2.6 6.3-6 7.5C6.6 16.3 4 13.5 4 10V5z"/>',
+  result:'<path d="M4 10.5l3.5 3.5L16 5.5"/>',
+}
+const ic = (n) => `<svg class="i" viewBox="0 0 20 20" aria-hidden="true">${I[n]}</svg>`
+const logo = '<svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="6" r="3.2" fill="currentColor"/><path d="M16 9c0 6-1 10-6 19M16 9c0 7 0 12 0 19M16 9c0 6 1 10 6 19M16 9c-1 4-5 7-10 9M16 9c1 4 5 7 10 9" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>'
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]))
+
+// ---------- mockup controls ----------
+function mock() {
+  const b = (k, v, label) => `<button aria-pressed="${S[k] === v}" data-set="${k}" data-val="${v}">${label}</button>`
+  document.getElementById('mock').innerHTML = `
+    <div class="grp"><b>Mockup</b></div>
+    <div class="grp">Theme ${b('theme','light','Light')}${b('theme','dark','Dark')}</div>
+    <div class="grp">Width ${b('narrow',false,'Wide')}${b('narrow',true,'640 px')}</div>
+    <div class="grp">Projects ${b('many',false,'A few')}${b('many',true,'About 10')}</div>
+    <div class="grp">Dashboard ${b('showPage',false,'Default')}${b('showPage',true,'Own page')}</div>
+    <div class="grp">Workspace ${b('ws','placeholder','Stage 1')}${b('ws','finished','Stage 2 look')}</div>
+    <div class="grp">Up.computer ${b('up',true,'Installed')}${b('up',false,'Not installed')}</div>
+    <span class="hint">Product Launch: full data and its own dashboard.html. Workshop: a young project. Bike Repair (in “About 10”): little data. Reading Circle: empty states. Language Course: paused. Moving House: done, in Archived.</span>`
+}
+
+// ---------- sidebar (layout B: projects are a section of the app's own sidebar) ----------
+const NAV = [['home','Home',0,'2'],['cal','Calendar',1,''],['tasks','Tasks',1,''],['inbox','Inbox',1,'3'],['bell','Alerts',2,''],['docs','Docs',2,''],['trend','Review',2,'']]
+const GROUPS = ['', 'Organize', 'Insights']
+const projRow = (p) => `<button class="row${p.status !== 'active' ? ' muted' : ''}${p.id === S.pid ? ' on' : ''}" style="${hue(p)}" data-pid="${p.id}" ${p.id === S.pid ? 'aria-current="page"' : ''} title="${esc(p.name)}${p.status !== 'active' ? ' · ' + p.status : ''}">
+    <span class="dotbox"><span class="dot"></span></span><span class="nm">${esc(p.name)}</span>${p.status === 'paused' ? '<span class="tag">Paused</span>' : p.status === 'active' && openOf(p) ? `<span class="ct">${openOf(p)}</span>` : ''}</button>`
+function projectGroup(inMenu) {
+  const arch = archived()
+  return `<div class="glabel"><span>Projects</span><span class="sp"></span>${inMenu ? '' : `<button aria-label="${S.projOpen ? 'Collapse' : 'Expand'} Projects" aria-expanded="${S.projOpen}" data-act="projOpen">${S.projOpen ? ic('chev') : ic('right')}</button>`}</div>
+    ${S.projOpen || inMenu ? listed().map(projRow).join('') + (arch.length ? `<button class="row disclose" aria-expanded="${S.archOpen}" data-act="arch">${ic('right')}<span class="nm">Archived</span><span class="ct">${arch.length}</span></button>${S.archOpen ? arch.map(projRow).join('') : ''}` : '') : ''}`
+}
+function sidebar() {
+  const nav = NAV.map(([n, l, g, ct], i) => `${i && NAV[i - 1][2] !== g ? `<div class="glabel">${GROUPS[g]}</div>` : ''}<button class="row">${ic(n)}<span class="nm">${l}</span>${ct ? `<span class="ct">${ct}</span>` : ''}</button>`).join('')
+  return `<aside class="side" aria-label="App">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <div class="brand">${logo}<span class="sp">AI Center</span><span class="tog" title="Collapse the sidebar">${ic('railClose')}</span></div>
+    <nav class="nav">${nav}${projectGroup(false)}</nav>
+    <div class="grow"></div>
+    <div class="bottom">
+      <button class="row">${ic('wand')}<span class="nm">Update context</span><span class="kbd">⌘U</span></button>
+      <button class="row">${ic('msg')}<span class="nm">Ask your vault</span><span class="kbd">⌘J</span></button>
+      <button class="row">${ic('gear')}<span class="nm">Settings</span></button>
+      <div class="info">AI Center vault<br>Calendar connected<br>⌘K to search</div>
+    </div></aside>`
+}
+// 640 px: the sidebar is the 84 px icon rail; Projects is one icon that opens the project menu.
+function rail() {
+  const nav = NAV.map(([n, l, g, ct], i) => `${i && NAV[i - 1][2] !== g ? '<div class="ggap"></div>' : ''}<button class="row" title="${l}" aria-label="${l}">${ic(n)}${ct ? `<span class="rct">${ct}</span>` : ''}</button>`).join('')
+  return `<aside class="side rail" aria-label="App">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <div class="brand"><span class="tog" title="Expand the sidebar">${ic('railOpen')}</span></div>
+    <nav class="nav">${nav}<div class="ggap"></div>
+      <button class="row on" id="railproj" title="Projects · ${esc(cur().name)}" aria-label="Projects" aria-haspopup="menu" aria-expanded="${S.menu === 'rail'}" data-act="menu-rail">${ic('proj')}</button></nav>
+    <div class="grow"></div>
+    <div class="bottom"><button class="row" title="Update context" aria-label="Update context">${ic('wand')}</button><button class="row" title="Ask your vault" aria-label="Ask your vault">${ic('msg')}</button><button class="row" title="Settings" aria-label="Settings">${ic('gear')}</button></div>
+  </aside>`
+}
+
+// ---------- chart 1: burn-up with forecast ----------
+const sw = (c, dash) => `<svg viewBox="0 0 16 6" aria-hidden="true"><path d="M1 3h14" stroke="${c}" stroke-width="2" stroke-linecap="round"${dash ? ` stroke-dasharray="${dash}"` : ''}/></svg>`
+const days = (n) => `${n} day${n === 1 ? '' : 's'}`
+function forecast(p, sc, dn) {
+  const hist = sc.filter((v) => v > 0).length
+  const total = sc[7], done = dn[7], left = total - done
+  if (!total) return { none:true }
+  if (!left) return { finished:true }
+  const k = Math.min(4, hist - 1)
+  const pace = k >= 2 ? (dn[7] - dn[7 - k]) / k : 0
+  if (hist < 3 || pace <= 0) return { short:true, hist }
+  const weeks = left / pace
+  const upcoming = p.due.filter((d) => d[1] >= 0).sort((a, b) => b[1] - a[1])[0]
+  return { pace, weeks, finish:addDays(weeks * 7), last:upcoming, late:upcoming ? weeks * 7 - upcoming[1] : 0, k }
+}
+function burnUp(p, sc, dn, unit, f) {
+  const W = 600, H = 230, L = 34, R = 64, T = 16, B = 26
+  const end = Math.min(7 + 10, Math.max(9, f.weeks ? 7 + f.weeks + .6 : 8, f.last ? 7 + f.last[1] / 7 + .6 : 0))
+  const step = unit === 'hours' ? 10 : 2
+  const top = Math.max(4, Math.ceil(Math.max(...sc) * 1.15 / step) * step)
+  const first = sc.findIndex((v) => v > 0), x0 = Math.max(0, first - 1) // a young project doesn't get weeks of empty axis
+  const x = (i) => L + (W - L - R) * (i - x0) / (end - x0), y = (v) => T + (H - T - B) * (1 - v / top)
+  const path = (a) => a.map((v, i) => [i, v]).filter(([i]) => i >= first).map(([i, v], j) => `${j ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ')
+  const ticks = [0, top / 2, top]
+  const u = unit === 'hours' ? ' h' : ''
+  let fc = ''
+  if (f.weeks) {
+    const fx = Math.min(7 + f.weeks, end), fy = dn[7] + f.pace * (fx - 7)
+    fc = `<path d="M${x(7)} ${y(dn[7])} L${x(fx)} ${y(fy)}" stroke="var(--accent)" stroke-width="2" stroke-dasharray="5 4" fill="none"/>
+      <circle cx="${x(fx)}" cy="${y(fy)}" r="4" fill="var(--panel)" stroke="var(--accent)" stroke-width="2"><title>Forecast: done on ${dm(f.finish)}</title></circle>
+      <text class="lab" x="${x(fx) - 6}" y="${y(fy) - 9}" text-anchor="end">${7 + f.weeks > end ? '→ ' : '≈ '}${dm(f.finish)}</text>`
+  }
+  const dl = f.last && 7 + f.last[1] / 7 <= end ? `<line x1="${x(7 + f.last[1] / 7)}" x2="${x(7 + f.last[1] / 7)}" y1="${T}" y2="${H - B}" stroke="${f.late > 0 ? 'var(--warn)' : 'var(--line-strong)'}" stroke-width="1.5"/>
+      <text x="${x(7 + f.last[1] / 7) + (x(7 + f.last[1] / 7) > W - R - 150 ? -4 : 4)}" y="${T + 9}" text-anchor="${x(7 + f.last[1] / 7) > W - R - 150 ? 'end' : 'start'}" style="fill:${f.late > 0 ? 'var(--warn)' : 'var(--muted)'};font-weight:600">${esc(f.last[0])}, ${dm(addDays(f.last[1]))}</text>` : ''
+  const labels = []
+  for (let i = x0 + (7 - x0) % 2; i <= end; i += 2) labels.push(`<text x="${x(i)}" y="${H - 7}" text-anchor="middle"${i === 7 ? ' class="lab"' : ''}>${dm(addDays((i - 7) * 7 - 1))}</text>`)
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Burn-up in ${unit}: ${num(dn[7])} of ${num(sc[7])} done; scope grew from ${num(sc[first])} to ${num(sc[7])}${f.weeks ? `; forecast finish ${dm(f.finish)}` : ''}.">
+    ${ticks.map((t) => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--chart-grid)"/><text x="${L - 8}" y="${y(t) + 3.5}" text-anchor="end">${t}${u}</text>`).join('')}
+    <line x1="${x(7)}" x2="${x(7)}" y1="${T}" y2="${H - B}" stroke="var(--line-strong)"/><text x="${x(7)}" y="${T - 4}" text-anchor="middle" class="labm">Today</text>
+    ${dl}
+    <path d="${path(dn)} L${x(7)} ${y(0)} L${x(first)} ${y(0)} Z" fill="var(--chart-fill)"/>
+    <path d="${path(sc)}" stroke="var(--muted)" stroke-width="2" fill="none" stroke-linejoin="round"/>
+    <path d="M${x(7)} ${y(sc[7])} L${x(end)} ${y(sc[7])}" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="2 4" fill="none"/>
+    <path d="${path(dn)}" stroke="var(--accent)" stroke-width="2" fill="none" stroke-linejoin="round"/>
+    ${fc}
+    ${sc.map((v, i) => i >= first ? `<circle cx="${x(i)}" cy="${y(dn[i])}" r="6" fill="transparent"><title>${WEEKS[i]}: ${num(dn[i])} of ${num(v)}${u} done</title></circle>` : '').join('')}
+    <text class="labm" x="${x(end) + 6}" y="${y(sc[7]) + 4}">Total ${num(sc[7])}${u}</text>
+    <text class="lab" x="${x(7) + 6}" y="${y(dn[7]) + 14}">Done ${num(dn[7])}${u}</text>
+    ${labels.join('')}
+  </svg>
+  <div class="legend"><span>${sw('var(--muted)')}Total (scope)</span><span>${sw('var(--accent)')}Done</span>${f.weeks ? `<span>${sw('var(--accent)', '4 3')}Forecast at the recent pace</span>` : ''}</div>`
+}
+function burnCard(p) {
+  const hasH = !!p.scopeH, unit = hasH ? S.unit : 'tasks'
+  const sc = unit === 'hours' ? p.scopeH : p.scope, dn = unit === 'hours' ? p.doneH : p.done
+  const f = forecast(p, sc, dn)
+  const toggle = hasH ? `<div class="tabs small" role="tablist" aria-label="Count by"><button role="tab" aria-selected="${unit === 'tasks'}" data-unit="tasks">Tasks</button><button role="tab" aria-selected="${unit === 'hours'}" data-unit="hours">Est. hours</button></div>` : ''
+  const hd = `<div class="hd"><h3 id="h-burn">Progress and forecast</h3>${toggle}</div>`
+  if (f.none) return `<section class="card" aria-labelledby="h-burn">${hd}<p class="empty">No tasks yet. Once tasks sit under a heading for this project, this shows done against total over time and when you are likely to finish.</p></section>`
+  const u = unit === 'hours' ? ' h' : ''
+  const first = sc.findIndex((v) => v > 0), grew = sc[7] - sc[first]
+  let say
+  if (f.finished) say = `<div class="say ok"><span class="mk">✓</span><span>All ${num(sc[7])}${u ? ' estimated hours' : ' tasks'} done.</span></div>`
+  else if (f.short) say = `<div class="say info"><span class="mk">i</span><span>Not enough history for a forecast yet: it needs three weeks of tasks; this project has ${f.hist}.</span></div>`
+  else {
+    const pace = unit === 'hours' ? `${num(Math.round(f.pace * 10) / 10)} h a week` : `${num(Math.round(f.pace * 10) / 10)} tasks a week`
+    const cmp = !f.last ? 'No deadline to compare with.' : f.late > 0 ? `That is ${days(Math.round(f.late))} after ${esc(f.last[0])} (${dm(addDays(f.last[1]))}).` : `That is ${days(Math.round(-f.late))} before ${esc(f.last[0])} (${dm(addDays(f.last[1]))}).`
+    say = `<div class="say ${f.late > 0 ? 'warn' : 'ok'}"><span class="mk">${f.late > 0 ? '!' : '✓'}</span><span>At this pace (${pace}, last ${f.k} weeks) you finish on <b>${dm(f.finish)}</b>. ${cmp}</span></div>`
+  }
+  return `<section class="card" aria-labelledby="h-burn">${hd}
+    <div class="kpi">${num(dn[7])} of ${num(sc[7])}${u}<small>${unit === 'hours' ? 'estimated hours done' : 'tasks done'}${grew > 0 ? ` · scope +${num(grew)}${u} since ${dm(addDays((first - 7) * 7 - 1))}` : ''}</small></div>
+    ${say}${burnUp(p, sc, dn, unit, f)}
+    ${f.weeks ? '<div class="cap">The forecast assumes the scope stops growing.</div>' : ''}</section>`
+}
+
+// ---------- chart 2: deadline runway ----------
+function runway(p) {
+  const hd = `<div class="hd"><h3 id="h-run">Deadline runway</h3>${p.due.length ? '<span class="fresh">click a deadline to open the task</span>' : ''}</div>`
+  if (!p.due.length) return `<section class="card" aria-labelledby="h-run">${hd}<p class="empty">No deadlines. Give a task a due date (<code>due:2027-01-15</code>) and it shows here on a line from today.</p></section>`
+  const max = 6, rows = [...p.due].sort((a, b) => a[1] - b[1])
+  const span = Math.max(42, Math.ceil((Math.max(...rows.map((r) => r[1])) + 4) / 7) * 7)
+  const pos = (d) => d < 0 ? 6 : 12 + 88 * d / span
+  const ticks = []; for (let d = 7; d < span; d += 7) ticks.push(d)
+  const axis = `<div class="rw-axis"><span></span><div class="trk">${rows.some((r) => r[1] < 0) ? '<span class="l" style="left:0;color:var(--danger)" title="Overdue">Late</span>' : ''}<span class="l" style="left:12%;color:var(--ink);font-weight:600">Today</span>${ticks.filter((d, i) => i % 2).map((d) => `<span style="left:${pos(d)}%">${dm(addDays(d))}</span>`).join('')}</div><span></span></div>`
+  const row = ([t, d, h]) => `<button class="rw-row" data-open="${esc(t)}">
+      <span class="t">${esc(t)}</span>
+      <span class="trk">${d < 0 ? '<span class="zone"></span>' : ''}${ticks.map((x) => `<span class="tick" style="left:${pos(x)}%"></span>`).join('')}<span class="now"></span>${d >= 0 ? `<span class="bar" style="width:${pos(d) - 12}%"></span>` : ''}<span class="pt${d < 0 ? ' over' : ''}" style="left:${pos(d)}%" title="${esc(t)}: ${wdm(addDays(d))}"></span></span>
+      <span class="m${d < 0 ? ' over' : ''}"><b>${d < 0 ? `${-d} day${d < -1 ? 's' : ''} overdue` : d === 0 ? 'today' : d < 7 ? wdm(addDays(d)) : dm(addDays(d))}</b>${h == null ? 'no estimate' : `~${hfmt(h)} left`}</span></button>`
+  const sum = rows.reduce((a, r) => a + (r[2] || 0), 0), over = rows.filter((r) => r[1] < 0).length
+  return `<section class="card" aria-labelledby="h-run">${hd}
+    <div class="cap" style="margin-top:2px">${rows.length} open deadline${rows.length > 1 ? 's' : ''}${over ? `, <b style="color:var(--danger)">${over} overdue</b>` : ''} · ~${hfmt(sum)} of estimated work left on them</div>
+    <div class="rw">${axis}${rows.slice(0, max).map(row).join('')}${rows.length > max ? `<div class="rw-more">and ${rows.length - max} more in Tasks</div>` : ''}</div></section>`
+}
+
+// ---------- chart 3: planned vs actual hours per week ----------
+function planActual(p) {
+  const hd = `<div class="hd"><h3 id="h-pva">Planned vs logged, per week</h3></div>`
+  const pl = p.planned.reduce((a, b) => a + b, 0), lg = p.logged.reduce((a, b) => a + b, 0)
+  if (!pl && !lg) return `<section class="card" aria-labelledby="h-pva">${hd}<p class="empty">Nothing planned or logged in the last 8 weeks. Blocks the planner schedules for this project and time you log show up here by week.</p></section>`
+  const W = 460, H = 170, L = 28, R = 6, T = 10, B = 22
+  const top = Math.max(2, Math.ceil(Math.max(...p.planned, ...p.logged)))
+  const gw = (W - L - R) / 8, bw = Math.min(14, gw / 2 - 4)
+  const y = (v) => T + (H - T - B) * (1 - v / top)
+  const bar = (v, xx, fill, tip) => v > 0 ? `<path d="M${xx} ${y(0)} V${Math.min(y(v) + 3, y(0))} q0 -3 3 -3 h${bw - 6} q3 0 3 3 V${y(0)} Z" fill="${fill}"><title>${tip}</title></path>` : ''
+  const bars = p.planned.map((v, i) => { const cx = L + gw * i + gw / 2
+    return bar(v, cx - bw - 1, 'var(--chart-plan)', `${WEEKS[i]}: ${hfmt(v)} planned`) + bar(p.logged[i], cx + 1, 'var(--accent)', `${WEEKS[i]}: ${hfmt(p.logged[i])} logged${i === 7 ? ' so far' : ''}`)
+      + `<rect x="${cx - gw / 2}" y="${T}" width="${gw}" height="${H - T - B}" fill="transparent"><title>${WEEKS[i]}: ${hfmt(v)} planned, ${hfmt(p.logged[i])} logged${i === 7 ? ' so far' : ''}</title></rect>`
+      + `<text x="${cx}" y="${H - 7}" text-anchor="middle"${i === 7 ? ' class="lab"' : ''}>${i === 7 ? 'now' : WEEKS[i].slice(1)}</text>` }).join('')
+  const done7 = pl - p.planned[7], lg7 = lg - p.logged[7]
+  return `<section class="card" aria-labelledby="h-pva">${hd}
+    <div class="kpi">${done7 ? Math.round(100 * lg7 / done7) + '%' : '—'}<small>of planned time logged, 7 full weeks</small></div>
+    <svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Planned and logged hours for the last 8 weeks: ${hfmt(pl)} planned, ${hfmt(lg)} logged.">
+      ${[0, top / 2, top].map((t) => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--chart-grid)"/><text x="${L - 6}" y="${y(t) + 3.5}" text-anchor="end">${num(t)}h</text>`).join('')}
+      ${bars}</svg>
+    <div class="legend"><span><i style="--c:var(--chart-plan)"></i>Planned</span><span><i style="--c:var(--accent)"></i>Logged</span><span style="margin-left:auto">This week: ${hfmt(p.logged[7])} of ${hfmt(p.planned[7])} so far</span></div></section>`
+}
+
+// ---------- chart 4: activity heatmap (16 weeks) ----------
+function activity(p) {
+  const hd = `<div class="hd"><h3 id="h-act">Days worked</h3><span class="fresh">last 16 weeks</span></div>`
+  let seed = p.id.length * 97 + 13
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const start = -(15 * 7 + 1) // Monday 16 weeks ago (today is Tuesday)
+  const cells = []
+  for (let w = 0; w < 16; w++) for (let d = 0; d < 7; d++) {
+    const off = start + w * 7 + d
+    if (off > 0) continue
+    let m = 0
+    if (p.days) m = p.days.includes(off) ? 40 : 0
+    else if (w >= p.from && (p.until == null || w < p.until) && rnd() < p.act * (d > 4 ? .5 : 1)) m = Math.round(15 + rnd() * 150)
+    cells.push({ w, d, off, m, t: m > 90 ? 1 : 0 })
+  }
+  const worked = cells.filter((c) => c.m).length
+  if (!worked) return `<section class="card" aria-labelledby="h-act">${hd}<p class="empty">No days with logged time or finished tasks yet. Each day you work on the project fills a square here.</p></section>`
+  const lvl = (m) => !m ? 0 : m < 40 ? 1 : m < 80 ? 2 : m < 120 ? 3 : 4
+  const C = 12, G = 3, L = 24, T = 14
+  const months = []; let lastM = -1
+  for (let w = 0; w < 16; w++) { const dt = addDays(start + w * 7); if (dt.getMonth() !== lastM) { lastM = dt.getMonth(); months.push(`<text x="${L + w * (C + G)}" y="10">${dt.toLocaleDateString('en-GB', { month:'short' })}</text>`) } }
+  let gap = 0, run = 0
+  for (const c of cells.slice(cells.findIndex((c) => c.m))) { run = c.m ? 0 : run + 1; gap = Math.max(gap, run) }
+  const W = L + 16 * (C + G), H = T + 7 * (C + G)
+  return `<section class="card" aria-labelledby="h-act">${hd}
+    <div class="kpi">${worked}<small>of the last ${cells.length} days</small></div>
+    <svg class="heat" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Worked on ${worked} of the last ${cells.length} days. Longest gap ${gap} days.">
+      ${months.join('')}
+      ${[['Mon',0],['Wed',2],['Fri',4]].map(([n, d]) => `<text x="0" y="${T + d * (C + G) + 10}">${n}</text>`).join('')}
+      ${cells.map((c) => `<rect class="c" x="${L + c.w * (C + G)}" y="${T + c.d * (C + G)}" width="${C}" height="${C}" rx="2.5" fill="var(--heat-${lvl(c.m)})"><title>${wdm(addDays(c.off))}: ${c.m ? hfmt(c.m / 60) + ' logged' + (c.t ? ', 1 task done' : '') : 'nothing'}</title></rect>`).join('')}
+    </svg>
+    <div class="scale">Less ${[0,1,2,3,4].map((i) => `<i style="--c:var(--heat-${i})"></i>`).join('')} More <span style="margin-left:auto">Longest gap: ${gap} days</span></div></section>`
+}
+
+// ---------- key rows ----------
+const listCard = (id, title, items, emptyText, meta) => `<section class="card" aria-labelledby="${id}"><div class="hd"><h3 id="${id}">${title}</h3></div>
+  ${items.length ? `<ul class="list">${items.map((it) => meta ? `<li><span class="t">${esc(it[0])}</span><span class="m">${it[1]}</span></li>` : `<li><span class="b"></span><span class="t">${esc(it)}</span></li>`).join('')}</ul>` : `<p class="empty">${emptyText}</p>`}</section>`
+
+// ---------- dashboard ----------
+function ownPage(p) {
+  return `<div class="pagebox">
+    <div class="pagelabel" role="note">${ic('shield')}<span>Your own page: <code>projects/${p.id}/dashboard.html</code>. Nothing here can approve, send or change anything.</span></div>
+    <iframe id="own" title="Your own dashboard page for ${esc(p.name)}" sandbox=""></iframe></div>`
+}
+const OWN_PAGE = `<!doctype html><html><head><style>
+  body{margin:0;font:14px/1.5 Georgia,serif;background:#fbf8f2;color:#2b2a27;padding:28px 32px}
+  h1{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#8a7f6c;margin:0 0 6px}
+  .count{font-size:64px;font-weight:700;line-height:1}.count small{font-size:18px;font-weight:400;color:#8a7f6c;margin-left:8px}
+  .cols{display:flex;gap:24px;margin-top:26px;flex-wrap:wrap}.col{flex:1;min-width:160px;background:#fff;border:1px solid #e8e1d3;border-radius:6px;padding:12px 14px}
+  .col h2{font-size:12px;margin:0 0 8px;color:#8a7f6c;text-transform:uppercase;letter-spacing:.08em}
+  .col p{margin:0 0 6px;font-size:13px}.bar{height:8px;background:#eee6d6;border-radius:4px;margin-top:22px}.bar i{display:block;height:8px;width:64%;background:#c26a3d;border-radius:4px}
+</style></head><body>
+  <h1>Launch countdown</h1><div class="count">24<small>days to launch day</small></div>
+  <div class="bar"><i></i></div><p style="color:#8a7f6c;font-size:12px">Readiness 64% (my own weighting)</p>
+  <div class="cols"><div class="col"><h2>Press</h2><p>Press note draft</p><p>Photo set</p></div>
+  <div class="col"><h2>Venue</h2><p>Walkthrough</p><p>Banner print</p></div><div class="col"><h2>Partners</h2><p>Onboarding call</p><p>Pricing sheet</p></div></div>
+</body></html>`
+
+function dashboard(p) {
+  const st = p.status !== 'active' ? `<span class="chip st">${p.status[0].toUpperCase() + p.status.slice(1)}</span>` : ''
+  const head = `<div class="title"><h1>${esc(p.name)}</h1><span class="chip" style="${hue(p)}"><span class="dot"></span>${esc(p.area)}</span>${st}</div>`
+  if (p.page && S.showPage) return head + ownPage(p)
+  return head + `
+  <div class="g-top">${burnCard(p)}
+    <div class="g-stack">${listCard('h-next', 'Next actions', p.next, `No open tasks under a heading for “${esc(p.name)}”.`)}
+      ${listCard('h-res', 'Latest results', p.results, 'No results for this project.', true)}</div></div>
+  <div class="g-full">${runway(p)}</div>
+  <div class="g-two">${planActual(p)}${activity(p)}</div>
+  <div class="foot">${p.proposals ? `<span>${p.proposals} proposed task${p.proposals > 1 ? 's' : ''} for this project wait for Accept.</span><a href="#">Review in Home</a>` : '<span>No proposals waiting.</span>'}
+    <span style="margin-left:auto;color:var(--faint)">Data as of 22 Dec, 14:05 · read-only</span></div>`
+}
+
+// ---------- workspace ----------
+function conversation(p) {
+  const over = p.due.filter((d) => d[1] < 0)
+  return `<div class="msg-u">What is left before ${esc(p.name)} can move to the next stage?</div>
+  <div class="msg-a"><div class="who">Project lead</div>
+    <p>${over.length ? `${over.length} task${over.length > 1 ? 's are' : ' is'} overdue, starting with “${esc(over[0][0])}”.` : 'Nothing is overdue.'} The next actions on the hub are “${esc(p.next[0] || 'none yet')}” and ${Math.max(p.next.length - 1, 0)} more.</p>
+    <p>I wrote a short checklist for the rest:</p>
+    <div class="res"><span class="ic">${ic('result')}</span><span class="t">Stage checklist<span class="m" style="display:block">results · posted just now</span></span><button class="btn def">Open</button></div>
+    <p>I also proposed one task; it waits for your Accept in Home.</p></div>`
+}
+function workspace(p) {
+  const ph = S.ws === 'placeholder'
+  const box = S.up
+    ? `<h2>Chat for ${esc(p.name)} isn't connected yet</h2>
+       <p>This project's threads and agents will show here. Until then, work with them in Up.computer. The side panel already shows the project's tasks, files and results.</p>
+       <button class="btn def">${ic('ext')}Open in Up.computer</button>`
+    : `<h2>Chat for ${esc(p.name)} isn't connected yet</h2>
+       <p>Project threads and agents run in Up.computer, a separate app. It isn't installed on this Mac. To use it, download it from:</p>
+       <span class="url">up.computer/download</span>`
+  return `<div class="ws">
+    <div class="lane"><div class="inner">${ph ? '' : conversation(p)}</div></div>
+    ${ph ? `<div class="placeholder"><div class="box"><div class="mark">${ic('chat')}</div><span class="stage-tag">Coming in stage 2</span>${box}</div></div>` : ''}
+    <div class="composer-wrap"><div class="composer${ph ? ' off' : ''}">
+      <textarea aria-label="Message" placeholder="${ph ? 'Not connected yet' : 'Ask about ' + esc(p.name) + '…'}" ${ph ? 'disabled' : ''}></textarea>
+      <div class="bar"><button class="btn icon" aria-label="Attach a vault file" ${ph ? 'disabled' : ''}>${ic('plus')}</button>
+        <span class="pill">Project lead ${ic('chev')}</span><span class="sp"></span>
+        <button class="send" aria-label="Send" ${ph ? 'disabled' : ''}>${ic('up')}</button></div>
+    </div></div></div>`
+}
+function sidePanel(p) {
+  const tabs = [['tasks','Tasks'],['files','Files'],['results','Results']]
+  let body = ''
+  if (S.ptab === 'tasks') {
+    const dated = [...p.due].sort((a, b) => a[1] - b[1]).map(([t, d]) => [t, d < 0 ? `${-d} day${d < -1 ? 's' : ''} overdue` : 'due ' + dm(addDays(d)), d < 0 ? 'danger' : ''])
+    const open = [...dated, ...p.next.map((t) => [t, '', ''])]
+    // Read-only for now: the circle is a display slot of the same size a checkbox will take later.
+    body = open.length ? `<div class="sect">Open · ${openOf(p)}</div>${open.map(([t, m, k]) => `<div class="prow"><span class="cb" aria-hidden="true"></span><span class="t">${esc(t)}${m ? `<span class="m ${k}">${m}</span>` : ''}</span></div>`).join('')}
+      ${p.done[7] ? `<div class="sect">Done · ${p.done[7]}</div><div class="prow"><span class="cb done" aria-hidden="true"></span><span class="t" style="color:var(--muted)">Kickoff notes shared<span class="m">done 18 Dec</span></span></div>` : ''}
+      <div class="open">Open in Tasks</div>` : `<p class="empty">No open tasks under a heading for “${esc(p.name)}”.</p>`
+  } else if (S.ptab === 'files') {
+    body = `<div class="sect">projects/</div>${p.files.map(([f, m]) => `<div class="prow"><span class="fi">${ic('file')}</span><span class="t">${esc(f)}<span class="m">${m}</span></span></div>`).join('')}`
+  } else {
+    body = p.results.length ? p.results.map(([t, m]) => `<div class="prow"><span class="fi" style="color:var(--accent)">${ic('result')}</span><span class="t">${esc(t)}<span class="m">${m}</span></span></div>`).join('') : '<p class="empty">No results for this project.</p>'
+  }
+  return `${S.narrow ? '<div class="scrim" data-act="panel"></div>' : ''}<aside class="panel" aria-label="Project side panel">
+    <div class="ph"><div class="tabs small" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${S.ptab === k}" data-ptab="${k}">${l}</button>`).join('')}</div>
+      <span class="sp"></span><button class="btn icon" aria-label="Close side panel" data-act="panel">${ic('x')}</button></div>
+    <div class="pb">${body}</div></aside>`
+}
+
+// ---------- render ----------
+function render() {
+  if (!all().some((p) => p.id === S.pid)) S.pid = 'product-launch'
+  const p = cur(), win = document.getElementById('win')
+  win.dataset.theme = S.theme; win.dataset.narrow = S.narrow
+  document.body.classList.toggle('dark', S.theme === 'dark')
+  mock()
+  const dash = S.tab === 'dashboard'
+  const actions = dash
+    ? `${p.page ? `<div class="tabs small" role="tablist" aria-label="Dashboard source"><button role="tab" aria-selected="${S.showPage}" data-page="1">Own page</button><button role="tab" aria-selected="${!S.showPage}" data-page="0">Default</button></div>` : ''}
+       ${S.narrow ? '' : '<span class="fresh">Read 14:05</span>'}<button class="btn icon" title="Refresh" aria-label="Refresh">${ic('refresh')}</button>`
+    : `${S.up && !S.narrow ? `<button class="btn">${ic('ext')}Open in Up.computer</button>` : ''}
+       <button class="btn icon" aria-pressed="${S.panel}" aria-label="${S.panel ? 'Hide' : 'Show'} side panel" title="Side panel" data-act="panel">${ic('panel')}</button>`
+  const picker = S.narrow ? `<button class="picker" style="${hue(p)}" aria-haspopup="menu" aria-expanded="${S.menu === 'top'}" data-act="menu-top"><span class="dot"></span><span class="nm">${esc(p.name)}</span>${ic('chev')}</button>` : ''
+  const menuPos = S.menu === 'rail' ? 'left:80px;top:296px' : 'left:98px;top:46px'
+  win.innerHTML = `${S.narrow ? rail() : sidebar()}
+    <div class="main">
+      <div class="top">${picker}<div class="tabs" role="tablist" aria-label="Project view">
+        <button role="tab" aria-selected="${dash}" data-tab="dashboard">Dashboard</button>
+        <button role="tab" aria-selected="${!dash}" data-tab="workspace">Workspace</button></div>
+        <span class="sp"></span>${actions}</div>
+      <div class="body">${dash ? `<div class="scroll"><div class="dash">${dashboard(p)}</div></div>` : workspace(p) + (S.panel ? sidePanel(p) : '')}
+        ${S.toast ? `<div class="toast" role="status">${S.toast}</div>` : ''}</div>
+    </div>
+    ${S.narrow && S.menu ? `<div class="menu" role="menu" style="${menuPos}">${projectGroup(true)}</div>` : ''}`
+  const f = document.getElementById('own'); if (f) f.srcdoc = OWN_PAGE
+}
+
+let toastTimer
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button,a,[data-act]'); if (!t) { if (S.menu) { S.menu = false; render() } return }
+  if (t.tagName === 'A') e.preventDefault()
+  const d = t.dataset
+  if (d.set) { const v = d.val === 'true' ? true : d.val === 'false' ? false : d.val; S[d.set] = v
+    if (d.set === 'showPage' && v) { S.pid = 'product-launch'; S.tab = 'dashboard' }
+    if (d.set === 'ws' || d.set === 'up') S.tab = 'workspace'
+    if (d.set === 'many' && v) S.pid = 'bike-repair'
+    S.menu = false }
+  else if (d.pid) { S.pid = d.pid; S.menu = false }
+  else if (d.tab) S.tab = d.tab
+  else if (d.page) S.showPage = d.page === '1'
+  else if (d.unit) S.unit = d.unit
+  else if (d.ptab) S.ptab = d.ptab
+  else if (d.open) { S.toast = `Opens “${esc(d.open)}” in Tasks`; clearTimeout(toastTimer); toastTimer = setTimeout(() => { S.toast = ''; render() }, 1800) }
+  else if (d.act === 'panel') S.panel = !S.panel
+  else if (d.act === 'arch') S.archOpen = !S.archOpen
+  else if (d.act === 'projOpen') S.projOpen = !S.projOpen
+  else if (d.act === 'menu-rail') S.menu = S.menu === 'rail' ? false : 'rail'
+  else if (d.act === 'menu-top') S.menu = S.menu === 'top' ? false : 'top'
+  else return
+  render()
+})
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (S.menu || (S.narrow && S.panel))) { S.menu = false; if (S.narrow) S.panel = false; render() } })
+render()
+</script>
+</body>
+</html>
