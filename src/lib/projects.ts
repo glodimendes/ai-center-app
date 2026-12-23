@@ -2,7 +2,7 @@
 import { inProject, type ProjectDashboard, type ProjectHistory } from '@shared/dashboard'
 import type { AppState } from '@shared/api'
 import { dueDay, isOverdue } from '@shared/deadline'
-import { doneDays, isAppOnlyLog } from '@shared/record'
+import { doneDays, isAppOnlyLog, type CheckOff } from '@shared/record'
 import { addDays, isoDate, isoWeek, parseDate, startOfDay, weekStart } from '@shared/time'
 import type { Task, WeekData } from '@shared/types'
 import { deadlines, projectTasks } from './dashboard'
@@ -180,7 +180,7 @@ export interface Day {
 export function workedDays(state: Pick<AppState, 'vault'>, project: ProjectDashboard, weeks = 16, now = new Date()): { days: Day[]; worked: number; gap: number; fromArchive: number } {
   const ids = projectIds(state.vault.tasks, project)
   const byDay = new Map<string, { minutes: number; done: number }>()
-  const checkOffs: { day: string; title: string }[] = []
+  const checkOffs: CheckOff[] = []
   for (const l of Object.values(state.vault.weeks).flatMap((w) => w.log)) {
     if (l.status === 'skipped' || !l.taskIds?.some((id) => ids.has(id))) continue
     const day = isoDate(new Date(l.start))
@@ -188,12 +188,12 @@ export function workedDays(state: Pick<AppState, 'vault'>, project: ProjectDashb
     d.minutes += l.actualMin
     if (l.blockId.startsWith('done:')) {
       d.done++
-      checkOffs.push({ day, title: l.title })
+      checkOffs.push({ day, title: l.title, taskIds: l.taskIds })
     }
     byDay.set(day, d)
   }
   const finished = (project.archived ?? []).filter((t) => t.status === 'done')
-  const archiveOnly = doneDays(finished, checkOffs).flatMap((d) => (!d.logged && d.day ? [d.day] : []))
+  const archiveOnly = doneDays(finished, checkOffs, new Set(state.vault.tasks.map((t) => t.id))).flatMap((d) => (!d.logged && d.day ? [d.day] : []))
   for (const day of archiveOnly) {
     const d = byDay.get(day) ?? { minutes: 0, done: 0 }
     d.done++

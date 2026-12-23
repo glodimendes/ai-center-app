@@ -41,18 +41,27 @@ export type ProjectStatus = (typeof PROJECT_STATUSES)[number]
 
 /**
  * Where a hub's lines of interest are: its status line, its deadline line and its `# ` title, as line indexes
- * (-1 without one). Lines in the frontmatter and in code blocks don't count.
+ * (-1 without one). Lines in the frontmatter, in code blocks and inside comments don't count; `hidden` holds the
+ * lines that start inside a comment.
  */
-export function hubLines(lines: string[]): { status: number; deadline: number; title: number; body: number } {
+export function hubLines(lines: string[]): { status: number; deadline: number; title: number; body: number; hidden: Set<number> } {
   const clean = lines.map((l, i) => (i ? l : l.replace(/^\uFEFF/, '')).replace(/\r?\n?$/, ''))
   let body = 0
   if (clean[0]?.trimEnd() === '---') {
     const end = clean.findIndex((l, i) => i > 0 && /^(---|\.\.\.)[ \t]*$/.test(l))
     if (end > 0) body = end + 1
   }
-  const found = { status: -1, deadline: -1, title: -1, body }
+  const found = { status: -1, deadline: -1, title: -1, body, hidden: new Set<number>() }
   let fence = ''
+  // What closes the comment that is open: HTML's or Obsidian's.
+  let comment: '' | '-->' | '%%' = ''
   for (let i = body; i < clean.length; i++) {
+    if (comment) {
+      found.hidden.add(i)
+      const end = clean[i].indexOf(comment)
+      if (end >= 0) comment = openComment(clean, i, clean[i].slice(end + comment.length))
+      continue
+    }
     const [, mark, rest] = clean[i].match(/^ {0,3}(`{3,}|~{3,})(.*)$/) ?? []
     // As Markdown has it: only a bare run of the same mark, at least as long as the opening one, closes a block.
     if (fence) {
@@ -67,8 +76,24 @@ export function hubLines(lines: string[]): { status: number; deadline: number; t
     if (found.status < 0 && low.startsWith(HUB_STATUS_LABEL.toLowerCase())) found.status = i
     if (found.deadline < 0 && low.startsWith(HUB_DEADLINE_LABEL.toLowerCase())) found.deadline = i
     if (found.title < 0 && /^# +\S/.test(clean[i])) found.title = i
+    comment = openComment(clean, i, clean[i])
   }
   return found
+}
+
+/**
+ * The comment left open at the end of line `i` (`text` is what of it is still to read). In the middle of a line an
+ * opener counts only when something closes it, and `%%` only at the start of one: a stray mark is plain text.
+ */
+function openComment(lines: string[], i: number, text: string): '' | '-->' | '%%' {
+  let rest = text.replace(/(`+)[^`]*\1/g, '')
+  if (/^\s*%%/.test(rest) && rest.indexOf('%%', rest.indexOf('%%') + 2) < 0) return '%%'
+  for (let at = rest.indexOf('<!--'); at >= 0; at = rest.indexOf('<!--')) {
+    const end = rest.indexOf('-->', at + 2)
+    if (end < 0) return !rest.slice(0, at).trim() || lines.slice(i + 1).some((l) => l.includes('-->')) ? '-->' : ''
+    rest = rest.slice(end + 3)
+  }
+  return ''
 }
 
 /** A real calendar day written as YYYY-MM-DD. */
@@ -115,7 +140,7 @@ export interface ProjectDashboard {
   /** The latest results posted for the project, newest first. */
   results: { path: string; title: string; source: string; created: string; ref?: string }[]
   /** Its tasks already moved to the archive. Null: the archive couldn't be read. */
-  archived: { status?: TaskStatus; title?: string; archivedOn?: string }[] | null
+  archived: { status?: TaskStatus; title?: string; archivedOn?: string; ids?: string[] }[] | null
   /** Every id its logged time may be filed under (`timeIds`). */
   timeIds: string[]
 }

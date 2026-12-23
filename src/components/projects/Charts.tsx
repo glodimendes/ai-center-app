@@ -245,7 +245,8 @@ export function RunwayCard({ project }: { project: ProjectDashboard }) {
             <div className="relative h-full">
               {rows.some((r) => r.days < 0) && <span className="absolute left-0 text-danger">Late</span>}
               <span className="absolute left-[12%] pl-1 font-semibold text-ink">Today</span>
-              {ticks.filter((_, i) => i % 2).map((d) => <span key={d} className="absolute -translate-x-1/2 whitespace-nowrap" style={{ left: `${pos(d)}%` }}>{day(isoDate(addDays(today, d)))}</span>)}
+              {/* A narrow window has room for one date beside "Today": the last. */}
+              {ticks.filter((_, i) => i % 2).map((d, i, shown) => <span key={d} className={`absolute -translate-x-1/2 whitespace-nowrap ${i < shown.length - 1 ? '@max-3xl:hidden' : ''}`} style={{ left: `${pos(d)}%` }}>{day(isoDate(addDays(today, d)))}</span>)}
             </div>
             <span />
           </div>

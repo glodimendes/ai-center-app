@@ -7,9 +7,10 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { inProject, type ProjectCount, type ProjectDashboard } from '@shared/dashboard'
 import { ARCHIVE_DIR, TODOS_FILE } from '@shared/paths'
-import { doneDays } from '@shared/record'
+import { doneDays, type CheckOff } from '@shared/record'
 import { addDays, isoDate, weekStart } from '@shared/time'
 import type { CategoryPref, Task } from '@shared/types'
+import { formerIds } from './dashboard'
 import { parseTasks } from './parser'
 import { resolveCategory } from '@shared/categories'
 
@@ -57,6 +58,7 @@ export async function weekEnds(vault: string, now: Date): Promise<(Snapshot | nu
 type Project = Pick<ProjectDashboard, 'headings' | 'taken' | 'area'>
 
 interface Row {
+  ids: string[]
   title: string
   done: boolean
   min: number
@@ -74,6 +76,10 @@ function rows(at: Snapshot, project: Project, categories: CategoryPref[], now: D
       return { ...t, section, category: resolveCategory(section, categories), archivedOn: t.section[0]?.match(/^\d{4}-\d{2}-\d{2}/)?.[0] }
     }))
   }
+  // An archived line's id is the one it had in the task list, not the one its place in the archive gives.
+  const all = files.flat()
+  const former = formerIds(all)
+  const idsOf = new Map(all.map((t, i) => [t, i < files[0].length ? [t.id] : former[i]]))
   return files.flatMap((tasks) => {
     const mine = tasks.filter((t) => inProject(t, project) && t.status !== 'canceled')
     const byId = new Map(mine.map((t) => [t.id, t]))
@@ -81,6 +87,7 @@ function rows(at: Snapshot, project: Project, categories: CategoryPref[], now: D
     const below = (t: Task): boolean => t.childIds.some((id) => { const c = byId.get(id); return !!c && (c.estimateMin !== undefined || below(c)) })
     const under = (t: Task): boolean => { const p = t.parentId ? byId.get(t.parentId) : undefined; return !!p && (p.estimateMin !== undefined || under(p)) }
     return mine.map((t) => ({
+      ids: idsOf.get(t)!,
       title: t.title,
       done: t.status === 'done' || t.done,
       min: below(t) ? 0 : (t.estimateMin ?? 0),
@@ -98,10 +105,10 @@ function count(list: Row[]): ProjectCount {
 }
 
 /** One point per week end, then now. `past` is `weekEnds`; `checkOffs` are the project's check-off blocks. */
-export function historyPoints(past: (Snapshot | null)[] | null, current: Snapshot, checkOffs: { day: string; title: string }[], project: Project, categories: CategoryPref[], now: Date): ProjectCount[] {
+export function historyPoints(past: (Snapshot | null)[] | null, current: Snapshot, checkOffs: CheckOff[], project: Project, categories: CategoryPref[], now: Date): ProjectCount[] {
   const today = rows(current, project, categories, now)
   const done = today.filter((r) => r.done)
-  const days = doneDays(done, checkOffs)
+  const days = doneDays(done, checkOffs, new Set(parseTasks(current.todos, TODOS_FILE, categories, now).tasks.map((t) => t.id)))
   const points = (past ?? Array<null>(HISTORY_WEEKS - 1).fill(null)).map((at, i): ProjectCount => {
     if (at) return count(rows(at, project, categories, now))
     const next = isoDate(addDays(weekStart(now), -7 * (HISTORY_WEEKS - 2 - i)))

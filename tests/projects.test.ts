@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { hubMeta, isDay, type ProjectDashboard, type ProjectHistory } from '@shared/dashboard'
-import { ARCHIVE_DIR, TODOS_FILE, hubFile } from '@shared/paths'
+import { ARCHIVE_DIR, TODOS_FILE, hubFile, weeklyFile } from '@shared/paths'
 import type { Task } from '@shared/types'
 import { setHubDeadline } from '../electron/main/vault/edits'
 import { parseTasks } from '../electron/main/vault/parser'
@@ -59,6 +59,19 @@ describe('hub lines', () => {
     const hub = `# A\n${block}Status: active\n`
     expect(setHubDeadline(hub, '2027-03-04')).toBe(`${hub}Deadline: 2027-03-04\n`)
     expect(setHubDeadline(hub, null)).toBe(hub)
+  })
+
+  it('leaves lines inside comments alone', () => {
+    for (const [open, close] of [['<!--', '-->'], ['%%', '%%']]) {
+      const hub = `# A\n${open}\nDeadline: 2027-01-01\n${close}\nStatus: active\nDeadline: 2027-02-02\n`
+      expect(hubMeta(hub)).toEqual({ status: 'active', deadline: '2027-02-02' })
+      expect(setHubDeadline(hub, '2027-03-04')).toBe(hub.replace('2027-02-02', '2027-03-04'))
+      expect(setHubDeadline(hub, null)).toBe(hub.replace('Deadline: 2027-02-02\n', ''))
+    }
+    // A comment the status line leaves open: the new line goes after it.
+    expect(setHubDeadline('# A\nStatus: active <!-- why\nmore -->\nText\n', '2027-03-04')).toBe('# A\nStatus: active <!-- why\nmore -->\nDeadline: 2027-03-04\nText\n')
+    // A mark that opens nothing is plain text.
+    expect(hubMeta('# A `<!--`\nUse <!-- or 5%%\nDeadline: 2027-02-02\n').deadline).toBe('2027-02-02')
   })
 
   it('skips CRLF frontmatter when reading and editing', () => {
@@ -176,6 +189,27 @@ describe('chart numbers', () => {
     expect(history.points[7]).toMatchObject({ total: 3, done: 2, undated: 1 })
     const days = workedDays({ vault: service.state() }, service.dashboards().projects[0], 16, NOW)
     expect([days.worked, days.fromArchive, days.days.find((d) => d.day === '2026-12-01')?.done]).toEqual([1, 1, 1])
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('dates same-titled tasks by their ids, not their titles', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'records-'))
+    const put = (path: string, text: string) => {
+      mkdirSync(dirname(join(dir, path)), { recursive: true })
+      writeFileSync(join(dir, path), text)
+    }
+    put(hubFile('Garden'), '# Garden\n')
+    put(TODOS_FILE, '# Todos\n## Garden\n- [ ] Open\n')
+    put(`${ARCHIVE_DIR}/done-2026.md`, '# Done\n## 2026-12-20\n### Garden › Beds\n- [x] Review ~8h\n### Garden › Paths\n- [x] Review ~1h\n')
+    // The ids the two had in the task list. Beds was checked off long ago, Paths this month.
+    const [beds, paths] = tasksOf('### Beds\n- [x] Review\n### Paths\n- [x] Review\n').map((t) => t.id)
+    const off = (day: string, id: string) => `  - blockId: "done:${day}:${id}"\n    date: "${day}"\n    category: work\n    title: "✓ Review"\n    start: "${day}T10:00:00Z"\n    plannedMin: 30\n    actualMin: 30\n    status: done\n    taskIds: ["${id}"]\n`
+    put(weeklyFile('2026-W50'), `\`\`\`yaml planner\nlog:\n${off('2026-12-10', paths)}\`\`\`\n`)
+    put(weeklyFile('2026-W45'), `\`\`\`yaml planner\nlog:\n${off('2026-11-05', beds)}\`\`\`\n`)
+    const service = new VaultService(dir, () => false, () => {})
+    const history = (await service.projectHistory('Garden', NOW))!
+    expect([history.points[1].doneMin, history.points[5].doneMin, history.points[6].doneMin]).toEqual([480, 540, 540])
+    expect(service.dashboards().projects[0].archived!.map((t) => t.ids)).toEqual([[beds], [paths]])
     rmSync(dir, { recursive: true, force: true })
   })
 

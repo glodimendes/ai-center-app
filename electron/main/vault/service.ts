@@ -6,7 +6,7 @@ import type { ResultItem } from '@shared/feed'
 import type { BriefData, DocContent, DocInfo, LogEntry, Pin, Preferences, TaskPatch, VaultState, WeekData, WeekOverrides, Weekday } from '@shared/types'
 import { withRating, type Rating } from '@shared/ratings'
 import { isoDate, isoWeek, parseDate } from '@shared/time'
-import { hubForWriting, readArchive, readDashboard, readProjects, timeIds } from './dashboard'
+import { hubForWriting, readArchive, readDashboard, readProjects, formerIds, timeIds } from './dashboard'
 import { historyPoints, weekEnds } from './history'
 import { inProject, isDay, resultProject, type DashboardList, type ProjectHistory } from '@shared/dashboard'
 import { parseInbox, parseTasks } from './parser'
@@ -78,10 +78,11 @@ export class VaultService {
       tasksChangedAt: existsSync(todos) ? statSync(todos).mtime.toISOString() : undefined,
       projects: projects.map((p) => {
         const archived = archive && archive.filter((t) => inProject(t, p))
+        const former = formerIds([...open, ...(archived ?? [])]).slice(open.length)
         return {
           ...p,
           results: owned.filter((r) => r.project === p.id).slice(0, 5).map(({ path, title, source, created, ref }) => ({ path, title, source, created, ref })),
-          archived: archived && archived.map(({ status, title, archivedOn }) => ({ status, title, archivedOn })),
+          archived: archived && archived.map(({ status, title, archivedOn }, i) => ({ status, title, archivedOn, ids: former[i] })),
           timeIds: timeIds([...open.filter((t) => inProject(t, p)), ...(archived ?? [])])
         }
       })
@@ -100,7 +101,7 @@ export class VaultService {
     const ids = new Set([...todos.map((t) => t.id), ...project.timeIds])
     const checkOffs = Object.values(this.weeks()).flatMap((w) => w.log)
       .filter((l) => l.blockId.startsWith('done:') && l.status !== 'skipped' && l.taskIds?.some((id) => ids.has(id)))
-      .map((l) => ({ day: isoDate(new Date(l.start)), title: l.title }))
+      .map((l) => ({ day: isoDate(new Date(l.start)), title: l.title, taskIds: l.taskIds }))
     return { git: past !== null, points: historyPoints(past, current, checkOffs, project, categories, now) }
   }
 

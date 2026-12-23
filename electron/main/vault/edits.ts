@@ -282,7 +282,9 @@ export function setHubDeadline(text: string, day: string | null): string {
     return lines.join('')
   }
   if (day === null) return text
-  const after = at.status >= 0 ? at.status : at.title
+  let after = at.status >= 0 ? at.status : at.title
+  // Never into a comment that the line leaves open.
+  while (after >= 0 && at.hidden.has(after + 1)) after++
   if (after < 0) {
     // Behind a byte order mark, which stays first.
     if (!at.body && lines[0]?.startsWith('\uFEFF')) return `\uFEFF${line}${eol}${text.slice(1)}`

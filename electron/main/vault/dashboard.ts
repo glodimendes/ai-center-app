@@ -210,6 +210,14 @@ export function timeIds(tasks: Pick<Task, 'section' | 'title'>[]): string[] {
   })
 }
 
+/** For each task, every id it may have had: which of the same-titled ones under its heading it was is not recorded. */
+export function formerIds(tasks: Pick<Task, 'section' | 'title'>[]): string[][] {
+  const key = (t: Pick<Task, 'section' | 'title'>) => `${t.section.join('>')}|${t.title.toLowerCase()}`
+  const same = new Map<string, number>()
+  for (const t of tasks) same.set(key(t), (same.get(key(t)) ?? 0) + 1)
+  return tasks.map((t) => Array.from({ length: same.get(key(t))! }, (_, n) => taskId(TODOS_FILE, t.section, t.title, n)))
+}
+
 /** A heading of the task list, or of an archived task. */
 interface Heading {
   path: string[]
