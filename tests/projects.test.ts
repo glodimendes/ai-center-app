@@ -50,6 +50,7 @@ describe('hub lines', () => {
     expect(setHubDeadline('# A', '2027-03-04')).toBe('# A\nDeadline: 2027-03-04')
     expect(setHubDeadline('Text\n', '2027-03-04')).toBe('Deadline: 2027-03-04\nText\n')
     expect(setHubDeadline('---\na: 1\n---\nText\n', '2027-03-04')).toBe('---\na: 1\n---\nDeadline: 2027-03-04\nText\n')
+    expect(setHubDeadline('---\na: 1\n---', '2027-03-04')).toBe('---\na: 1\n---\nDeadline: 2027-03-04')
     expect(setHubDeadline('\uFEFFText\n', '2027-03-04')).toBe('\uFEFFDeadline: 2027-03-04\nText\n')
     expect(setHubDeadline('Text\n', null)).toBe('Text\n')
   })

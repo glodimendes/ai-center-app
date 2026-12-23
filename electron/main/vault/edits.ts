@@ -301,6 +301,8 @@ export function setHubDeadline(text: string, day: string | null): string | null 
     index = at.body
     // Behind a byte order mark, which stays first.
     if (!at.body && lines[0]?.startsWith('\uFEFF')) lines.splice(0, 1, `\uFEFF${line}${eol}`, lines[0].slice(1))
+    // A closing `---` with no line ending gets one, else the new line would join it.
+    else if (at.body === lines.length && !/\n$/.test(lines[at.body - 1])) lines.splice(at.body - 1, 1, lines[at.body - 1] + eol, line)
     else lines.splice(at.body, 0, line + eol)
   } else if (/\n$/.test(lines[after])) lines.splice(after + 1, 0, line + eol)
   else lines.splice(after, 1, lines[after] + eol, line)
